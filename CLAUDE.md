@@ -11,6 +11,8 @@ Inroad. A platform that helps people job hunting skip the job board: find compan
 
 Reference `docs/inroad-foundation.md` for the full architecture rationale. This file is the enforceable rules version of that doc.
 
+`docs/code-standards.md` holds the code-level standards (KISS/DRY/YAGNI, one file one job, layering, naming, error handling, types, RLS, pagination). Read it before writing any code.
+
 ## Folder reference
 
 | Folder | Purpose | Notes |
