@@ -6,20 +6,14 @@ is stale — fix the doc.
 
 ## Where this fits
 
-Before this, `inroad-web` was scaffolded dark: `ink` was the page background,
-`paper` was the text color, `color-scheme: dark` in `globals.css`. That was a
-placeholder direction. The actual brand is light, warm, editorial — closer to
-a printed page than a SaaS dashboard. This doc flips the semantics (ink is
-now text, paper is now background) but keeps the same token *names*, because
-every component already written (`Button`, `Badge`, `Input`, `StatusDot`,
-`Hero`, `Nav`, `Footer`, the dashboard cards) references them by name.
-
-That means: this pass updates `tokens.css` and `tailwind.config.ts` only.
-`app/layout.tsx` still has `bg-ink text-paper` on the body and
-`color-scheme: dark` in `globals.css` — both now backwards for a light theme.
-Those are component-layer fixes, out of scope here (tokens only, per the
-brief), but they're the very next thing that needs to happen before any page
-renders correctly again.
+The brand direction moved from "editorial, sharp-cornered, closer to a
+printed page" to a warm, rounded SaaS look — cream page, white cards, a
+gold-orange accent, soft shadows, pill buttons and badges. That's a
+deliberate call, not a drift: job seekers using this product expect it to
+feel like a modern product they trust with their job search, not a print
+document. The token *names* didn't change (`ink`, `paper`, `amber`, `teal`,
+etc.) — only the values, plus new `--radius-full` and `--shadow-card` tokens
+— so no component had to be rearchitected, only restyled.
 
 ## 1. Color
 
@@ -32,15 +26,15 @@ for dark dashboards.
 
 | Token | Hex | Role |
 |---|---|---|
-| `--color-ink` | `#1C1A17` | Primary text. Near-black but warm (a touch of brown in it), not a cold `#000`. |
-| `--color-ink-muted` | `#6E6659` | Secondary text — captions, timestamps, helper copy. 5.0:1 contrast on paper. |
-| `--color-paper` | `#F6F1E7` | Page background. Warm cream, not `#FFFFFF` — flat white reads clinical, this reads like stock. |
-| `--color-surface` | `#FFFFFF` | Card/panel background. Pure white *is* used here, deliberately: a white card on a cream page is how the contrast between "content" and "page" gets established without a shadow. |
-| `--color-surface-raised` | `#F1EBDD` | Hover/active background for surfaces and secondary buttons — a shade darker than paper, not lighter, since we're already near the top of the lightness range. |
-| `--color-line` | `#DED6C4` | Borders. Warm grey-tan, visible on both paper and surface without being loud. |
-| `--color-signal-amber` | `#D97F1E` | Primary accent. Warm amber, not a corporate orange — this is the CTA color. |
-| `--color-signal-amber-hover` | `#B8690F` | Amber, darkened for hover/active on primary buttons. |
-| `--color-signal-amber-subtle` | `#FBEBD5` | Light amber tint for badges/highlight backgrounds. |
+| `--color-ink` | `#2B211D` | Primary text. Warm near-black. |
+| `--color-ink-muted` | `#6B5F57` | Secondary text — captions, timestamps, helper copy. |
+| `--color-paper` | `#FAF6F1` | Page background. Warm cream, not `#FFFFFF` — flat white reads clinical, this reads like a well-lit product. |
+| `--color-surface` | `#FFFFFF` | Card/panel background. Pure white against cream paper is how "content" separates from "page." |
+| `--color-surface-raised` | `#F3ECE3` | Hover/active background for surfaces and secondary buttons. |
+| `--color-line` | `#ECE3D6` | Borders. Warm grey-tan, visible on both paper and surface without being loud. |
+| `--color-signal-amber` | `#F2A91C` | Primary accent. Gold-orange — this is the CTA color. |
+| `--color-signal-amber-hover` | `#D98F0F` | Amber, darkened for hover/active on primary buttons. |
+| `--color-signal-amber-subtle` | `#FDECC9` | Light amber tint for badges/highlight backgrounds. |
 | `--color-signal-teal` | `#2B766E` | Secondary accent. Links, secondary actions, focus rings. |
 | `--color-signal-teal-hover` | `#205850` | Teal, darkened for hover/active. |
 | `--color-signal-teal-subtle` | `#E3F0EE` | Light teal tint for badges/highlight backgrounds. |
@@ -51,11 +45,10 @@ for dark dashboards.
 | `--color-warning` | `#7E5710` | Warning. Dark ochre — deliberately distinct from amber (which is already the primary CTA color and would be confusing doubled as a warning). |
 | `--color-warning-subtle` | `#F4EAD6` | Warning banner/badge background. |
 
-All text-on-background pairings above were checked against WCAG AA
-(4.5:1 for normal text): ink-muted/paper (5.0:1), amber/ink for button
-labels (5.8:1), teal/paper for links (4.8:1), rose/paper (5.2:1),
-success/paper (5.5:1), warning/paper (5.7:1). If any raw value changes,
-recheck contrast before shipping.
+All text-on-background pairings above should be checked against WCAG AA
+(4.5:1 for normal text) whenever a raw value changes — the ink/paper and
+amber/ink (button label) pairings especially, since amber moved lighter and
+more saturated in this pass.
 
 ### Semantic aliases
 
@@ -81,42 +74,35 @@ amber / teal / success / error / warning table. Nothing introduces a new hue.
 
 ## 2. Type
 
-Fragment Mono for headings and UI labels (nav, buttons, eyebrows, badges) —
-the deliberate technical/editorial note. Public Sans for body copy — it's
-what carries paragraphs of research findings and outreach drafts, and needs
-to stay readable at small sizes over long reading sessions.
-
-**Weight availability, checked, not assumed:** Fragment Mono ships one
-weight, 400 (regular) — there is no bold cut. Don't reference
-`font-weight: 700` on anything set in Fragment Mono; emphasis in mono text
-has to come from size, color, or letter-spacing, not weight. Public Sans is
-a variable font loaded via `next/font` with its full weight range available,
-so 400/500/600/700 are all real.
+Plus Jakarta Sans for headings, nav, buttons, and eyebrow/badge labels — a rounded
+geometric sans that carries the SaaS-product feel. Inter for body copy —
+paragraphs of research findings, outreach drafts, and form helper text, kept
+readable at small sizes over long reading sessions.
 
 | Token | Size | Line-height | Font | Typical use |
 |---|---|---|---|---|
-| `--text-xs` | 0.75rem / 12px | 1.4 | Fragment Mono | Eyebrows, timestamps, status labels |
-| `--text-sm` | 0.875rem / 14px | 1.5 | Fragment Mono (UI) / Public Sans (body) | Nav links, button labels, form labels / small body copy |
-| `--text-base` | 1rem / 16px | 1.6 | Public Sans | Default body copy |
-| `--text-lg` | 1.125rem / 18px | 1.6 | Public Sans | Lead paragraphs, card summaries |
-| `--text-xl` | 1.375rem / 22px | 1.3 | Fragment Mono | H4, small section headings |
-| `--text-2xl` | 1.75rem / 28px | 1.25 | Fragment Mono | H3, card titles |
-| `--text-3xl` | 2.25rem / 36px | 1.15 | Fragment Mono | H2, section headings |
-| `--text-4xl` | 3rem / 48px | 1.1 | Fragment Mono | H1, hero headline |
+| `--text-xs` | 0.75rem / 12px | 1.4 | Plus Jakarta Sans | Eyebrows, timestamps, status labels |
+| `--text-sm` | 0.875rem / 14px | 1.5 | Plus Jakarta Sans (UI) / Inter (body) | Nav links, button labels, form labels / small body copy |
+| `--text-base` | 1rem / 16px | 1.6 | Inter | Default body copy |
+| `--text-lg` | 1.125rem / 18px | 1.6 | Inter | Lead paragraphs, card summaries |
+| `--text-xl` | 1.375rem / 22px | 1.3 | Plus Jakarta Sans | H4, small section headings |
+| `--text-2xl` | 1.75rem / 28px | 1.25 | Plus Jakarta Sans | H3, card titles |
+| `--text-3xl` | 2.25rem / 36px | 1.15 | Plus Jakarta Sans | H2, section headings |
+| `--text-4xl` | 3rem / 48px | 1.1 | Plus Jakarta Sans | H1, section-level hero |
+| `--text-5xl` | 3.5rem / 56px | 1.05 | Plus Jakarta Sans | Marketing hero headline |
 
 Body text (`text-base`, `text-lg`) gets a taller line-height (1.6) because
-Public Sans is carrying paragraphs. Headings get tighter line-heights
-because Fragment Mono headings are short — a loose line-height on a one-line
-heading just looks like a mistake.
+Inter is carrying paragraphs. Headings get tighter line-heights because
+they're short — a loose line-height on a one-line heading just looks like a
+mistake.
 
 ### Font weight tokens
 
 | Token | Value | Notes |
 |---|---|---|
-| `--font-weight-mono-regular` | 400 | The only weight Fragment Mono has. |
 | `--font-weight-sans-regular` | 400 | Body copy default. |
-| `--font-weight-sans-medium` | 500 | Emphasis within body copy, form labels. |
-| `--font-weight-sans-semibold` | 600 | Card titles set in Public Sans (rare — most titles are mono). |
+| `--font-weight-sans-medium` | 500 | Emphasis within body copy, form labels, eyebrow labels. |
+| `--font-weight-sans-semibold` | 600 | Card titles, button labels. |
 | `--font-weight-sans-bold` | 700 | Strong emphasis only. |
 
 ## 3. Spacing
@@ -136,13 +122,12 @@ pixel values inline.
 
 - **Primary** — `bg: --color-accent-primary` (amber), `text: --color-ink`
   (dark text on amber reads better than white-on-amber at this saturation).
-  Hover: `--color-signal-amber-hover`. Active: same as hover, no additional
-  darkening — this isn't a product that needs heavy tactile feedback.
+  Hover: `--color-signal-amber-hover` plus `--shadow-card` for a slight lift.
   Disabled: amber at reduced opacity (~40%), `cursor: not-allowed`.
   Focus: 2px outline in `--color-accent-secondary` (teal), offset 2px —
   matches the existing global `:focus-visible` rule, so focus states read
   consistently whether you're on a button, link, or input.
-- **Secondary** — `bg: --color-surface`, `border: --color-border`,
+- **Secondary (quiet)** — `bg: --color-surface`, `border: --color-border`,
   `text: --color-text-primary`. Hover: border becomes
   `--color-accent-secondary` (teal), text follows. Disabled: text/border at
   reduced opacity. Focus: same teal outline as primary.
@@ -165,41 +150,33 @@ pixel values inline.
 ### Card
 
 `bg: --color-surface` (white), `border: --color-border` (the warm grey-tan
-line), **no shadow**. On a cream page, a white card with a hairline border
-already separates itself from the background — a drop shadow on top of that
-reads as SaaS-dashboard chrome, which is the opposite of the editorial,
-printed-page feel this product wants. Reserve shadows for content that's
-actually floating above the page in a way a border can't communicate (see
-Elevation below).
+line), `shadow: --shadow-card` — a soft ambient lift, not the old
+no-shadow-by-default rule. On a cream page, a white card with a hairline
+border and a soft shadow reads as a modern SaaS surface, which is now the
+intended feel. Reserve `--shadow-overlay` (heavier) for content that's
+actually floating above the page — modals, dropdowns, the hero preview
+panel.
 
 ## 5. Border radius and elevation
 
-**Direction: sharp-cornered, editorial.** The component code already leans
-this way (`rounded-sm` throughout Button/Card/Input/Badge) — this doc makes
-it the explicit, documented rule rather than an accident of what got typed
-first. Pill-shaped buttons or heavily rounded cards read as marketing-site
-SaaS; tight corners read as print/document, which fits a product about doing
-research homework properly.
+**Direction: soft, rounded.** Buttons and badges are fully pill-shaped
+(`--radius-full`); cards, panels, and inputs use a rounded scale that reads
+as friendly and modern rather than sharp/print. This intentionally reverses
+the earlier "no radius-full, nothing needs a pill" rule from the editorial
+pass — the product's actual audience expects a SaaS-familiar shape language.
 
 | Token | Value | Use |
 |---|---|---|
-| `--radius-sm` | 2px | Default — buttons, inputs, cards, badges. |
-| `--radius-md` | 4px | Larger containers — modals, panels. |
-| `--radius-lg` | 6px | Rare — only for large surfaces that would look severe at 2px. |
+| `--radius-sm` | 8px | Inputs, small chips. |
+| `--radius-md` | 14px | Cards, panels, selectable cards. |
+| `--radius-lg` | 20px | Large surfaces — hero preview panel, big feature cards. |
+| `--radius-full` | 999px | Buttons, badges, progress bars — anything pill-shaped. |
 
-No `radius-full`. Nothing in this product's surface area needs a pill or a
-circle-cropped button.
+**Shadows: two tiers, warm-tinted.** Both shadow tokens use ink at low
+opacity, not pure black — a black shadow on a warm cream page looks like a
+mistake, a slightly muddy edge instead of a clean drop.
 
-**Shadows: avoided by default, one exception.** Borders plus the
-paper/surface contrast do the elevation work everywhere a card or panel sits
-on the page. The one place a border genuinely can't communicate "this is
-above everything else" is a modal or dropdown floating over other content —
-for those, and only those, use:
-
-| Token | Value |
-|---|---|
-| `--shadow-overlay` | `0 8px 24px -4px rgba(28, 26, 23, 0.18)` |
-
-Note the shadow color is a warm near-black (`#1C1A17` — the ink token) at low
-opacity, not a pure black shadow — a black shadow on a warm cream page looks
-like a mistake, a slightly muddy edge instead of a clean drop.
+| Token | Value | Use |
+|---|---|---|
+| `--shadow-card` | `0 1px 2px rgba(43,33,29,0.04), 0 8px 24px -8px rgba(43,33,29,0.1)` | Everyday card elevation. |
+| `--shadow-overlay` | `0 1px 2px rgba(43,33,29,0.12), 0 8px 20px -6px rgba(43,33,29,0.16), 0 24px 48px -12px rgba(43,33,29,0.12)` | Modals, dropdowns, anything floating above the page. |
