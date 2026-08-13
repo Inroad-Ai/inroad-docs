@@ -248,9 +248,9 @@ Not started, and not to be added until the feature that needs it exists:
 
 ## 7. Open questions for the next session
 
-- Exact schema for `companies`, `research_runs`, `pipeline_runs`,
-  `pipeline_steps` — column-level detail, indexes. (`profiles` is settled,
-  see §8 phase 4.)
+- Exact schema for `research_runs`, `pipeline_runs`, `pipeline_steps` —
+  column-level detail, indexes. (`profiles` is settled, see §8 phase 4;
+  `companies` is settled, see §8 phase 5.)
 - Exact LangGraph node breakdown for both the research graph and the
   outreach graph.
 - The onboarding question set itself, and what becomes profile fields versus
@@ -413,12 +413,76 @@ the password reset form, which means profile data now exists in two diverging
 places. That resolves when OAuth migrates; until then, do not treat the
 Supabase `profiles` table as dead.
 
+### Phase 5 — companies, reads and updates only
+
+Split the same way phase 4 was: companies without `research_runs`.
+`research_runs` is tied into the currently-synchronous research service and
+gets its own pass, so this phase moved the parts of `companies` that do not
+touch it.
+
+Built:
+
+- `companies` table on the app's own Postgres, same column shape as the
+  Supabase table it replaces, including the stage CHECK constraint
+  (`researched`, `contacted`, `responded`, `interviewing`, `closed`,
+  `rejected`), the `hiring_source` CHECK, the `(user_id, domain)` unique
+  constraint, and all three `user_id`-leading indexes. Foreign key to
+  `users.id`. No RLS policies, same reasoning as profiles.
+- `/api/v2/companies`: `GET ""` (search, stage filter, sort, paging),
+  `GET /overview`, `GET /{id}`, `PATCH /{id}` (notes), `PATCH /{id}/stage`.
+  These match the Supabase-era surface one for one, minus the two write
+  routes below.
+- `db/company.py`, `services/company.py`, `routers/company.py`, singular
+  names because the plural ones are the Supabase versions, which stay until
+  `research_runs` moves.
+- Companies list, detail, pipeline, and overview in the frontend now read
+  and update through these.
+
+Decisions worth keeping:
+
+- **No create path in the new stack, on purpose.** Companies are still
+  created by `POST /api/companies`, which upserts the company *and* appends
+  a `research_runs` row in one service call. Splitting that write in half
+  across two databases would be worse than leaving it whole. So a company
+  can be read and updated natively but is still born on the Supabase side.
+  This is expected until `research_runs` migrates, not a bug. The practical
+  effect is that a native-auth account cannot create companies at all,
+  because that route needs a Supabase token — the same shape of gap phase 4
+  left on file uploads.
+- **`GET /api/v2/companies/{id}` returns the company row only.** The
+  Supabase-era detail endpoint also returned `latest_research`,
+  `research_run_count`, and `recent_research_runs`, all of which come from
+  `research_runs`. The company profile page shows an explicit "research
+  history is unavailable while it migrates" notice rather than an empty run
+  list, which would read as "never researched". `CompanyDetail` and
+  `ResearchRunSummary` in `schemas/company.py` are still used by the old
+  endpoint and come back into the v2 surface when `research_runs` lands.
+- **"Run research again" was left pointed at the old path** for the same
+  reason. It fails for native-auth accounts today, exactly as it did before
+  this phase.
+- **The stage CHECK constraint is the same string list in three places**:
+  the migration, `models/company.py`, and `PIPELINE_STAGES` in
+  `components/ui/StatusBadge.tsx`. The first two share one Python constant;
+  the frontend one is a separate list and has to be changed alongside them.
+- **`contacted_at` is stamped by the service, not the database.** The rule
+  is "set on the first transition into `contacted`, never overwritten on
+  re-entry", and it lived in `services/companies.py` on the Supabase side —
+  there was never a trigger or constraint enforcing it. The new service
+  keeps it in the same place, with the same test: "was it already set",
+  never "what was the previous stage".
+- **Overview aggregation is duplicated** between `services/companies.py` and
+  `services/company.py` for now. Two implementations of the same 40 lines is
+  the cost of not editing the Supabase path mid-migration; the old one dies
+  with PostgREST.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
-- `companies` and `research_runs` onto the app's Postgres, which is what
-  retires PostgREST and `core/config.py`.
+- `research_runs` onto the app's Postgres, together with the research
+  service that writes it. That is what restores company creation for
+  native-auth accounts, brings the research trail back to the detail
+  endpoint, and retires PostgREST and `core/config.py`.
 - Google OAuth against the native auth stack, which is what un-breaks the
   phase 3 regression and lets `resolvePostAuthPath` and the Supabase
   `profiles` table go.
