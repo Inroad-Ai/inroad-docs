@@ -525,7 +525,45 @@ Decisions worth keeping:
   Supabase-era preview endpoint, still what the Research page's search box
   calls. Saving from that page goes through the authenticated v2 save, so the
   flow works end to end, but the preview fetch itself is an open pre-existing
-  gap, not something this phase fixed.
+  gap, not something this phase fixed. (Closed afterwards, see "Research
+  history, scoped per user" below.)
+
+### Research history, scoped per user
+
+`GET /api/research/history` returned `db/history.py`'s single process-global
+list to any caller, so every signed-in user could read every other user's
+research runs. Fixed in one session, deliberately narrow.
+
+- `RunHistory` holds `dict[UUID | None, list[CompanyDossier]]`, one bucket per
+  user, capped per user rather than globally. `add(user_id, dossier)` and
+  `recent(user_id)` both name the owner, so there is no unscoped read path to
+  fall back into. The `None` bucket exists for runs with no authenticated
+  caller and no reader can name it.
+- `run_research(..., user_id=None)` attributes the run it records;
+  `get_recent_history(user_id)` requires a user.
+- `GET /api/research/history` and then `GET /api/research` both took
+  `require_user_id`. The preview endpoint needed auth for attribution: with an
+  anonymous caller there is no user to file its run under, and the Research
+  page's history list would have stayed permanently empty.
+- Frontend: `fetchResearch` and `fetchHistory` take an access token, and the
+  Research page gets one from `ensureValidAccessToken()` first, matching every
+  other native-auth call.
+- `Nav.tsx` decided "Dashboard" vs "Get started" from `supabase.auth.getUser()`,
+  which no native-auth user has been visible to since phase 3. Now
+  `ensureValidAccessToken()`, the same question `middleware.ts` asks before it
+  admits anyone to `/research`.
+
+Decisions worth keeping:
+
+- **In-memory, per-user, still not a table.** Scoping the existing structure
+  was the fix; moving research history onto Postgres is a separate piece of
+  work with its own migration, and a live cross-user leak is not the moment to
+  start one. It still empties on restart, and it is still per-process, so it
+  is wrong under more than one worker. That is the reason to move it to a
+  table, not a reason to have done it here.
+- **`GET /api/research` is still preview-only.** It gained auth and nothing
+  else: same normalize/422 path, same always-200 partial dossier, still
+  persists nothing. Saving is still the separate v2 call.
 
 ### What the next phase should pick up
 
@@ -539,5 +577,7 @@ In rough dependency order, not a commitment:
 - Google OAuth against the native auth stack, which is what un-breaks the
   phase 3 regression and lets `resolvePostAuthPath` and the Supabase
   `profiles` table go.
+- Research history onto a table. Per-user buckets in process memory are
+  correct but only within one worker, and they empty on restart.
 - File storage, together with the §4 decision about whether resumes are
   stored at all.
