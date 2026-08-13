@@ -248,9 +248,9 @@ Not started, and not to be added until the feature that needs it exists:
 
 ## 7. Open questions for the next session
 
-- Exact schema for `research_runs`, `pipeline_runs`, `pipeline_steps` —
-  column-level detail, indexes. (`profiles` is settled, see §8 phase 4;
-  `companies` is settled, see §8 phase 5.)
+- Exact schema for `pipeline_runs` and `pipeline_steps` — column-level
+  detail, indexes. (`profiles` is settled, see §8 phase 4; `companies`
+  phase 5; `research_runs` phase 6.)
 - Exact LangGraph node breakdown for both the research graph and the
   outreach graph.
 - The onboarding question set itself, and what becomes profile fields versus
@@ -475,14 +475,67 @@ Decisions worth keeping:
   the cost of not editing the Supabase path mid-migration; the old one dies
   with PostgREST.
 
+### Phase 6 — research_runs and the save path
+
+Closes the gap phase 5 left open. Running research as a native-auth user now
+ends with a real `companies` row and a real `research_runs` row.
+
+Built:
+
+- `research_runs` table on the app's own Postgres, same column shape as the
+  Supabase table it replaces, including the `(company_id, created_at desc)`
+  index. Foreign keys to `companies.id` and `users.id`, both
+  `ON DELETE CASCADE`. No RLS policies, same reasoning as profiles and
+  companies. Migration `5b7e0d94c1a2`.
+- `POST /api/v2/companies/research?domain=` (preview, auth required, writes
+  nothing) and `POST /api/v2/companies` (save: upsert the company on
+  `(user_id, domain)`, append a `research_runs` row).
+- `GET /api/v2/companies/{id}` now returns `CompanyDetail` again —
+  `latest_research`, `research_run_count`, `recent_research_runs`.
+- `db/research_run.py`, `company_db.upsert_company`,
+  `services/company.save_research_result` and `get_company_detail`.
+- Frontend: a "Save to companies" action on the Research page after a
+  preview, "Run research again" on the company detail page pointed at the v2
+  pair, and the Latest research / Research history sections restored in place
+  of phase 5's "unavailable while it migrates" notice.
+
+Decisions worth keeping:
+
+- **Preview and save stayed two endpoints**, mirroring the Supabase-era
+  surface one for one rather than collapsing into a single research-and-save
+  call. Saving sends the dossier the caller already has, so what the user
+  reviewed on screen is exactly what lands in the table, and a preview the
+  user does not want costs nothing. It also keeps "run research again" on the
+  detail page a straight port instead of a redesign.
+- **The company upsert and the run insert share one transaction.** Both
+  `upsert_company` and `insert_research_run` deliberately do not commit;
+  `save_research_result` commits once at the end, so a company can never be
+  saved without the run that produced it. This differs from the rest of
+  `db/`, where each function commits itself.
+- **`research_runs.created_at` orders the history, and it defaults to
+  `now()`, which is transaction start time.** Two runs in one transaction tie
+  and "newest first" has nothing to sort on. That never happens in
+  production — each save is its own request — but it does in the test suite,
+  which runs everything inside one transaction, so the ordering test
+  backdates the earlier row explicitly rather than pretending the tie away.
+- **The research call is still synchronous inside the request.** Same as
+  before this phase. It becomes an arq job when background jobs are actually
+  built, not bundled in here.
+- **`GET /api/research` was left alone**: still unauthenticated, still the
+  Supabase-era preview endpoint, still what the Research page's search box
+  calls. Saving from that page goes through the authenticated v2 save, so the
+  flow works end to end, but the preview fetch itself is an open pre-existing
+  gap, not something this phase fixed.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
-- `research_runs` onto the app's Postgres, together with the research
-  service that writes it. That is what restores company creation for
-  native-auth accounts, brings the research trail back to the detail
-  endpoint, and retires PostgREST and `core/config.py`.
+- Remove the Supabase-era company and research routes now that nothing calls
+  them: `routers/companies.py`, `services/companies.py`, `db/companies.py`,
+  the `*Native`-less client functions in `lib/api-client/client.ts`, and
+  `GET /api/research` alongside them. That is what retires PostgREST and
+  `core/config.py`.
 - Google OAuth against the native auth stack, which is what un-breaks the
   phase 3 regression and lets `resolvePostAuthPath` and the Supabase
   `profiles` table go.
