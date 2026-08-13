@@ -258,6 +258,47 @@ Commit message rules:
 Push after each commit unless told otherwise, don't let work sit unpushed
 across a session.
 
+## Code comments
+
+`docs/code-standards.md` §8 covers what a comment should say (why, not
+what). This covers how many and how long, which is the part that actually
+goes wrong.
+
+**The default is no comment.** Clear names and small functions are the
+first tool; a comment is what's left when those genuinely can't carry the
+meaning. Adding a comment to every block is not thoroughness, it's noise,
+and it ages badly because nobody updates it.
+
+Write one only when not knowing the fact would cause a bug, or would lead
+someone to "fix" correct code into broken code. Concretely, that's:
+
+- A non-obvious constraint in a library or the runtime (an ORM flag that
+  has to be set, a function that signals by throwing, a type the migration
+  tool won't generate).
+- Why a simpler-looking approach was rejected here.
+- Why a value that looks arbitrary is that value.
+- Why an error is swallowed or treated as recoverable.
+
+**Keep it to one or two lines.** If the explanation needs a paragraph, it
+is design rationale, not a comment. It goes in `project-overview.md`, and
+the code gets a one-line pointer at most.
+
+Do not write:
+
+- Comments that restate the code, the function name, or the type
+  signature.
+- Module or function docstrings that describe the obvious ("business
+  logic for X", "HTTP layer for Y", "routers stay thin and call these").
+  A module with a self-evident name needs no docstring.
+- Migration or phase history in code ("Phase 4: this moved off Supabase").
+  That is what `project-overview.md`'s build log is for. Code describes
+  how things are now, not how they got here.
+- Apologetic, tentative, or chatty asides. A comment is a technical
+  statement, written in the same register as the Voice section below.
+
+If a comment is doing real work, keep it even in a diff that's otherwise
+comment-free. Trimming is about removing noise, not hitting a quota.
+
 ## Voice, when writing user-facing copy or code comments
 
 Direct, plain, not corporate. No "leverage," "seamless," "revolutionize,"

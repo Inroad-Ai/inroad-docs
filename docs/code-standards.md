@@ -158,6 +158,12 @@ approach doesn't work here, why a value is set to something that looks
 arbitrary, why a node retries instead of failing the whole graph, why an
 error from one source is treated as recoverable and another isn't.
 
+How many and how long is a separate question, and it's the one that
+actually goes wrong in practice: the default is no comment, and anything
+needing more than a line or two is design rationale that belongs in
+`project-overview.md`. See "Code comments" in `CLAUDE.md` for the full
+rule, including what not to write.
+
 ## 9. Don't build a second way to do something that already has a way
 
 Before writing a new service function, component, pipeline node, or
