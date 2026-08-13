@@ -105,7 +105,7 @@ was in the earlier build: in code review, not just in this document.
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry, rather than living for 24 hours no matter what. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. Two secrets, generated independently, cost nothing extra and remove that failure mode. |
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain. It is a stateful graph with loops (per-company, per-contact iteration) and a conditional quality-retry edge, exactly what `StateGraph` is for over a plain function chain. `.astream()` also powers live progress in the UI while a run is happening. |
-| LLM access | Single `BaseLLMProvider` interface, OpenAI and Anthropic both behind it | Two parallel client implementations | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. |
+| LLM access | Single `BaseLLMProvider` interface, Groq behind it as the first and so far only provider | Two parallel client implementations; OpenAI or Anthropic as the first provider | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. The first concrete provider is Groq, decided in §8 phase 8, reversing this row's earlier "OpenAI and Anthropic both behind it" — the interface is unchanged, only which SDK sits behind it. A second provider gets added when a workload actually needs one, not preemptively. |
 | Retries | tenacity | — | Exponential backoff on LLM HTTP errors and timeouts. |
 | Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native. Celery's execution model is sync/thread based with async bolted on, which means bridging the async Olostep and Anthropic clients into it is a real source of deadlocks and event-loop bugs. arq is asyncio-native by design, a task is just an async function, and it handles cron-style scheduling natively — which is what "runs automatically" actually needs. `.astream()` covers a user watching a run happen live; arq covers a scheduled run firing with nobody watching. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing. Avoids maintaining scrapers and LinkedIn anti-bot handling in-house. |
@@ -622,7 +622,8 @@ file.
 
 - **Nothing writes the parsed columns yet.** The parse flow needs an upload
   endpoint, pdfplumber/python-docx, and `BaseLLMProvider` — none of which
-  exist in the codebase. It is the next phase, not a regression.
+  exist in the codebase. It is the next phase, not a regression. (Phase 8
+  built `BaseLLMProvider`; the rest is still open.)
 - **Auth email is unconfigured until `GMAIL_REFRESH_TOKEN` is set.** With it
   empty, `send_email` logs the link at WARNING and returns, so local signup
   works without a Google Cloud project. Nothing is silently dropped in
@@ -632,14 +633,75 @@ file.
   whole file already diverged; worth one deliberate pass rather than a
   half-prefixed config.
 
+### Phase 8 — `BaseLLMProvider` and its first provider
+
+The shared LLM interface §2 has referenced since the beginning now exists, in
+`app/core/llm/`. `base.py` holds the abstract `BaseLLMProvider` and the typed
+`LLMError`; `groq_provider.py` holds `GroqProvider`, the first concrete
+implementation. Nothing calls it yet — it was built so the resume parse phase
+has something to call, the same way phase 1 was built for phase 2.
+
+**The interface is one method.** `generate_structured(prompt, schema) ->
+schema instance`, generic over a Pydantic model type so the return type is the
+caller's own schema, not `BaseModel`. No streaming, no multi-turn, no tool
+calls: there is no caller for any of those yet, and guessing at their
+signatures now is how an interface ends up wrong in three places at once.
+They get added when a real node needs them.
+
+**Groq, not OpenAI or Anthropic, is the first provider.** This reverses §2's
+original "OpenAI and Anthropic both behind it" wording, and §2's row has been
+updated to match rather than left to drift. What §2 was actually protecting —
+one interface, no second generation of client code — is intact: the interface
+is the decision, the SDK behind it is not. The default model is a small fast
+one (`llama-3.1-8b-instant`, overridable via `GROQ_MODEL`) because this
+interface's job is structured extraction, not open-ended reasoning.
+
+**`json_object` mode, not strict `json_schema` mode.** Groq supports both.
+Strict mode is rejected here for two reasons. First, coverage: strict
+`json_schema` is only supported on a subset of Groq-hosted models, so
+choosing it silently constrains which model this provider can run on, and the
+model is a config value meant to be changed. Second, and more concrete to
+this product: strict mode requires the model to emit every property in the
+schema, and this project's extraction schemas are genuinely optional-field
+heavy — a resume that lists no publications should produce an absent field,
+not a fabricated one. `json_object` mode plus the schema in the system prompt
+gets the same structure without either constraint, and the Pydantic
+validation below is what actually enforces the shape.
+
+**Validation is the real contract, not the response mode.** Per code-standards
+§11 an LLM response is external input: `model_validate_json` runs on every
+response before anything is returned, so JSON mode is a hint to the model and
+Pydantic is the enforcement. Per §4 there is no partial-object or `None`
+fallback — a response that will not validate after retries raises `LLMError`
+and the caller deals with it.
+
+**Retries go through tenacity**, matching §2, three attempts with exponential
+backoff, retrying on `groq.APIError`, `ValidationError`, and an empty
+completion alike. A schema mismatch is treated as retryable because it
+usually is — the same prompt often validates on the second pass. Exhausting
+the attempts raises `LLMError` with the attempt count in `details`.
+
+`GroqProvider.__init__` takes an optional client so tests can inject a fake.
+Tests mock the Groq client itself rather than a socket: the SDK is the
+boundary here, there is no HTTP layer for `httpx.MockTransport` to sit under,
+which is the same reasoning the auth tests use for talking to Postgres
+directly. Seven tests cover the happy path, retry-then-succeed on a schema
+failure, an API error, an empty completion, and both exhaustion paths raising
+`LLMError`.
+
+New dependencies: `groq`, `tenacity`. New settings: `GROQ_API_KEY`,
+`GROQ_MODEL`, both unprefixed, matching the rest of the file and the same
+known divergence phase 7 flagged.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
 - **Resume and career-arc parsing**, the largest remaining gap: upload
-  endpoint, in-process extraction, `BaseLLMProvider` and its first provider,
-  a validated Pydantic parse schema, and the onboarding UI to drive it. §4
-  describes the target precisely; the columns are waiting for it.
+  endpoint, in-process extraction, a validated Pydantic parse schema, and the
+  onboarding UI to drive it. `BaseLLMProvider` and `GroqProvider` are done as
+  of phase 8 and are what the parse should call. §4 describes the target
+  precisely; the columns are waiting for it.
 - **Research history onto a table.** Per-user buckets in process memory are
   correct but only within one worker, and they empty on restart.
 - **`GET /api/research` is still preview-only** and persists nothing. Saving
