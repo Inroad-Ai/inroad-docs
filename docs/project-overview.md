@@ -7,11 +7,14 @@ lookup, Next.js plus FastAPI plus Supabase). This version describes the
 product being built from scratch to replace it: a platform version of an
 existing manual workflow, not a bigger version of the prototype.
 
-Status: partly built, mid-migration. Sections 1 through 7 describe the
-decided target architecture. Section 8 is the build log: what actually
-exists, in what order it was built, and where the running code does not yet
-match the target. Read section 8 before assuming anything in sections 1
-through 7 is live.
+Status: partly built. The move off Supabase is finished as of phase 7;
+what remains is unbuilt product surface, not a half-migrated stack.
+Sections 1 through 7 describe the decided target architecture. Section 8 is
+the build log: what actually exists, in what order it was built, and where
+the running code does not yet match the target. Entries there are dated by
+phase and are not rewritten as things change, so read it forward — a later
+phase supersedes an earlier one. Read section 8 before assuming anything in
+sections 1 through 7 is live.
 
 ### How this gets built
 
@@ -96,7 +99,7 @@ was in the earlier build: in code review, not just in this document.
 |---|---|---|---|
 | Frontend | Next.js, TypeScript | — | Never in question. Carried forward unchanged. |
 | Backend | FastAPI, Python 3.12 | NestJS | Workload is I/O bound end to end: LLM calls, scraping, email. `asyncio.TaskGroup` and structured concurrency are the correct primitive for concurrent fan-out with graceful partial failure, which is the core of the research pipeline. Pydantic v2 does request validation and OpenAPI schema generation as one artifact, not three separate files the way Nest needs DTOs, decorators, and swagger annotations. |
-| Database | PostgreSQL 15, DigitalOcean Managed Database | Supabase, Neon | **Decided, and being migrated to now — not yet finished. Supabase is still live alongside it; see §8 for exactly what has moved and what has not.** A plain connection string, nothing bundled. Supabase's real value was PostgREST plus RLS letting Postgres itself enforce row-level authorization. Once the backend mediates every query through its own service layer, that mechanism is bypassed, so paying for Supabase's bundled auth and storage buys nothing. Neon's branching and pooling are real, but not worth vendor coupling at this stage against a managed option with none of the platform opinions. |
+| Database | PostgreSQL 15, DigitalOcean Managed Database | Supabase, Neon | **Done. Supabase is fully removed; nothing in either app depends on it.** A plain connection string, nothing bundled. Supabase's real value was PostgREST plus RLS letting Postgres itself enforce row-level authorization. Once the backend mediates every query through its own service layer, that mechanism is bypassed, so paying for Supabase's bundled auth and storage buys nothing. Neon's branching and pooling are real, but not worth vendor coupling at this stage against a managed option with none of the platform opinions. |
 | ORM / migrations | SQLAlchemy 2.0 async + asyncpg, Alembic | Tortoise ORM, raw asyncpg | SQLAlchemy's async support is first-class, not bolted on, and handles the joins this product will actually need (companies against research runs against match scores) without hand-rolling a query layer. Alembic is the **only** way schema changes. No `Base.metadata.create_all` running alongside it — that was a real bug in the reference implementation this stack was checked against: two systems that can create schema, one versioned in git, one implicit at startup, guaranteed to drift. |
 | Validation / config | Pydantic v2 + pydantic-settings | — | Schemas in `schemas/`, env loading in `config/settings.py`, `alias=` so env var names stay conventional. |
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry, rather than living for 24 hours no matter what. |
@@ -108,6 +111,7 @@ was in the earlier build: in code review, not just in this document.
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing. Avoids maintaining scrapers and LinkedIn anti-bot handling in-house. |
 | Resume parsing | pdfplumber + python-docx, in process | Apache Tika | PDF and DOCX cover the overwhelming majority of resumes. Tika is a full JVM-based container, its own memory footprint and its own thing to keep alive in Compose, for format diversity this product does not need yet. Revisit only if real diversity (old `.doc`, RTF, scanned images) actually shows up. |
 | Email sending | Gmail API via OAuth, `gmail.send` scope | SMTP with Gmail app passwords | App passwords are a credential with full mailbox access that Google has been steadily restricting, and Workspace admins frequently disable them outright — meaning some fraction of users simply cannot connect this way, and it fails silently when it breaks. OAuth with a scoped, revocable permission is the supported path. Costs one OAuth app verification once past 100 users; worth paying once instead of carrying the fragility indefinitely. |
+| Transactional auth email | Gmail API, dedicated sender account | Nodemailer/SMTP with an app password, a third-party provider (Resend, Postmark) | Confirmation and reset mail has no signed-in user to send as, so it goes out from a dedicated account authorized once offline for `gmail.send` against the same Google OAuth client. Keeps the SMTP ban intact and adds no fourth-party vendor. A send failure is logged and swallowed: signup and forgot-password must not fail, or reveal anything, because mail is down. |
 | Payments | Stripe | — | Checkout, webhooks, billing portal. A mock mode active when no real key is set, so local dev never depends on a live Stripe account. |
 | Logging | structlog, everywhere | Mixed structlog / stdlib | One logging discipline across the whole app, not two generations of it. Structured key-value events for tracing a multi-step run end to end. |
 | Packaging | Docker Compose | — | postgres, redis, backend, frontend. One command locally. |
@@ -170,17 +174,14 @@ original file and the raw extracted text exist only for the duration of the
 request. If re-parsing without a re-upload is ever wanted, that is a
 retention decision to make deliberately later, not a default to fall into.
 
-**This is the target, and the running code contradicts it today.** The
-Supabase-era onboarding uploaded the resume and career-arc document to
-Supabase Storage buckets and stored the paths on the profile. Those columns
-(`resume_storage_path`, `career_arc_storage_path`) were carried over
-unchanged in the phase 4 migration, because that phase was a move, not a
-redesign. Uploads are currently switched off (see §8, phase 4), so no new
-files are being written anywhere, but the columns still exist and old rows
-still point at Supabase buckets. Reconciling the two is the storage phase's
-job: either implement parse-in-process as written above and drop the path
-columns, or amend this section. Do not treat the columns' existence as
-evidence that this rule was reversed.
+**The schema now matches this rule.** The Supabase-era
+`resume_storage_path` and `career_arc_storage_path` columns are dropped, and
+`profiles` carries `resume_parsed_json` and `career_arc_parsed_json` instead.
+Nothing writes them yet: the parse flow above (upload endpoint, pdfplumber /
+python-docx extraction, `BaseLLMProvider` structured output) is unbuilt, and
+none of those pieces exist in the codebase. That is the next phase. Until it
+lands, onboarding and settings show "nothing parsed yet" and a profile saves
+fine without either document.
 
 ### Companies and pipeline
 
@@ -200,8 +201,8 @@ similarity.
 
 ### Authorization
 
-There is no RLS backstop in this architecture — that was Supabase's model,
-and it does not apply once the backend mediates every query itself. Every
+There is no RLS backstop in this architecture. Every query is mediated by
+the backend's own db layer, and nothing else enforces row ownership. Every
 service-layer query filters by `user_id` explicitly, with no exceptions, and
 this is the actual security boundary, not a defense-in-depth layer on top of
 something else. Any code that queries `companies`, `research_runs`, or
@@ -250,13 +251,16 @@ Not started, and not to be added until the feature that needs it exists:
 
 - Exact schema for `pipeline_runs` and `pipeline_steps` — column-level
   detail, indexes. (`profiles` is settled, see §8 phase 4; `companies`
-  phase 5; `research_runs` phase 6.)
+  phase 5; `research_runs` phase 6; `users`, `refresh_tokens` and
+  `auth_tokens` phase 7.)
 - Exact LangGraph node breakdown for both the research graph and the
   outreach graph.
 - The onboarding question set itself, and what becomes profile fields versus
   what only feeds the resume parse.
 - Whether resume re-parsing without re-upload is wanted, and if so, what
-  retention window that implies.
+  retention window that implies. Note this is now a live constraint, not a
+  hypothetical: §4's rule is enforced in the schema as of phase 7, so
+  re-parsing means re-uploading.
 - Deployment target specifics: which DigitalOcean tier for the managed
   database and Redis, whether the FastAPI app and the arq worker deploy as
   one image with two entrypoints or two separate images.
@@ -274,22 +278,16 @@ code, not a plan.
 The prototype ran on Supabase for three things at once: auth (GoTrue),
 database access (PostgREST plus RLS), and file storage. Section 2 decided to
 drop all three in favour of the app's own Postgres, with the service and db
-layers doing the authorization Supabase's RLS used to do. That is a
-migration, not a rewrite, and it is being done in phases with both stacks
-live at the same time. The phases below are how far it has got.
+layers doing the authorization Supabase's RLS used to do. That migration ran
+in phases with both stacks live at the same time, and **it is finished**: no
+Supabase dependency, credential, or code path remains in either app.
 
-While the migration is in flight, two config modules and two auth modules
-exist side by side on purpose:
-
-- `core/config.py` and `core/auth.py` back the Supabase-era path (Supabase
-  JWT verified against Supabase's JWKS, db access over PostgREST).
-- `core/settings.py`, `core/security.py`, and `core/auth_native.py` back the
-  new path (our own HS256 JWT verified against `JWT_SECRET`, db access over
-  SQLAlchemy).
-
-The pairs get merged and the Supabase-era half deleted when the last table
-has moved. Neither is dead code today, and neither should be "cleaned up" by
-consolidating them early.
+The duplicated modules that existed to keep the two stacks apart are gone
+with it. There is one config pair left, and it is a split by subject, not by
+era: `core/config.py` holds the research pipeline's timeouts and endpoints,
+`core/settings.py` holds the database, auth, and Google integration settings.
+`core/auth.py` is the request-time token verifier, `core/security.py` mints
+and hashes.
 
 ### Phase 1 — Postgres and SQLAlchemy scaffolding
 
@@ -565,19 +563,87 @@ Decisions worth keeping:
   else: same normalize/422 path, same always-200 partial dossier, still
   persists nothing. Saving is still the separate v2 call.
 
+### Phase 7 — Supabase removed, auth completed
+
+The cutover phase. Three things at once, because they were the same removal.
+
+**Supabase deleted outright, with no data export.** Confirmed with the user:
+nothing in the Supabase project was worth keeping. `routers/companies.py`,
+`services/companies.py`, `db/companies.py` (the PostgREST layer) and
+`core/auth.py`'s GoTrue JWKS verifier are gone, along with their tests. The
+`company`/`companies` module pairs merged back to the plural names, and the
+`/api/v2` prefix was dropped, since it only ever existed to keep two stacks
+from colliding. The frontend lost `@supabase/ssr` and `@supabase/supabase-js`
+as dependencies.
+
+**Email confirmation on signup.** `POST /api/auth/signup` no longer returns a
+session; it creates an unverified account and emails a link. Login refuses an
+unconfirmed address with `email_not_verified` (403), which the login form
+reads to offer a resend. Confirming signs the user in, because they just
+proved they own the inbox and a second password prompt buys nothing.
+
+**Password reset**, on the same single-use token table (`auth_tokens`, one
+table with a `purpose` column: the two flows are both "hash it, check it
+once, burn it"). Verification links last 24 hours, reset links 1 hour.
+Issuing a new link burns the outstanding ones. A reset revokes every existing
+refresh token before issuing the new pair, so a session the attacker already
+holds dies with the password change. `forgot-password` and
+`resend-verification` answer identically for registered and unknown
+addresses; the response is the enumeration surface, not the email.
+
+**Google sign-in**, authorization code flow, entirely on the backend: the
+code-for-token exchange needs the client secret, which cannot go to a
+browser. Decisions worth keeping:
+
+- **Accounts link by email, they don't duplicate.** Someone who signed up
+  with a password and later clicks "continue with Google" is the same person,
+  and Google has already verified the address. Linking does not cost them
+  their password login.
+- **An unverified Google email is rejected.** Google can return one on some
+  Workspace setups; trusting it would let a Google account claim an Inroad
+  account it doesn't own, since linking keys off email.
+- **`users.hashed_password` is now nullable.** A Google-only account has no
+  password to check. A placeholder hash would be a login path nobody can use
+  but everybody has to reason about.
+- **State is a short signed JWT**, not a server-side session. It only has to
+  prove the callback answers a request this backend started.
+- **The session comes back in the URL fragment**, not the query string. A
+  fragment is never sent to a server, so the tokens stay out of access logs
+  and Referer headers. That is also why `/auth/callback` is a client page
+  rather than a route handler, and why it clears the fragment on arrival.
+
+**Resume and career-arc storage resolved in §4's favour.** The storage-path
+columns are dropped and replaced by `resume_parsed_json` and
+`career_arc_parsed_json`. The user confirmed the intent directly: parse the
+documents fully, build the profile from the parsed result, never keep the
+file.
+
+**Known gaps, deliberate:**
+
+- **Nothing writes the parsed columns yet.** The parse flow needs an upload
+  endpoint, pdfplumber/python-docx, and `BaseLLMProvider` — none of which
+  exist in the codebase. It is the next phase, not a regression.
+- **Auth email is unconfigured until `GMAIL_REFRESH_TOKEN` is set.** With it
+  empty, `send_email` logs the link at WARNING and returns, so local signup
+  works without a Google Cloud project. Nothing is silently dropped in
+  production terms: the log is the operator's signal.
+- **Config env vars are unprefixed** (`APP_URL`, `JWT_SECRET`,
+  `DATABASE_URL`), while CLAUDE.md asks for `INROAD_` on anything custom. The
+  whole file already diverged; worth one deliberate pass rather than a
+  half-prefixed config.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
-- Remove the Supabase-era company and research routes now that nothing calls
-  them: `routers/companies.py`, `services/companies.py`, `db/companies.py`,
-  the `*Native`-less client functions in `lib/api-client/client.ts`, and
-  `GET /api/research` alongside them. That is what retires PostgREST and
-  `core/config.py`.
-- Google OAuth against the native auth stack, which is what un-breaks the
-  phase 3 regression and lets `resolvePostAuthPath` and the Supabase
-  `profiles` table go.
-- Research history onto a table. Per-user buckets in process memory are
+- **Resume and career-arc parsing**, the largest remaining gap: upload
+  endpoint, in-process extraction, `BaseLLMProvider` and its first provider,
+  a validated Pydantic parse schema, and the onboarding UI to drive it. §4
+  describes the target precisely; the columns are waiting for it.
+- **Research history onto a table.** Per-user buckets in process memory are
   correct but only within one worker, and they empty on restart.
-- File storage, together with the §4 decision about whether resumes are
-  stored at all.
+- **`GET /api/research` is still preview-only** and persists nothing. Saving
+  is still a separate call.
+- **Rate limiting on the auth endpoints.** `forgot-password`,
+  `resend-verification`, and `login` are all unthrottled, which makes them a
+  free email-sending and password-guessing surface.
