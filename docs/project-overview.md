@@ -988,15 +988,39 @@ which the only Qwen3.7 entries are `Qwen-Ambassador/Qwen3.7-Max` and
 and aggregators, not ModelScope. `Qwen-Ambassador/Qwen3.7-Plus` is the default
 in its place.
 
-**Two capabilities are unverified and therefore unimplemented.** Whether
-ModelScope honours `response_format={"type":"json_object"}` and whether
-`extra_body={"enable_thinking": false}` reaches Qwen through its gateway can
-only be answered by an authenticated call, and there is no ModelScope key yet.
-ModelScope's docs site renders client-side and serves no content to a fetch,
-and unauthenticated requests 401 before the model is resolved. Neither
-parameter is being sent on a guess: a rejected parameter is a `BadRequestError`
-on every parse. Both are open, and so is the benchmark against the Groq
-baseline.
+**Thinking is off, and it is not a marginal saving.** ModelScope accepts
+`extra_body={"enable_thinking": false}`, verified against the live endpoint.
+The same resume, same prompt, same code path, measured either way:
+
+| | thinking on | thinking off |
+|---|---|---|
+| output tokens | 1,985 | 349 |
+| total tokens | 2,955 | 1,321 |
+| latency | 35.2s | 8.1s |
+| extraction | identical | identical |
+
+Extraction is copy and normalize; there is nothing in a resume to reason
+about, and the identical output confirms it. Two consequences matter more than
+the cost. 35 seconds on a four-line test resume already breaches the 20 to 30
+second trigger below for moving parsing off the request path, so with thinking
+on this architecture does not hold. And reasoning shares the `max_tokens`
+budget with the JSON: 1,985 output tokens for a tiny resume means a long one
+can spend the budget thinking and truncate mid-object, which is the original
+bug. Turning it off removes the main way that returns.
+
+`MODELSCOPE_DISABLE_THINKING` controls it, default true. When thinking is left
+on the parameter is omitted from the request entirely rather than sent as
+true, so a gateway that rejects unknown fields never sees one. ModelScope does
+not report `reasoning_tokens` separately; it folds them into
+`completion_tokens`. The provider logs the field when a provider does report
+it.
+
+**`response_format` is still unverified and unimplemented.** Whether
+ModelScope honours `json_object` or strict `json_schema` for this model has
+not been tested, so neither is sent: a rejected parameter is a
+`BadRequestError` on every parse. The extraction schema is carried in the
+system prompt instead, as it is on Groq. That and the benchmark against the
+Groq baseline are the open items.
 
 **The free tier is a real constraint on this choice.** ModelScope
 API-Inference publishes 2,000 requests/day per account and ≤500/day per model,
@@ -1035,11 +1059,10 @@ New dependency: `openai`. New settings: `LLM_PROVIDER`,
 
 In rough dependency order, not a commitment:
 
-- **Verify ModelScope against a real key.** `json_object` support,
-  `enable_thinking`, `finish_reason` fidelity, and the real output ceiling are
-  all unanswered, and the Qwen3.7-Plus vs Groq benchmark cannot run without
-  one. Until then `LLM_PROVIDER` should stay on whichever provider has a
-  working credential.
+- **`response_format` on ModelScope**, and the Qwen3.7-Plus vs Groq benchmark
+  across the resume shapes that matter (many jobs, no education, unusual
+  formatting). `enable_thinking` and `finish_reason` are settled; these are
+  not.
 - **Career-arc parsing**, which follows the same path resume just took
   (phases 9 to 11) and should reuse it rather than growing a parallel one.
   Its onboarding step still shows the parsing-unavailable notice.
