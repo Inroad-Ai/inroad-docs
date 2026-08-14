@@ -1108,10 +1108,23 @@ it, the profile page is.
 
 Nav icons were redrawn where they did not read at 16px — the settings gear's
 spokes rendered as a sun, the companies mark was unreadable, and the pipeline
-bars read as blobs rather than a board. Same `viewBox`, stroke width, and
-size as the rest; they stay inline in `Sidebar.tsx`, which is where icons
-live in this codebase (`Logo`, `PasswordInput`), not in a shared icon file
-that has one caller.
+bars read as blobs rather than a board.
+
+**`ui/Icons.tsx` is where they live now**, with a private `Icon` wrapper
+holding the one `viewBox`, stroke width, and size the set shares, so an icon
+is its paths and nothing else. Seven copies of the same `<svg>` boilerplate
+inside `Sidebar.tsx` was the thing that made that file worth splitting; it
+went from 269 lines to 175. They are named for what they draw, not where they
+are used — `GridIcon`, `BuildingIcon`, `BoardIcon`, `SlidersIcon` — so a
+second caller does not inherit the sidebar's vocabulary. The one-off SVGs
+elsewhere (`Logo`, the animation, the password eye) stay where they are;
+they are not a set and moving them would be an abstraction with one caller.
+
+**`.sidebar-row` in `globals.css`** carries the pill that nav links and sign
+out both sit on, now that those live in two different components. Same
+reasoning as `.utility-label` above it: one definition rather than a string
+of Tailwind classes copied into two files that can drift. Colour stays on the
+element, since only sign out goes rose on hover.
 
 ### What the next phase should pick up
 
