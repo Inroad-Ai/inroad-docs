@@ -894,7 +894,8 @@ work history and education, none of which had any UI despite being parsed and
 saved since phase 11. Settings is the account. Every field that was on
 Settings and belongs to the person moved, and nothing is rendered in both
 places. `/profile` sits directly after Overview in the sidebar, since it is
-what the whole search runs on.
+what the whole search runs on. (Superseded in phase 14: the nav item is gone
+and the page is reached from the account row in the sidebar footer.)
 
 **Email is view-only, deliberately.** It is the account's login identifier,
 tied to verification and password reset. Making it freely editable from a
@@ -1079,6 +1080,38 @@ them. Still a product decision about what a profile holds, not a parsing bug.
 New dependency: `openai`. New settings: `LLM_PROVIDER`,
 `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `MODELSCOPE_API_KEY`,
 `MODELSCOPE_BASE_URL`, `MODELSCOPE_MODEL`.
+
+### Phase 14 — dashboard chrome moved into the sidebar
+
+Frontend only, no API change.
+
+**The account lives in the sidebar footer now, not the header.** Avatar,
+name, and sign out were in the top-right of `DashboardHeader`; they are in
+`SidebarAccount` at the bottom of the sidebar, where the collapse toggle used
+to be. The collapse toggle moved up next to the logo. The header is now the
+page title and nothing else.
+
+**This reverses phase 12's "`/profile` sits directly after Overview in the
+sidebar."** The profile nav item is gone; the account row in the footer links
+to `/profile` instead. One entry point to the page, not two, and it is the
+one people already look for. The route, its middleware gating, and the page
+itself are untouched.
+
+**The footer shows the profile's name, not the sign-in email.** It reads
+through `useProfile`, the same hook Profile and Settings use, rather than a
+third `fetchProfile` effect. Before onboarding finishes there is no profile,
+so the row renders nothing and only sign out shows. That is also what a load
+error looks like here, deliberately: the sidebar is not the place to report
+it, the profile page is.
+
+**The logo links to `/`, the landing page**, not `/overview`.
+
+Nav icons were redrawn where they did not read at 16px — the settings gear's
+spokes rendered as a sun, the companies mark was unreadable, and the pipeline
+bars read as blobs rather than a board. Same `viewBox`, stroke width, and
+size as the rest; they stay inline in `Sidebar.tsx`, which is where icons
+live in this codebase (`Logo`, `PasswordInput`), not in a shared icon file
+that has one caller.
 
 ### What the next phase should pick up
 
