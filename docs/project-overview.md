@@ -710,15 +710,76 @@ New dependencies: `groq`, `tenacity`. New settings: `GROQ_API_KEY`,
 `GROQ_MODEL`, both unprefixed, matching the rest of the file and the same
 known divergence phase 7 flagged.
 
+### Phase 9 — resume parse schema and extraction service
+
+File bytes in, a validated `ResumeParseResult` out. Deliberately stops there:
+no database columns, no endpoint, no onboarding UI. Those come next, once this
+piece is proven on its own.
+
+**`schemas/resume.py`** holds `ResumeParseResult` plus `WorkHistoryEntry` and
+`EducationEntry`. Everything is optional except `skills`, `work_history` and
+`education`, which default to empty lists. A resume that omits a phone number
+or a portfolio link is a normal resume, not a failed parse, and a schema that
+insists otherwise turns an ordinary document into an error the user cannot
+act on. This is exactly the case `BaseLLMProvider`'s `json_object` path exists
+for (phase 8).
+
+Two field-level calls worth recording. **Dates are strings, not `date`.**
+Resumes write "Mar 2021", "2021", "Summer 2021", "present"; parsing that into
+a date type loses information and fails on formatting rather than on
+substance. Normalizing is a later problem if anything actually needs to sort
+on it. **`email` is `str`, not `EmailStr`,** so a typo in the source document
+does not fail the whole parse and burn all three provider retries on
+something no retry can fix.
+
+**`utils/resume_text.py`** is the mechanical half: bytes plus content type in,
+text out, no LLM and no network, which is why it is a util and not a service.
+pdfplumber for PDF, python-docx for DOCX, and anything else raises
+`UnsupportedResumeType` rather than being guessed at. It never returns an
+empty string — per code-standards §4, a caller cannot tell "scanned image, no
+text layer" apart from "the resume said nothing", so that raises
+`EmptyResumeText` and whatever is calling decides what the user sees. Two more
+typed errors round it out: `UnreadableResume` for a corrupt or misnamed file
+(the extraction libraries' own exceptions wrapped, not left to escape as a
+500) and `ResumeTooLarge`.
+
+Assumptions taken rather than asked about, per CLAUDE.md's ambiguity rule:
+the size limit is **10MB**, generous for a document that is realistically one
+to three pages, and DOCX extraction reads **table cells as well as
+paragraphs**, because a good number of resume templates lay the entire
+document out in a table and paragraphs alone come back empty for those.
+
+**`services/resume_parse.py`** is the orchestration and nothing else: extract
+the text, hand it to `generate_structured` with the schema, return the
+validated result. The provider is passed in rather than constructed, so the
+service does not need an API key to exist and tests do not need one to run.
+The file and its text are dropped when the call returns, per §4's rule that
+the file is never persisted.
+
+**Tests** build real files rather than fake bytes. python-docx writes the
+DOCX. The PDFs are assembled in the test module from the PDF spec's own
+object structure — a thirty-line builder, chosen over adding reportlab as a
+test-only dependency, and it is also the only way to produce the case that
+matters most: a structurally valid PDF whose page carries no text operators,
+which is what a scanned resume looks like to an extractor. The provider is
+mocked at the `BaseLLMProvider` interface, the same boundary-not-socket
+reasoning as phase 8. Thirteen tests: extraction for both formats, content
+types carrying parameters, and each typed error, then the service end to end,
+rejection before the model is called at all, provider failure propagating,
+and an all-optional-empty result still parsing.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
-- **Resume and career-arc parsing**, the largest remaining gap: upload
-  endpoint, in-process extraction, a validated Pydantic parse schema, and the
-  onboarding UI to drive it. `BaseLLMProvider` and `GroqProvider` are done as
-  of phase 8 and are what the parse should call. §4 describes the target
-  precisely; the columns are waiting for it.
+- **Persisting a resume parse, and the upload endpoint that drives it.**
+  Phase 9 produces a validated `ResumeParseResult` and stops; nothing calls it
+  and nothing stores it yet. What is left: the upload route, and deciding
+  which parsed fields become real profile columns (`location` and the three
+  links are the candidates, on whether anything ever needs to query them)
+  versus what goes into the existing unused `resume_parsed_json` (skills,
+  work history, education). Career-arc parsing follows the same path once
+  resume does. The onboarding UI drives both.
 - **Research history onto a table.** Per-user buckets in process memory are
   correct but only within one worker, and they empty on restart.
 - **`GET /api/research` is still preview-only** and persists nothing. Saving
