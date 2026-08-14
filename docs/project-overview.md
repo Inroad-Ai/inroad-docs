@@ -105,8 +105,8 @@ was in the earlier build: in code review, not just in this document.
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry, rather than living for 24 hours no matter what. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. Two secrets, generated independently, cost nothing extra and remove that failure mode. |
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain. It is a stateful graph with loops (per-company, per-contact iteration) and a conditional quality-retry edge, exactly what `StateGraph` is for over a plain function chain. `.astream()` also powers live progress in the UI while a run is happening. |
-| LLM access | Single `BaseLLMProvider` interface, every provider behind it. Groq is the first one implemented (§8 phase 8), chosen for structured extraction | Two parallel client implementations | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. Groq being first is a decision about extraction work specifically — resume and career-arc parsing, where speed and cost matter more than reasoning depth — and it is real code in the repo, not a plan. **Which provider handles the reasoning-heavy nodes (research synthesis, outreach drafting) is still open and has not been evaluated.** OpenAI and Anthropic remain the obvious candidates there. That call gets made when those nodes are built, against those nodes' actual quality requirements; the extraction choice does not answer it. |
-| Retries | tenacity | — | Exponential backoff on LLM HTTP errors and timeouts. |
+| LLM access | Single `BaseLLMProvider` interface, every provider behind it. Groq is the first one implemented (§8 phase 8), chosen for structured extraction | Two parallel client implementations | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. Groq being first is a decision about extraction work specifically — resume and career-arc parsing, where speed and cost matter more than reasoning depth — and it is real code in the repo, not a plan. **Which provider handles the reasoning-heavy nodes (research synthesis, outreach drafting) is still open and has not been evaluated.** OpenAI and Anthropic remain the obvious candidates there. That call gets made when those nodes are built, against those nodes' actual quality requirements; the extraction choice does not answer it. ModelScope (Qwen3.7-Plus) joined it in phase 13 and `LLM_PROVIDER` selects between the two. |
+| Retries | tenacity, on classified errors only | Retry everything | Exponential backoff on connection failures, timeouts, 429s and 5xx. Authentication failures, malformed requests and truncated responses are not retried: the same request produces the same result. See §8 phase 13. |
 | Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native. Celery's execution model is sync/thread based with async bolted on, which means bridging the async Olostep and Anthropic clients into it is a real source of deadlocks and event-loop bugs. arq is asyncio-native by design, a task is just an async function, and it handles cron-style scheduling natively — which is what "runs automatically" actually needs. `.astream()` covers a user watching a run happen live; arq covers a scheduled run firing with nobody watching. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing. Avoids maintaining scrapers and LinkedIn anti-bot handling in-house. |
 | Resume parsing | pdfplumber + python-docx, in process | Apache Tika | PDF and DOCX cover the overwhelming majority of resumes. Tika is a full JVM-based container, its own memory footprint and its own thing to keep alive in Compose, for format diversity this product does not need yet. Revisit only if real diversity (old `.doc`, RTF, scanned images) actually shows up. |
@@ -768,18 +768,394 @@ types carrying parameters, and each typed error, then the service end to end,
 rejection before the model is called at all, provider failure propagating,
 and an all-optional-empty result still parsing.
 
+### Phase 10 — resume upload endpoint, and profile columns for the parse
+
+The first piece of this feature that touches the database and the API
+surface. The shape of it is one decision, made deliberately and worth stating
+plainly:
+
+**The upload endpoint does not write anything.** `POST /api/resume/parse`
+takes a file, runs it through phase 9's `parse_resume`, and returns the
+`ResumeParseResult`. That is all. The user reviews and edits the parse, and
+whatever they confirm is saved through `PUT /api/profile`, the same path
+Settings already uses for every other profile change. The alternative —
+upload writes straight to the database, and the review step edits what is
+already saved — would mean two write paths for profile data, which is exactly
+the drift code-standards §9 exists to prevent. It also matches what the
+review step actually needs, which is unsaved data to edit.
+
+**Migration `b8e1d3f5c204`** adds `location`, `linkedin_url`, `github_url`
+and `portfolio_url` to `profiles`, all nullable text. `skills`,
+`work_history` and `education` deliberately get no columns and go into the
+existing `resume_parsed_json`, which has been sitting unused since phase 7
+for exactly this. They are structured but nothing queries them individually,
+and normalizing into separate tables now would solve a filtering problem that
+does not exist. The split is on query-ability, not on structure: the four
+scalar fields are the ones a future search could plausibly filter on.
+
+**`ProfileUpsert` and `ProfileOut` both carry the resume lists flat**, so
+what a caller PUTs is the same shape it GETs, and the same shape the parse
+route returned. The service packs them into `resume_parsed_json` on the way
+in and `ProfileOut.from_profile` unpacks them on the way out.
+`resume_parsed_json` stays on the response as well rather than being replaced
+by the flat fields: it is the existing contract and the settings page reads
+it to answer "is there a parse at all."
+
+**`None` and `[]` mean different things on those three fields, and the
+difference is load-bearing.** `None` — the field was not sent — leaves
+`resume_parsed_json` untouched, so saving the Settings form, which does not
+carry resume data, cannot blank out a parse the user confirmed earlier. `[]`
+is a caller deliberately clearing it. Getting this wrong would be a silent
+data-loss bug on an ordinary save, so there is a test for each direction.
+
+**`get_llm_provider`** (`core/llm/provider.py`) is a FastAPI dependency
+returning a cached `GroqProvider`, built on first use rather than at import so
+a missing `GROQ_API_KEY` fails the call that needed a model instead of
+stopping the app from starting. Tests override it through
+`app.dependency_overrides`, so nothing in the suite reaches Groq.
+
+Assumptions taken rather than asked about: the upload is a standard multipart
+`file` field, and the route is `POST /api/resume/parse`, matching
+`/api/companies/research` in shape — a verb under the noun it acts on. Auth
+is a route-level dependency rather than a bound `user_id` parameter, because
+the route genuinely has no use for the id; nothing it does is per-user.
+
+`python-multipart` is a new dependency, required by FastAPI to accept a
+multipart body at all.
+
+Tests cover the route over HTTP rather than through a service call, since
+what is under test is the route: auth, the multipart shape, and each typed
+extraction error arriving as its own status code (415, 413, 422, 502) rather
+than a 500. The profile tests cover persistence, the untouched-versus-cleared
+distinction above, and `user_id` scoping on the new fields.
+`lib/api-client/schema.d.ts` is regenerated; `next build` and `tsc` are clean.
+
+### Phase 11 — onboarding drives the resume parse
+
+The frontend half of phases 9 and 10. The resume step moves to first, right
+after welcome, and everything after it is answered by correcting a parsed
+value rather than typing from nothing. `POST /api/resume/parse` is called on
+file select through the generated typed client.
+
+**Order changed, screens did not.** The one-question-per-screen pattern is
+untouched; the resume step just moved and two screens were added for fields
+that had nowhere to be asked before: `location`, and the three links on one
+screen since they are one question ("where can people find you"). Career arc
+is deliberately untouched and still shows the parsing-unavailable notice —
+it gets the same treatment once resume is proven end to end.
+`work_preference` and `target_roles` are unchanged; a resume does not state
+either.
+
+**A failed parse never traps the user.** `UploadScreen`'s Continue is
+released by `state === "error"` as well as `"done"`, and the skip link is
+offered only once a parse has actually failed, so skipping is a recovery
+path rather than a way to breeze past the step. A field the parse omitted
+comes back as `""`, which is what an unanswered onboarding field already
+looks like, so it is simply asked for normally. That is why there is no
+"was this parsed?" flag anywhere: the empty string already carries it.
+
+**The in-flight state reuses `StatusDot`'s pending dot**, the pattern already
+used elsewhere for work with no measurable progress, rather than a new
+spinner or a progress bar with an invented percentage. `FileUpload.progress`
+became `number | null`, with `null` meaning indeterminate. No new token, no
+new keyframe.
+
+**The signed-in email beats the parsed one.** The account address is
+confirmed; a resume is a document that may be years old. Name splitting takes
+the last word as the surname, which is wrong for some naming conventions —
+which is why the name screen still shows both fields filled and editable
+rather than treating the split as settled.
+
+Two things worth knowing beyond the brief. First, **the final save now sends
+the new fields.** It is still the same single `saveProfile` call at the end
+of onboarding, not a new write path, but collecting a location and three
+links and then dropping them on submit would make the whole step pointless.
+Second, **`toUpsert` in `lib/profile.ts` had to carry the new fields too.**
+`PUT /api/profile` replaces the whole row, so once `location` and the links
+became columns, a Settings save that omitted them would have nulled them out.
+That was a live bug introduced by phase 10 and only reachable from the
+Settings page; it is fixed here.
+
+Assumptions: the review step is the existing screens pre-filled, not a new
+combined review page, per the instruction to follow the existing step pattern.
+`skills`, `work_history` and `education` are parsed and saved but have no
+screen of their own — nothing in the product reads them yet, and inventing an
+editor for them ahead of a consumer is the kind of thing YAGNI is for. They
+show on the summary only as a count.
+
+### Phase 12 — the Profile page, and Settings cut back to the account
+
+Frontend only. `ProfileOut` and `ProfileUpsert` already carried everything
+this needed since phase 10.
+
+**Two pages with two different jobs, no overlap.** Profile is the person:
+name, phone, location, links, target roles, work preference, and now skills,
+work history and education, none of which had any UI despite being parsed and
+saved since phase 11. Settings is the account. Every field that was on
+Settings and belongs to the person moved, and nothing is rendered in both
+places. `/profile` sits directly after Overview in the sidebar, since it is
+what the whole search runs on. (Superseded in phase 14: the nav item is gone
+and the page is reached from the account row in the sidebar footer.)
+
+**Email is view-only, deliberately.** It is the account's login identifier,
+tied to verification and password reset. Making it freely editable from a
+profile form would let someone change the address they sign in with, with no
+re-verification anywhere in the loop. Editable email with a proper
+re-verification flow is an account-security task for Settings once that page
+has an account section worth the name; it was not improvised here.
+
+**Settings lost its email edit too, which was not strictly asked for.**
+Leaving one page saying "this needs re-verification we don't have" while
+another still offered a free edit of the same field would have been the gap
+described rather than fixed. Settings now shows the address read-only with a
+line saying why. Restoring the old behaviour is a small diff if that call is
+wrong.
+
+**`hooks/useProfile.ts` is the first thing in `hooks/`**, which
+code-standards already describes but which had not existed until there were
+two callers for the same fetch. Profile and Settings both load through it
+rather than each running their own `fetchProfile` effect. Saving still goes
+through `saveProfile` and `toUpsert`: one write path, unchanged.
+
+New `ui/` primitives, both presentational and API-unaware: `Field` (a label
+over a control, previously duplicated as a local helper inside Settings) and
+`RepeatableList`, generic add/remove rows where the caller renders the row
+contents. `WorkHistoryEditor` and `EducationEditor` in `composed/` wire them
+to the real fields. Dates in both are free-text inputs, not date pickers, for
+the same reason the schema stores them as strings (phase 9).
+
+Two fixes that fell out of the work. **`/profile` had to be added to the
+middleware's gated prefixes** — that list is explicit, so a new dashboard
+route is public until named there, and this one would have rendered to a
+signed-out visitor. **`FILE_PARSING_UNAVAILABLE` is now
+`CAREER_ARC_PARSING_UNAVAILABLE`**, since its text still claimed resume
+parsing was not wired up, which stopped being true in phase 11.
+
+Assumption: the page follows the existing Settings form pattern, a bordered
+card per section with a single save at the bottom, rather than tabs or
+per-section saves. Blank rows are dropped on save, so an added-then-abandoned
+work history row does not persist as an empty entry.
+
+### Phase 13 — truncation as a failure, and a second provider behind the interface
+
+A resume came back incomplete in production. The model hit its completion
+limit, stopped mid-object, and the text it had emitted was still syntactically
+valid JSON. `ResumeParseResult` makes every field optional on purpose, so
+Pydantic validated it happily and half a resume was returned as a successful
+parse. Nothing in the stack could tell the difference, because nothing looked
+at `finish_reason`.
+
+**Valid JSON and a complete extraction are separate claims.** The parse path
+now checks them separately and in order: `finish_reason` first, then JSON
+parsing, then schema validation, then a completeness check, and only then does
+the result reach the caller. A response that stopped at the output limit is
+rejected before it is parsed at all.
+
+**Every completion sets `max_tokens` explicitly**, from
+`LLM_MAX_OUTPUT_TOKENS` (default 8192), on both providers. The original bug
+was a provider default nobody had chosen.
+
+**Truncation is never retried.** The output limit is already explicit, so
+re-sending the identical request spends the same tokens to hit the same
+ceiling. `LLMIncompleteResponseError` bypasses tenacity entirely. That is the
+line the retry policy is drawn on generally: connection failures, timeouts,
+429s and 5xx are retried; authentication failures, malformed requests and
+truncations are not. A bad *sample* (unparseable output, or output that misses
+a required field) is still retried, because the next sample may be fine and
+that is not a defect in the request.
+
+`core/llm/base.py` grew an error taxonomy — `LLMAuthenticationError`,
+`LLMRateLimitError`, `LLMTimeoutError`, `LLMIncompleteResponseError`,
+`LLMInvalidResponseError` — all subclasses of `LLMError`, so anything already
+catching `LLMError` is unaffected and the router's existing handler renders
+them without a change.
+
+**The completeness check is deliberately one rule.** A resume with more than
+200 characters of text that extracts to a completely empty object is a
+failure. Nothing beyond that. Requiring education, or work history, or any
+other section would fail resumes that legitimately omit them, which is worse
+than the bug being guarded against.
+
+**ModelScope is the second provider, and `LLM_PROVIDER` selects between
+them.** `modelscope_provider.py` holds `ModelScopeProvider`, talking to
+ModelScope's OpenAI-compatible API-Inference endpoint through the `openai`
+client — the client library, not OpenAI the service. Groq stays behind
+`LLM_PROVIDER=groq` and keeps all the same guarantees.
+
+**Qwen3.7-Flash was the intended model and is not available here.** Querying
+`GET https://api-inference.modelscope.ai/v1/models` returns 42 models, of
+which the only Qwen3.7 entries are `Qwen-Ambassador/Qwen3.7-Max` and
+`Qwen-Ambassador/Qwen3.7-Plus`. Flash exists, but through Alibaba Model Studio
+and aggregators, not ModelScope. `Qwen-Ambassador/Qwen3.7-Plus` is the default
+in its place.
+
+**Thinking is off, and it is not a marginal saving.** ModelScope accepts
+`extra_body={"enable_thinking": false}`, verified against the live endpoint.
+The same resume, same prompt, same code path, measured either way:
+
+| | thinking on | thinking off |
+|---|---|---|
+| output tokens | 1,985 | 349 |
+| total tokens | 2,955 | 1,321 |
+| latency | 35.2s | 8.1s |
+| extraction | identical | identical |
+
+Extraction is copy and normalize; there is nothing in a resume to reason
+about, and the identical output confirms it. Two consequences matter more than
+the cost. 35 seconds on a four-line test resume already breaches the 20 to 30
+second trigger below for moving parsing off the request path, so with thinking
+on this architecture does not hold. And reasoning shares the `max_tokens`
+budget with the JSON: 1,985 output tokens for a tiny resume means a long one
+can spend the budget thinking and truncate mid-object, which is the original
+bug. Turning it off removes the main way that returns.
+
+`MODELSCOPE_DISABLE_THINKING` controls it, default true. When thinking is left
+on the parameter is omitted from the request entirely rather than sent as
+true, so a gateway that rejects unknown fields never sees one. ModelScope does
+not report `reasoning_tokens` separately; it folds them into
+`completion_tokens`. The provider logs the field when a provider does report
+it.
+
+**`json_object`, not `json_schema`.** ModelScope accepts both for this model,
+so this was decided by measurement, on a real two-page resume:
+
+| | no `response_format` | `json_object` | `json_schema` strict |
+|---|---|---|---|
+| output tokens | 1,550 | 1,550 | 292 |
+| latency | 28.8s | 28.8s | 6.1s |
+| skills | 48 | 48 | **0** |
+| jobs | 5 | 5 | 6 |
+| education | 1 | 1 | **0** |
+| projects | 1 | 1 | **0** |
+
+Strict mode does not fail, it quietly returns much less. It is the same
+failure class as the truncation bug — a well-formed response that is not a
+complete extraction — which is why it was worth measuring rather than
+assuming the stricter option is the safer one. `json_object` matches the
+unconstrained result exactly while still getting a provider-side guarantee
+that the body is JSON, so it is what the provider sends. Same choice as Groq,
+for a different reason.
+
+**The free tier is a real constraint on this choice.** ModelScope
+API-Inference publishes 2,000 requests/day per account and ≤500/day per model,
+with no published RPM or TPM and no per-token pricing. That is a hard ceiling
+on resume parsing volume, and it is the thing most likely to force a revisit.
+
+**Usage is logged per call** on `app.llm.usage`: provider, model, schema,
+`finish_reason`, latency, input/output/total tokens, and `reasoning_tokens`
+where the provider reports them. No key, no prompt, no resume text.
+
+`alembic/env.py` now passes `disable_existing_loggers=False` to `fileConfig`.
+Alembic's template default is true, which silenced every app logger already
+created whenever migrations ran in process — including the new usage logger,
+under the test suite.
+
+**Architecture: parse stays synchronous.** Upload, extract, one model call,
+validate, save. One request, one provider, no fallback chain and no second
+model verifying the first. Moving it onto arq becomes worth doing when any of
+these is true, and not before:
+
+1. p95 parse latency consistently exceeds roughly 20 to 30 seconds.
+2. Re-parsing a resume from the Profile page is introduced.
+3. arq and Redis are already running for research runs.
+
+**`summary` and `projects` added to the parse.** `ResumeParseResult` gained
+`summary: str | None` and `projects: list[ProjectEntry]` (name, description,
+url), and both ride through `resume_parsed_json` alongside skills, work
+history and education — no migration, since that column is JSONB. `ProfileOut`
+reads them back flat, `ProfileUpsert` takes them, and the Profile page has a
+Summary field and a Projects editor. Onboarding has no screen for either; they
+carry through from the parse to the save so a confirmed parse is not dropped.
+`summary` follows the same omit-versus-empty rule as the lists, with `""` as
+the empty.
+
+The summary is meant to be the resume's own summary section copied, not one
+written from the rest of the resume. In practice the model paraphrases it —
+see the open items below.
+
+**Still missing: `achievements` and `volunteering`.** A real test resume has
+both under their own headings and both are dropped, with no field to hold
+them. Still a product decision about what a profile holds, not a parsing bug.
+
+New dependency: `openai`. New settings: `LLM_PROVIDER`,
+`LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `MODELSCOPE_API_KEY`,
+`MODELSCOPE_BASE_URL`, `MODELSCOPE_MODEL`.
+
+### Phase 14 — dashboard chrome moved into the sidebar
+
+Frontend only, no API change.
+
+**The account lives in the sidebar footer now, not the header.** Avatar,
+name, and sign out were in the top-right of `DashboardHeader`; they are in
+`SidebarAccount` at the bottom of the sidebar, where the collapse toggle used
+to be. The collapse toggle moved up next to the logo. The header is now the
+page title and nothing else.
+
+**This reverses phase 12's "`/profile` sits directly after Overview in the
+sidebar."** The profile nav item is gone; the account row in the footer links
+to `/profile` instead. One entry point to the page, not two, and it is the
+one people already look for. The route, its middleware gating, and the page
+itself are untouched.
+
+**The footer shows the profile's name, not the sign-in email.** It reads
+through `useProfile`, the same hook Profile and Settings use, rather than a
+third `fetchProfile` effect. Before onboarding finishes there is no profile,
+so the row renders nothing and only sign out shows. That is also what a load
+error looks like here, deliberately: the sidebar is not the place to report
+it, the profile page is.
+
+**The logo links to `/`, the landing page**, not `/overview`.
+
+Nav icons were redrawn where they did not read at 16px — the settings gear's
+spokes rendered as a sun, the companies mark was unreadable, and the pipeline
+bars read as blobs rather than a board.
+
+**`ui/Icons.tsx` is where they live now**, with a private `Icon` wrapper
+holding the one `viewBox`, stroke width, and size the set shares, so an icon
+is its paths and nothing else. Seven copies of the same `<svg>` boilerplate
+inside `Sidebar.tsx` was the thing that made that file worth splitting; it
+went from 269 lines to 175. They are named for what they draw, not where they
+are used — `GridIcon`, `BuildingIcon`, `BoardIcon`, `SlidersIcon` — so a
+second caller does not inherit the sidebar's vocabulary. The one-off SVGs
+elsewhere (`Logo`, the animation, the password eye) stay where they are;
+they are not a set and moving them would be an abstraction with one caller.
+
+**`.sidebar-row` in `globals.css`** carries the pill that nav links and sign
+out both sit on, now that those live in two different components. Same
+reasoning as `.utility-label` above it: one definition rather than a string
+of Tailwind classes copied into two files that can drift. Colour stays on the
+element, since only sign out goes rose on hover.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
-- **Persisting a resume parse, and the upload endpoint that drives it.**
-  Phase 9 produces a validated `ResumeParseResult` and stops; nothing calls it
-  and nothing stores it yet. What is left: the upload route, and deciding
-  which parsed fields become real profile columns (`location` and the three
-  links are the candidates, on whether anything ever needs to query them)
-  versus what goes into the existing unused `resume_parsed_json` (skills,
-  work history, education). Career-arc parsing follows the same path once
-  resume does. The onboarding UI drives both.
+- **Hyperlink targets are not extracted.** `pdfplumber` returns a PDF's
+  visible text, so a resume that prints "LinkedIn" as anchor text over a URL
+  yields the literal string `LinkedIn` in `linkedin_url`, and the same for
+  `portfolio_url` and a project's `url`. The parse is doing the right thing
+  with the wrong input. Reading the PDF's link annotations in
+  `utils/resume_text.py` is the fix.
+- **The model paraphrases the summary instead of copying it**, despite the
+  prompt saying to copy. On a real resume, "I am a Full-Stack Engineer with 3
+  years of experience..." came back as "Results-driven Full-Stack Engineer
+  with experience...", losing the years figure. It also invented an education
+  end date the resume does not state. Both are prompt or verification
+  problems, not truncation.
+- **p95 parse latency is the thing to watch.** A real two-page resume takes
+  28.8s end to end, which is already inside the 20 to 30 second band that
+  triggers moving this onto arq.
+- **The Qwen3.7-Plus vs Groq benchmark** across the resume shapes that matter
+  (many jobs, no education, unusual formatting) still has not been run.
+- **Career-arc parsing**, which follows the same path resume just took
+  (phases 9 to 11) and should reuse it rather than growing a parallel one.
+  Its onboarding step still shows the parsing-unavailable notice.
+- **Editable email, with re-verification.** Both Profile and Settings now
+  show the sign-in address read-only, because changing it safely means
+  confirming the new address before it becomes the login identifier, and
+  revoking sessions if it changes. That flow does not exist.
+- **Settings has nothing else in it.** Password change, sign-out-everywhere
+  and billing are the account-level things that would fill it; none exist.
 - **Research history onto a table.** Per-user buckets in process memory are
   correct but only within one worker, and they empty on restart.
 - **`GET /api/research` is still preview-only** and persists nothing. Saving
