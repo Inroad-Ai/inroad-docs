@@ -1015,12 +1015,25 @@ not report `reasoning_tokens` separately; it folds them into
 `completion_tokens`. The provider logs the field when a provider does report
 it.
 
-**`response_format` is still unverified and unimplemented.** Whether
-ModelScope honours `json_object` or strict `json_schema` for this model has
-not been tested, so neither is sent: a rejected parameter is a
-`BadRequestError` on every parse. The extraction schema is carried in the
-system prompt instead, as it is on Groq. That and the benchmark against the
-Groq baseline are the open items.
+**`json_object`, not `json_schema`.** ModelScope accepts both for this model,
+so this was decided by measurement, on a real two-page resume:
+
+| | no `response_format` | `json_object` | `json_schema` strict |
+|---|---|---|---|
+| output tokens | 1,550 | 1,550 | 292 |
+| latency | 28.8s | 28.8s | 6.1s |
+| skills | 48 | 48 | **0** |
+| jobs | 5 | 5 | 6 |
+| education | 1 | 1 | **0** |
+| projects | 1 | 1 | **0** |
+
+Strict mode does not fail, it quietly returns much less. It is the same
+failure class as the truncation bug — a well-formed response that is not a
+complete extraction — which is why it was worth measuring rather than
+assuming the stricter option is the safer one. `json_object` matches the
+unconstrained result exactly while still getting a provider-side guarantee
+that the body is JSON, so it is what the provider sends. Same choice as Groq,
+for a different reason.
 
 **The free tier is a real constraint on this choice.** ModelScope
 API-Inference publishes 2,000 requests/day per account and ≤500/day per model,
@@ -1045,11 +1058,23 @@ these is true, and not before:
 2. Re-parsing a resume from the Profile page is introduced.
 3. arq and Redis are already running for research runs.
 
-**Known schema gap, not addressed here.** `ResumeParseResult` has no
-`projects`, `volunteering`, or `achievements` field, so those sections are
-dropped at extraction — the prompt does not ask for them and there is nowhere
-to put them. That is a product decision about what a profile holds, not part
-of a provider migration.
+**`summary` and `projects` added to the parse.** `ResumeParseResult` gained
+`summary: str | None` and `projects: list[ProjectEntry]` (name, description,
+url), and both ride through `resume_parsed_json` alongside skills, work
+history and education — no migration, since that column is JSONB. `ProfileOut`
+reads them back flat, `ProfileUpsert` takes them, and the Profile page has a
+Summary field and a Projects editor. Onboarding has no screen for either; they
+carry through from the parse to the save so a confirmed parse is not dropped.
+`summary` follows the same omit-versus-empty rule as the lists, with `""` as
+the empty.
+
+The summary is meant to be the resume's own summary section copied, not one
+written from the rest of the resume. In practice the model paraphrases it —
+see the open items below.
+
+**Still missing: `achievements` and `volunteering`.** A real test resume has
+both under their own headings and both are dropped, with no field to hold
+them. Still a product decision about what a profile holds, not a parsing bug.
 
 New dependency: `openai`. New settings: `LLM_PROVIDER`,
 `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `MODELSCOPE_API_KEY`,
@@ -1059,10 +1084,23 @@ New dependency: `openai`. New settings: `LLM_PROVIDER`,
 
 In rough dependency order, not a commitment:
 
-- **`response_format` on ModelScope**, and the Qwen3.7-Plus vs Groq benchmark
-  across the resume shapes that matter (many jobs, no education, unusual
-  formatting). `enable_thinking` and `finish_reason` are settled; these are
-  not.
+- **Hyperlink targets are not extracted.** `pdfplumber` returns a PDF's
+  visible text, so a resume that prints "LinkedIn" as anchor text over a URL
+  yields the literal string `LinkedIn` in `linkedin_url`, and the same for
+  `portfolio_url` and a project's `url`. The parse is doing the right thing
+  with the wrong input. Reading the PDF's link annotations in
+  `utils/resume_text.py` is the fix.
+- **The model paraphrases the summary instead of copying it**, despite the
+  prompt saying to copy. On a real resume, "I am a Full-Stack Engineer with 3
+  years of experience..." came back as "Results-driven Full-Stack Engineer
+  with experience...", losing the years figure. It also invented an education
+  end date the resume does not state. Both are prompt or verification
+  problems, not truncation.
+- **p95 parse latency is the thing to watch.** A real two-page resume takes
+  28.8s end to end, which is already inside the 20 to 30 second band that
+  triggers moving this onto arq.
+- **The Qwen3.7-Plus vs Groq benchmark** across the resume shapes that matter
+  (many jobs, no education, unusual formatting) still has not been run.
 - **Career-arc parsing**, which follows the same path resume just took
   (phases 9 to 11) and should reuse it rather than growing a parallel one.
   Its onboarding step still shows the parsing-unavailable notice.
