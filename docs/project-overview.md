@@ -830,16 +830,70 @@ than a 500. The profile tests cover persistence, the untouched-versus-cleared
 distinction above, and `user_id` scoping on the new fields.
 `lib/api-client/schema.d.ts` is regenerated; `next build` and `tsc` are clean.
 
+### Phase 11 — onboarding drives the resume parse
+
+The frontend half of phases 9 and 10. The resume step moves to first, right
+after welcome, and everything after it is answered by correcting a parsed
+value rather than typing from nothing. `POST /api/resume/parse` is called on
+file select through the generated typed client.
+
+**Order changed, screens did not.** The one-question-per-screen pattern is
+untouched; the resume step just moved and two screens were added for fields
+that had nowhere to be asked before: `location`, and the three links on one
+screen since they are one question ("where can people find you"). Career arc
+is deliberately untouched and still shows the parsing-unavailable notice —
+it gets the same treatment once resume is proven end to end.
+`work_preference` and `target_roles` are unchanged; a resume does not state
+either.
+
+**A failed parse never traps the user.** `UploadScreen`'s Continue is
+released by `state === "error"` as well as `"done"`, and the skip link is
+offered only once a parse has actually failed, so skipping is a recovery
+path rather than a way to breeze past the step. A field the parse omitted
+comes back as `""`, which is what an unanswered onboarding field already
+looks like, so it is simply asked for normally. That is why there is no
+"was this parsed?" flag anywhere: the empty string already carries it.
+
+**The in-flight state reuses `StatusDot`'s pending dot**, the pattern already
+used elsewhere for work with no measurable progress, rather than a new
+spinner or a progress bar with an invented percentage. `FileUpload.progress`
+became `number | null`, with `null` meaning indeterminate. No new token, no
+new keyframe.
+
+**The signed-in email beats the parsed one.** The account address is
+confirmed; a resume is a document that may be years old. Name splitting takes
+the last word as the surname, which is wrong for some naming conventions —
+which is why the name screen still shows both fields filled and editable
+rather than treating the split as settled.
+
+Two things worth knowing beyond the brief. First, **the final save now sends
+the new fields.** It is still the same single `saveProfile` call at the end
+of onboarding, not a new write path, but collecting a location and three
+links and then dropping them on submit would make the whole step pointless.
+Second, **`toUpsert` in `lib/profile.ts` had to carry the new fields too.**
+`PUT /api/profile` replaces the whole row, so once `location` and the links
+became columns, a Settings save that omitted them would have nulled them out.
+That was a live bug introduced by phase 10 and only reachable from the
+Settings page; it is fixed here.
+
+Assumptions: the review step is the existing screens pre-filled, not a new
+combined review page, per the instruction to follow the existing step pattern.
+`skills`, `work_history` and `education` are parsed and saved but have no
+screen of their own — nothing in the product reads them yet, and inventing an
+editor for them ahead of a consumer is the kind of thing YAGNI is for. They
+show on the summary only as a count.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
-- **The onboarding UI that drives the resume flow.** Phases 9 and 10 built
-  the whole backend path: upload, parse, review, save. Nothing in the
-  frontend calls any of it yet. The review step is the interesting part, since
-  the parse comes back editable and only what the user confirms gets saved.
-- **Career-arc parsing**, which follows the same path resume just took and
-  should reuse it rather than growing a parallel one.
+- **Career-arc parsing**, which follows the same path resume just took
+  (phases 9 to 11) and should reuse it rather than growing a parallel one.
+  Its onboarding step still shows the parsing-unavailable notice.
+- **The Settings page has no editor for the new fields.** Location, the three
+  links, and the parsed resume data round-trip correctly through `toUpsert`
+  but can only be set during onboarding. Settings still renders the resume as
+  a placeholder `FileField`.
 - **Research history onto a table.** Per-user buckets in process memory are
   correct but only within one worker, and they empty on restart.
 - **`GET /api/research` is still preview-only** and persists nothing. Saving
