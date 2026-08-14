@@ -105,7 +105,7 @@ was in the earlier build: in code review, not just in this document.
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry, rather than living for 24 hours no matter what. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. Two secrets, generated independently, cost nothing extra and remove that failure mode. |
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain. It is a stateful graph with loops (per-company, per-contact iteration) and a conditional quality-retry edge, exactly what `StateGraph` is for over a plain function chain. `.astream()` also powers live progress in the UI while a run is happening. |
-| LLM access | Single `BaseLLMProvider` interface, Groq behind it as the first and so far only provider | Two parallel client implementations; OpenAI or Anthropic as the first provider | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. The first concrete provider is Groq, decided in §8 phase 8, reversing this row's earlier "OpenAI and Anthropic both behind it" — the interface is unchanged, only which SDK sits behind it. A second provider gets added when a workload actually needs one, not preemptively. |
+| LLM access | Single `BaseLLMProvider` interface, every provider behind it. Groq is the first one implemented (§8 phase 8), chosen for structured extraction | Two parallel client implementations | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. Groq being first is a decision about extraction work specifically — resume and career-arc parsing, where speed and cost matter more than reasoning depth — and it is real code in the repo, not a plan. **Which provider handles the reasoning-heavy nodes (research synthesis, outreach drafting) is still open and has not been evaluated.** OpenAI and Anthropic remain the obvious candidates there. That call gets made when those nodes are built, against those nodes' actual quality requirements; the extraction choice does not answer it. |
 | Retries | tenacity | — | Exponential backoff on LLM HTTP errors and timeouts. |
 | Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native. Celery's execution model is sync/thread based with async bolted on, which means bridging the async Olostep and Anthropic clients into it is a real source of deadlocks and event-loop bugs. arq is asyncio-native by design, a task is just an async function, and it handles cron-style scheduling natively — which is what "runs automatically" actually needs. `.astream()` covers a user watching a run happen live; arq covers a scheduled run firing with nobody watching. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing. Avoids maintaining scrapers and LinkedIn anti-bot handling in-house. |
@@ -255,6 +255,12 @@ Not started, and not to be added until the feature that needs it exists:
   `auth_tokens` phase 7.)
 - Exact LangGraph node breakdown for both the research graph and the
   outreach graph.
+- **Which LLM provider runs the reasoning-heavy nodes** (research synthesis,
+  outreach drafting). Phase 8 picked Groq for structured extraction only, on
+  speed and cost; nothing has been evaluated for output quality on the
+  synthesis and drafting work. OpenAI and Anthropic are the obvious
+  candidates. Both go behind the same `BaseLLMProvider`, so this is a
+  provider-implementation question, not an architectural one.
 - The onboarding question set itself, and what becomes profile fields versus
   what only feeds the resume parse.
 - Whether resume re-parsing without re-upload is wanted, and if so, what
@@ -648,13 +654,24 @@ calls: there is no caller for any of those yet, and guessing at their
 signatures now is how an interface ends up wrong in three places at once.
 They get added when a real node needs them.
 
-**Groq, not OpenAI or Anthropic, is the first provider.** This reverses §2's
-original "OpenAI and Anthropic both behind it" wording, and §2's row has been
-updated to match rather than left to drift. What §2 was actually protecting —
-one interface, no second generation of client code — is intact: the interface
-is the decision, the SDK behind it is not. The default model is a small fast
-one (`llama-3.1-8b-instant`, overridable via `GROQ_MODEL`) because this
-interface's job is structured extraction, not open-ended reasoning.
+**Groq is the first provider implemented, for structured extraction.** That
+is the whole of what this phase decided, and §2's row has been reworded to say
+exactly that rather than left to drift. The scope matters: extraction work
+(resume and career-arc parsing) wants speed and cost over reasoning depth,
+which is what Groq is good at. **It does not settle which provider runs the
+reasoning-heavy nodes** — research synthesis and outreach drafting have not
+been evaluated against any provider yet, and that question stays open in §7
+until those nodes exist. What §2 was always protecting — one interface, no
+second generation of client code — is intact either way: the interface is the
+decision, the SDK behind it is not, and a second provider slots in behind the
+same interface when a node needs one.
+
+The default model is `openai/gpt-oss-20b`, overridable via `GROQ_MODEL`. It is
+served through the same Groq account and API key as anything else here, not a
+separate provider or credential — the `openai/` prefix is Groq's naming for an
+open-weights model it hosts, not a second vendor. It replaced
+`llama-3.1-8b-instant`, which Groq retires on August 16, 2026, and is Groq's
+own stated migration target for it.
 
 **`json_object` mode, not strict `json_schema` mode.** Groq supports both.
 Strict mode is rejected here for two reasons. First, coverage: strict
