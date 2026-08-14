@@ -883,6 +883,58 @@ screen of their own — nothing in the product reads them yet, and inventing an
 editor for them ahead of a consumer is the kind of thing YAGNI is for. They
 show on the summary only as a count.
 
+### Phase 12 — the Profile page, and Settings cut back to the account
+
+Frontend only. `ProfileOut` and `ProfileUpsert` already carried everything
+this needed since phase 10.
+
+**Two pages with two different jobs, no overlap.** Profile is the person:
+name, phone, location, links, target roles, work preference, and now skills,
+work history and education, none of which had any UI despite being parsed and
+saved since phase 11. Settings is the account. Every field that was on
+Settings and belongs to the person moved, and nothing is rendered in both
+places. `/profile` sits directly after Overview in the sidebar, since it is
+what the whole search runs on.
+
+**Email is view-only, deliberately.** It is the account's login identifier,
+tied to verification and password reset. Making it freely editable from a
+profile form would let someone change the address they sign in with, with no
+re-verification anywhere in the loop. Editable email with a proper
+re-verification flow is an account-security task for Settings once that page
+has an account section worth the name; it was not improvised here.
+
+**Settings lost its email edit too, which was not strictly asked for.**
+Leaving one page saying "this needs re-verification we don't have" while
+another still offered a free edit of the same field would have been the gap
+described rather than fixed. Settings now shows the address read-only with a
+line saying why. Restoring the old behaviour is a small diff if that call is
+wrong.
+
+**`hooks/useProfile.ts` is the first thing in `hooks/`**, which
+code-standards already describes but which had not existed until there were
+two callers for the same fetch. Profile and Settings both load through it
+rather than each running their own `fetchProfile` effect. Saving still goes
+through `saveProfile` and `toUpsert`: one write path, unchanged.
+
+New `ui/` primitives, both presentational and API-unaware: `Field` (a label
+over a control, previously duplicated as a local helper inside Settings) and
+`RepeatableList`, generic add/remove rows where the caller renders the row
+contents. `WorkHistoryEditor` and `EducationEditor` in `composed/` wire them
+to the real fields. Dates in both are free-text inputs, not date pickers, for
+the same reason the schema stores them as strings (phase 9).
+
+Two fixes that fell out of the work. **`/profile` had to be added to the
+middleware's gated prefixes** — that list is explicit, so a new dashboard
+route is public until named there, and this one would have rendered to a
+signed-out visitor. **`FILE_PARSING_UNAVAILABLE` is now
+`CAREER_ARC_PARSING_UNAVAILABLE`**, since its text still claimed resume
+parsing was not wired up, which stopped being true in phase 11.
+
+Assumption: the page follows the existing Settings form pattern, a bordered
+card per section with a single save at the bottom, rather than tabs or
+per-section saves. Blank rows are dropped on save, so an added-then-abandoned
+work history row does not persist as an empty entry.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
@@ -890,10 +942,12 @@ In rough dependency order, not a commitment:
 - **Career-arc parsing**, which follows the same path resume just took
   (phases 9 to 11) and should reuse it rather than growing a parallel one.
   Its onboarding step still shows the parsing-unavailable notice.
-- **The Settings page has no editor for the new fields.** Location, the three
-  links, and the parsed resume data round-trip correctly through `toUpsert`
-  but can only be set during onboarding. Settings still renders the resume as
-  a placeholder `FileField`.
+- **Editable email, with re-verification.** Both Profile and Settings now
+  show the sign-in address read-only, because changing it safely means
+  confirming the new address before it becomes the login identifier, and
+  revoking sessions if it changes. That flow does not exist.
+- **Settings has nothing else in it.** Password change, sign-out-everywhere
+  and billing are the account-level things that would fill it; none exist.
 - **Research history onto a table.** Per-user buckets in process memory are
   correct but only within one worker, and they empty on restart.
 - **`GET /api/research` is still preview-only** and persists nothing. Saving
