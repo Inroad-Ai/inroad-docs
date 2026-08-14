@@ -768,18 +768,78 @@ types carrying parameters, and each typed error, then the service end to end,
 rejection before the model is called at all, provider failure propagating,
 and an all-optional-empty result still parsing.
 
+### Phase 10 — resume upload endpoint, and profile columns for the parse
+
+The first piece of this feature that touches the database and the API
+surface. The shape of it is one decision, made deliberately and worth stating
+plainly:
+
+**The upload endpoint does not write anything.** `POST /api/resume/parse`
+takes a file, runs it through phase 9's `parse_resume`, and returns the
+`ResumeParseResult`. That is all. The user reviews and edits the parse, and
+whatever they confirm is saved through `PUT /api/profile`, the same path
+Settings already uses for every other profile change. The alternative —
+upload writes straight to the database, and the review step edits what is
+already saved — would mean two write paths for profile data, which is exactly
+the drift code-standards §9 exists to prevent. It also matches what the
+review step actually needs, which is unsaved data to edit.
+
+**Migration `b8e1d3f5c204`** adds `location`, `linkedin_url`, `github_url`
+and `portfolio_url` to `profiles`, all nullable text. `skills`,
+`work_history` and `education` deliberately get no columns and go into the
+existing `resume_parsed_json`, which has been sitting unused since phase 7
+for exactly this. They are structured but nothing queries them individually,
+and normalizing into separate tables now would solve a filtering problem that
+does not exist. The split is on query-ability, not on structure: the four
+scalar fields are the ones a future search could plausibly filter on.
+
+**`ProfileUpsert` and `ProfileOut` both carry the resume lists flat**, so
+what a caller PUTs is the same shape it GETs, and the same shape the parse
+route returned. The service packs them into `resume_parsed_json` on the way
+in and `ProfileOut.from_profile` unpacks them on the way out.
+`resume_parsed_json` stays on the response as well rather than being replaced
+by the flat fields: it is the existing contract and the settings page reads
+it to answer "is there a parse at all."
+
+**`None` and `[]` mean different things on those three fields, and the
+difference is load-bearing.** `None` — the field was not sent — leaves
+`resume_parsed_json` untouched, so saving the Settings form, which does not
+carry resume data, cannot blank out a parse the user confirmed earlier. `[]`
+is a caller deliberately clearing it. Getting this wrong would be a silent
+data-loss bug on an ordinary save, so there is a test for each direction.
+
+**`get_llm_provider`** (`core/llm/provider.py`) is a FastAPI dependency
+returning a cached `GroqProvider`, built on first use rather than at import so
+a missing `GROQ_API_KEY` fails the call that needed a model instead of
+stopping the app from starting. Tests override it through
+`app.dependency_overrides`, so nothing in the suite reaches Groq.
+
+Assumptions taken rather than asked about: the upload is a standard multipart
+`file` field, and the route is `POST /api/resume/parse`, matching
+`/api/companies/research` in shape — a verb under the noun it acts on. Auth
+is a route-level dependency rather than a bound `user_id` parameter, because
+the route genuinely has no use for the id; nothing it does is per-user.
+
+`python-multipart` is a new dependency, required by FastAPI to accept a
+multipart body at all.
+
+Tests cover the route over HTTP rather than through a service call, since
+what is under test is the route: auth, the multipart shape, and each typed
+extraction error arriving as its own status code (415, 413, 422, 502) rather
+than a 500. The profile tests cover persistence, the untouched-versus-cleared
+distinction above, and `user_id` scoping on the new fields.
+`lib/api-client/schema.d.ts` is regenerated; `next build` and `tsc` are clean.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
-- **Persisting a resume parse, and the upload endpoint that drives it.**
-  Phase 9 produces a validated `ResumeParseResult` and stops; nothing calls it
-  and nothing stores it yet. What is left: the upload route, and deciding
-  which parsed fields become real profile columns (`location` and the three
-  links are the candidates, on whether anything ever needs to query them)
-  versus what goes into the existing unused `resume_parsed_json` (skills,
-  work history, education). Career-arc parsing follows the same path once
-  resume does. The onboarding UI drives both.
+- **The onboarding UI that drives the resume flow.** Phases 9 and 10 built
+  the whole backend path: upload, parse, review, save. Nothing in the
+  frontend calls any of it yet. The review step is the interesting part, since
+  the parse comes back editable and only what the user confirms gets saved.
+- **Career-arc parsing**, which follows the same path resume just took and
+  should reuse it rather than growing a parallel one.
 - **Research history onto a table.** Per-user buckets in process memory are
   correct but only within one worker, and they empty on restart.
 - **`GET /api/research` is still preview-only** and persists nothing. Saving
