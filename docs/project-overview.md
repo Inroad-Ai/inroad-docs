@@ -105,7 +105,7 @@ was in the earlier build: in code review, not just in this document.
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry, rather than living for 24 hours no matter what. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. Two secrets, generated independently, cost nothing extra and remove that failure mode. |
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain. It is a stateful graph with loops (per-company, per-contact iteration) and a conditional quality-retry edge, exactly what `StateGraph` is for over a plain function chain. `.astream()` also powers live progress in the UI while a run is happening. |
-| LLM access | Single `BaseLLMProvider` interface, OpenAI and Anthropic both behind it | Two parallel client implementations | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. |
+| LLM access | Single `BaseLLMProvider` interface, every provider behind it. Groq is the first one implemented (§8 phase 8), chosen for structured extraction | Two parallel client implementations | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. Groq being first is a decision about extraction work specifically — resume and career-arc parsing, where speed and cost matter more than reasoning depth — and it is real code in the repo, not a plan. **Which provider handles the reasoning-heavy nodes (research synthesis, outreach drafting) is still open and has not been evaluated.** OpenAI and Anthropic remain the obvious candidates there. That call gets made when those nodes are built, against those nodes' actual quality requirements; the extraction choice does not answer it. |
 | Retries | tenacity | — | Exponential backoff on LLM HTTP errors and timeouts. |
 | Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native. Celery's execution model is sync/thread based with async bolted on, which means bridging the async Olostep and Anthropic clients into it is a real source of deadlocks and event-loop bugs. arq is asyncio-native by design, a task is just an async function, and it handles cron-style scheduling natively — which is what "runs automatically" actually needs. `.astream()` covers a user watching a run happen live; arq covers a scheduled run firing with nobody watching. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing. Avoids maintaining scrapers and LinkedIn anti-bot handling in-house. |
@@ -255,6 +255,12 @@ Not started, and not to be added until the feature that needs it exists:
   `auth_tokens` phase 7.)
 - Exact LangGraph node breakdown for both the research graph and the
   outreach graph.
+- **Which LLM provider runs the reasoning-heavy nodes** (research synthesis,
+  outreach drafting). Phase 8 picked Groq for structured extraction only, on
+  speed and cost; nothing has been evaluated for output quality on the
+  synthesis and drafting work. OpenAI and Anthropic are the obvious
+  candidates. Both go behind the same `BaseLLMProvider`, so this is a
+  provider-implementation question, not an architectural one.
 - The onboarding question set itself, and what becomes profile fields versus
   what only feeds the resume parse.
 - Whether resume re-parsing without re-upload is wanted, and if so, what
@@ -622,7 +628,8 @@ file.
 
 - **Nothing writes the parsed columns yet.** The parse flow needs an upload
   endpoint, pdfplumber/python-docx, and `BaseLLMProvider` — none of which
-  exist in the codebase. It is the next phase, not a regression.
+  exist in the codebase. It is the next phase, not a regression. (Phase 8
+  built `BaseLLMProvider`; the rest is still open.)
 - **Auth email is unconfigured until `GMAIL_REFRESH_TOKEN` is set.** With it
   empty, `send_email` logs the link at WARNING and returns, so local signup
   works without a Google Cloud project. Nothing is silently dropped in
@@ -632,14 +639,147 @@ file.
   whole file already diverged; worth one deliberate pass rather than a
   half-prefixed config.
 
+### Phase 8 — `BaseLLMProvider` and its first provider
+
+The shared LLM interface §2 has referenced since the beginning now exists, in
+`app/core/llm/`. `base.py` holds the abstract `BaseLLMProvider` and the typed
+`LLMError`; `groq_provider.py` holds `GroqProvider`, the first concrete
+implementation. Nothing calls it yet — it was built so the resume parse phase
+has something to call, the same way phase 1 was built for phase 2.
+
+**The interface is one method.** `generate_structured(prompt, schema) ->
+schema instance`, generic over a Pydantic model type so the return type is the
+caller's own schema, not `BaseModel`. No streaming, no multi-turn, no tool
+calls: there is no caller for any of those yet, and guessing at their
+signatures now is how an interface ends up wrong in three places at once.
+They get added when a real node needs them.
+
+**Groq is the first provider implemented, for structured extraction.** That
+is the whole of what this phase decided, and §2's row has been reworded to say
+exactly that rather than left to drift. The scope matters: extraction work
+(resume and career-arc parsing) wants speed and cost over reasoning depth,
+which is what Groq is good at. **It does not settle which provider runs the
+reasoning-heavy nodes** — research synthesis and outreach drafting have not
+been evaluated against any provider yet, and that question stays open in §7
+until those nodes exist. What §2 was always protecting — one interface, no
+second generation of client code — is intact either way: the interface is the
+decision, the SDK behind it is not, and a second provider slots in behind the
+same interface when a node needs one.
+
+The default model is `openai/gpt-oss-20b`, overridable via `GROQ_MODEL`. It is
+served through the same Groq account and API key as anything else here, not a
+separate provider or credential — the `openai/` prefix is Groq's naming for an
+open-weights model it hosts, not a second vendor. It replaced
+`llama-3.1-8b-instant`, which Groq retires on August 16, 2026, and is Groq's
+own stated migration target for it.
+
+**`json_object` mode, not strict `json_schema` mode.** Groq supports both.
+Strict mode is rejected here for two reasons. First, coverage: strict
+`json_schema` is only supported on a subset of Groq-hosted models, so
+choosing it silently constrains which model this provider can run on, and the
+model is a config value meant to be changed. Second, and more concrete to
+this product: strict mode requires the model to emit every property in the
+schema, and this project's extraction schemas are genuinely optional-field
+heavy — a resume that lists no publications should produce an absent field,
+not a fabricated one. `json_object` mode plus the schema in the system prompt
+gets the same structure without either constraint, and the Pydantic
+validation below is what actually enforces the shape.
+
+**Validation is the real contract, not the response mode.** Per code-standards
+§11 an LLM response is external input: `model_validate_json` runs on every
+response before anything is returned, so JSON mode is a hint to the model and
+Pydantic is the enforcement. Per §4 there is no partial-object or `None`
+fallback — a response that will not validate after retries raises `LLMError`
+and the caller deals with it.
+
+**Retries go through tenacity**, matching §2, three attempts with exponential
+backoff, retrying on `groq.APIError`, `ValidationError`, and an empty
+completion alike. A schema mismatch is treated as retryable because it
+usually is — the same prompt often validates on the second pass. Exhausting
+the attempts raises `LLMError` with the attempt count in `details`.
+
+`GroqProvider.__init__` takes an optional client so tests can inject a fake.
+Tests mock the Groq client itself rather than a socket: the SDK is the
+boundary here, there is no HTTP layer for `httpx.MockTransport` to sit under,
+which is the same reasoning the auth tests use for talking to Postgres
+directly. Seven tests cover the happy path, retry-then-succeed on a schema
+failure, an API error, an empty completion, and both exhaustion paths raising
+`LLMError`.
+
+New dependencies: `groq`, `tenacity`. New settings: `GROQ_API_KEY`,
+`GROQ_MODEL`, both unprefixed, matching the rest of the file and the same
+known divergence phase 7 flagged.
+
+### Phase 9 — resume parse schema and extraction service
+
+File bytes in, a validated `ResumeParseResult` out. Deliberately stops there:
+no database columns, no endpoint, no onboarding UI. Those come next, once this
+piece is proven on its own.
+
+**`schemas/resume.py`** holds `ResumeParseResult` plus `WorkHistoryEntry` and
+`EducationEntry`. Everything is optional except `skills`, `work_history` and
+`education`, which default to empty lists. A resume that omits a phone number
+or a portfolio link is a normal resume, not a failed parse, and a schema that
+insists otherwise turns an ordinary document into an error the user cannot
+act on. This is exactly the case `BaseLLMProvider`'s `json_object` path exists
+for (phase 8).
+
+Two field-level calls worth recording. **Dates are strings, not `date`.**
+Resumes write "Mar 2021", "2021", "Summer 2021", "present"; parsing that into
+a date type loses information and fails on formatting rather than on
+substance. Normalizing is a later problem if anything actually needs to sort
+on it. **`email` is `str`, not `EmailStr`,** so a typo in the source document
+does not fail the whole parse and burn all three provider retries on
+something no retry can fix.
+
+**`utils/resume_text.py`** is the mechanical half: bytes plus content type in,
+text out, no LLM and no network, which is why it is a util and not a service.
+pdfplumber for PDF, python-docx for DOCX, and anything else raises
+`UnsupportedResumeType` rather than being guessed at. It never returns an
+empty string — per code-standards §4, a caller cannot tell "scanned image, no
+text layer" apart from "the resume said nothing", so that raises
+`EmptyResumeText` and whatever is calling decides what the user sees. Two more
+typed errors round it out: `UnreadableResume` for a corrupt or misnamed file
+(the extraction libraries' own exceptions wrapped, not left to escape as a
+500) and `ResumeTooLarge`.
+
+Assumptions taken rather than asked about, per CLAUDE.md's ambiguity rule:
+the size limit is **10MB**, generous for a document that is realistically one
+to three pages, and DOCX extraction reads **table cells as well as
+paragraphs**, because a good number of resume templates lay the entire
+document out in a table and paragraphs alone come back empty for those.
+
+**`services/resume_parse.py`** is the orchestration and nothing else: extract
+the text, hand it to `generate_structured` with the schema, return the
+validated result. The provider is passed in rather than constructed, so the
+service does not need an API key to exist and tests do not need one to run.
+The file and its text are dropped when the call returns, per §4's rule that
+the file is never persisted.
+
+**Tests** build real files rather than fake bytes. python-docx writes the
+DOCX. The PDFs are assembled in the test module from the PDF spec's own
+object structure — a thirty-line builder, chosen over adding reportlab as a
+test-only dependency, and it is also the only way to produce the case that
+matters most: a structurally valid PDF whose page carries no text operators,
+which is what a scanned resume looks like to an extractor. The provider is
+mocked at the `BaseLLMProvider` interface, the same boundary-not-socket
+reasoning as phase 8. Thirteen tests: extraction for both formats, content
+types carrying parameters, and each typed error, then the service end to end,
+rejection before the model is called at all, provider failure propagating,
+and an all-optional-empty result still parsing.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
-- **Resume and career-arc parsing**, the largest remaining gap: upload
-  endpoint, in-process extraction, `BaseLLMProvider` and its first provider,
-  a validated Pydantic parse schema, and the onboarding UI to drive it. §4
-  describes the target precisely; the columns are waiting for it.
+- **Persisting a resume parse, and the upload endpoint that drives it.**
+  Phase 9 produces a validated `ResumeParseResult` and stops; nothing calls it
+  and nothing stores it yet. What is left: the upload route, and deciding
+  which parsed fields become real profile columns (`location` and the three
+  links are the candidates, on whether anything ever needs to query them)
+  versus what goes into the existing unused `resume_parsed_json` (skills,
+  work history, education). Career-arc parsing follows the same path once
+  resume does. The onboarding UI drives both.
 - **Research history onto a table.** Per-user buckets in process memory are
   correct but only within one worker, and they empty on restart.
 - **`GET /api/research` is still preview-only** and persists nothing. Saving
