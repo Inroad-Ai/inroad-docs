@@ -105,8 +105,8 @@ was in the earlier build: in code review, not just in this document.
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry, rather than living for 24 hours no matter what. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. Two secrets, generated independently, cost nothing extra and remove that failure mode. |
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain. It is a stateful graph with loops (per-company, per-contact iteration) and a conditional quality-retry edge, exactly what `StateGraph` is for over a plain function chain. `.astream()` also powers live progress in the UI while a run is happening. |
-| LLM access | Single `BaseLLMProvider` interface, every provider behind it. Groq is the first one implemented (§8 phase 8), chosen for structured extraction | Two parallel client implementations | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. Groq being first is a decision about extraction work specifically — resume and career-arc parsing, where speed and cost matter more than reasoning depth — and it is real code in the repo, not a plan. **Which provider handles the reasoning-heavy nodes (research synthesis, outreach drafting) is still open and has not been evaluated.** OpenAI and Anthropic remain the obvious candidates there. That call gets made when those nodes are built, against those nodes' actual quality requirements; the extraction choice does not answer it. |
-| Retries | tenacity | — | Exponential backoff on LLM HTTP errors and timeouts. |
+| LLM access | Single `BaseLLMProvider` interface, every provider behind it. Groq is the first one implemented (§8 phase 8), chosen for structured extraction | Two parallel client implementations | One interface any graph node calls, provider swappable from config. Not two generations of client code sitting next to each other. Groq being first is a decision about extraction work specifically — resume and career-arc parsing, where speed and cost matter more than reasoning depth — and it is real code in the repo, not a plan. **Which provider handles the reasoning-heavy nodes (research synthesis, outreach drafting) is still open and has not been evaluated.** OpenAI and Anthropic remain the obvious candidates there. That call gets made when those nodes are built, against those nodes' actual quality requirements; the extraction choice does not answer it. ModelScope (Qwen3.7-Plus) joined it in phase 13 and `LLM_PROVIDER` selects between the two. |
+| Retries | tenacity, on classified errors only | Retry everything | Exponential backoff on connection failures, timeouts, 429s and 5xx. Authentication failures, malformed requests and truncated responses are not retried: the same request produces the same result. See §8 phase 13. |
 | Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native. Celery's execution model is sync/thread based with async bolted on, which means bridging the async Olostep and Anthropic clients into it is a real source of deadlocks and event-loop bugs. arq is asyncio-native by design, a task is just an async function, and it handles cron-style scheduling natively — which is what "runs automatically" actually needs. `.astream()` covers a user watching a run happen live; arq covers a scheduled run firing with nobody watching. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing. Avoids maintaining scrapers and LinkedIn anti-bot handling in-house. |
 | Resume parsing | pdfplumber + python-docx, in process | Apache Tika | PDF and DOCX cover the overwhelming majority of resumes. Tika is a full JVM-based container, its own memory footprint and its own thing to keep alive in Compose, for format diversity this product does not need yet. Revisit only if real diversity (old `.doc`, RTF, scanned images) actually shows up. |
@@ -935,10 +935,111 @@ card per section with a single save at the bottom, rather than tabs or
 per-section saves. Blank rows are dropped on save, so an added-then-abandoned
 work history row does not persist as an empty entry.
 
+### Phase 13 — truncation as a failure, and a second provider behind the interface
+
+A resume came back incomplete in production. The model hit its completion
+limit, stopped mid-object, and the text it had emitted was still syntactically
+valid JSON. `ResumeParseResult` makes every field optional on purpose, so
+Pydantic validated it happily and half a resume was returned as a successful
+parse. Nothing in the stack could tell the difference, because nothing looked
+at `finish_reason`.
+
+**Valid JSON and a complete extraction are separate claims.** The parse path
+now checks them separately and in order: `finish_reason` first, then JSON
+parsing, then schema validation, then a completeness check, and only then does
+the result reach the caller. A response that stopped at the output limit is
+rejected before it is parsed at all.
+
+**Every completion sets `max_tokens` explicitly**, from
+`LLM_MAX_OUTPUT_TOKENS` (default 8192), on both providers. The original bug
+was a provider default nobody had chosen.
+
+**Truncation is never retried.** The output limit is already explicit, so
+re-sending the identical request spends the same tokens to hit the same
+ceiling. `LLMIncompleteResponseError` bypasses tenacity entirely. That is the
+line the retry policy is drawn on generally: connection failures, timeouts,
+429s and 5xx are retried; authentication failures, malformed requests and
+truncations are not. A bad *sample* (unparseable output, or output that misses
+a required field) is still retried, because the next sample may be fine and
+that is not a defect in the request.
+
+`core/llm/base.py` grew an error taxonomy — `LLMAuthenticationError`,
+`LLMRateLimitError`, `LLMTimeoutError`, `LLMIncompleteResponseError`,
+`LLMInvalidResponseError` — all subclasses of `LLMError`, so anything already
+catching `LLMError` is unaffected and the router's existing handler renders
+them without a change.
+
+**The completeness check is deliberately one rule.** A resume with more than
+200 characters of text that extracts to a completely empty object is a
+failure. Nothing beyond that. Requiring education, or work history, or any
+other section would fail resumes that legitimately omit them, which is worse
+than the bug being guarded against.
+
+**ModelScope is the second provider, and `LLM_PROVIDER` selects between
+them.** `modelscope_provider.py` holds `ModelScopeProvider`, talking to
+ModelScope's OpenAI-compatible API-Inference endpoint through the `openai`
+client — the client library, not OpenAI the service. Groq stays behind
+`LLM_PROVIDER=groq` and keeps all the same guarantees.
+
+**Qwen3.7-Flash was the intended model and is not available here.** Querying
+`GET https://api-inference.modelscope.ai/v1/models` returns 42 models, of
+which the only Qwen3.7 entries are `Qwen-Ambassador/Qwen3.7-Max` and
+`Qwen-Ambassador/Qwen3.7-Plus`. Flash exists, but through Alibaba Model Studio
+and aggregators, not ModelScope. `Qwen-Ambassador/Qwen3.7-Plus` is the default
+in its place.
+
+**Two capabilities are unverified and therefore unimplemented.** Whether
+ModelScope honours `response_format={"type":"json_object"}` and whether
+`extra_body={"enable_thinking": false}` reaches Qwen through its gateway can
+only be answered by an authenticated call, and there is no ModelScope key yet.
+ModelScope's docs site renders client-side and serves no content to a fetch,
+and unauthenticated requests 401 before the model is resolved. Neither
+parameter is being sent on a guess: a rejected parameter is a `BadRequestError`
+on every parse. Both are open, and so is the benchmark against the Groq
+baseline.
+
+**The free tier is a real constraint on this choice.** ModelScope
+API-Inference publishes 2,000 requests/day per account and ≤500/day per model,
+with no published RPM or TPM and no per-token pricing. That is a hard ceiling
+on resume parsing volume, and it is the thing most likely to force a revisit.
+
+**Usage is logged per call** on `app.llm.usage`: provider, model, schema,
+`finish_reason`, latency, input/output/total tokens, and `reasoning_tokens`
+where the provider reports them. No key, no prompt, no resume text.
+
+`alembic/env.py` now passes `disable_existing_loggers=False` to `fileConfig`.
+Alembic's template default is true, which silenced every app logger already
+created whenever migrations ran in process — including the new usage logger,
+under the test suite.
+
+**Architecture: parse stays synchronous.** Upload, extract, one model call,
+validate, save. One request, one provider, no fallback chain and no second
+model verifying the first. Moving it onto arq becomes worth doing when any of
+these is true, and not before:
+
+1. p95 parse latency consistently exceeds roughly 20 to 30 seconds.
+2. Re-parsing a resume from the Profile page is introduced.
+3. arq and Redis are already running for research runs.
+
+**Known schema gap, not addressed here.** `ResumeParseResult` has no
+`projects`, `volunteering`, or `achievements` field, so those sections are
+dropped at extraction — the prompt does not ask for them and there is nowhere
+to put them. That is a product decision about what a profile holds, not part
+of a provider migration.
+
+New dependency: `openai`. New settings: `LLM_PROVIDER`,
+`LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `MODELSCOPE_API_KEY`,
+`MODELSCOPE_BASE_URL`, `MODELSCOPE_MODEL`.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
 
+- **Verify ModelScope against a real key.** `json_object` support,
+  `enable_thinking`, `finish_reason` fidelity, and the real output ceiling are
+  all unanswered, and the Qwen3.7-Plus vs Groq benchmark cannot run without
+  one. Until then `LLM_PROVIDER` should stay on whichever provider has a
+  working credential.
 - **Career-arc parsing**, which follows the same path resume just took
   (phases 9 to 11) and should reuse it rather than growing a parallel one.
   Its onboarding step still shows the parsing-unavailable notice.
