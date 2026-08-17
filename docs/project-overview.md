@@ -1203,6 +1203,41 @@ can now cost up to the Olostep budget, not the plain-HTTP one.
   discussed and explicitly deferred**, not silently dropped — see "what the
   next phase should pick up."
 
+**Two real bugs, found by actually looking at the output.** `get_company_detail`
+was silently returning `profile: null` on every company, correct data and
+all — it rebuilt `CompanyDetail` from `CompanyOut(...).model_dump()`, and
+that dict is keyed by field name (`"profile"`), but the field only reads via
+`validation_alias="profile_json"`, so re-validating the dict through
+`CompanyDetail(**...)` looked for a key that wasn't there and fell back to
+the default. Fixed by validating `CompanyDetail` straight from the ORM row
+instead of round-tripping through a dict; confirmed against a real saved
+company that had been affected. And the "N of 3 sources" copy on the company
+page had gone stale the moment LinkedIn became a fourth source.
+
+**Tech stack quality turned out to depend on giving the model something real
+to read.** The first version had nothing but marketing prose to draw from,
+so it grabbed the only technology-shaped strings on the page — which on a
+fintech site meant "Apple Pay" and "Google Pay," payment methods offered to
+end users, not the company's own stack. Fixed with a short, explicitly
+best-effort brand-fingerprint scan of the raw page source (script `src`,
+known vendor markers — Next.js, Stripe.js, Segment, HubSpot, and a dozen
+others) feeding a labeled "Detected technology signals" section into the
+prompt, plus an explicit rule excluding consumer-facing payment brands. A
+homepage can only ever reveal client-facing tooling this way, never backend
+language or infra — that ceiling is real, not a bug to chase.
+
+**`CompanyProfile` grew two fields**: `biggest_challenge` (only when hiring
+pace, funding language, or a pivot actually supports one — not a guessed
+generic like "competition") and `why_reach_out_now`, the outreach hook this
+product's whole premise depends on. Both came out well-grounded in a real
+test run (Lucidya's recent Series B and leadership hiring push produced a
+specific, accurate answer for both, not filler).
+
+**Heading extraction was quietly broken** in a way nobody noticed until
+looking at real output: `parse_homepage` had no dedup, so a site repeating
+the same heading across mobile/desktop markup filled the 8-heading cap with
+2-3 copies of one heading instead of 8 distinct ones. Fixed.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
@@ -1239,16 +1274,19 @@ In rough dependency order, not a commitment:
   Research page shows the current session's runs instead), so this is lower
   priority than it was — worth deciding whether the feature is worth keeping
   at all before spending a migration on it.
-- **p95 latency on the new research-and-save flow: two real domains logged,
-  more needed before trusting it.** `TOTAL_TIMEOUT` was raised from 12s to
-  20s to cover the added Olostep calls (LinkedIn, three hiring-platform
-  searches) plus one LLM synthesis call. Two manual runs against live sites:
-  stripe.com in 8.0s, linear.app in 7.7s, both zero errors, both picking up
-  all three additional hiring platforms. Comfortably inside budget on these
-  two, but two data points isn't a p95 — same trigger as resume parsing
-  (phase 13): if real p95 lands in the 20-30s band once there's enough
-  volume to measure it, that's the signal to move this onto arq, not a guess
-  made now.
+- **p95 latency on the new research-and-save flow: three real domains
+  logged, more needed before trusting it.** `TOTAL_TIMEOUT` was raised from
+  12s to 20s to cover the added Olostep calls (LinkedIn, three hiring-
+  platform searches) plus one LLM synthesis call. Three manual runs against
+  live sites: stripe.com in 8.0s, linear.app in 7.7s, lucidya.com in 20.2s -
+  all three zero errors, all three completing every source. The spread
+  itself is the finding: nearly 3x between runs with nothing failing, driven
+  by how slow Olostep's LinkedIn render happens to be for that particular
+  page, not by anything broken. Three data points still isn't a p95 — same
+  trigger as resume parsing (phase 13): if real p95 lands in the 20-30s band
+  once there's enough volume to measure it, that's the signal to move this
+  onto arq. lucidya.com's 20.2s is already brushing that band on a single
+  sample, which is worth watching closer than "wait for more volume" alone.
 - **LinkedIn URL discovery only checks the homepage's own links.** A company
   that doesn't link its own LinkedIn page in its footer/nav gets no LinkedIn
   source for that run — there's no Olostep search fallback. Deliberate scope
