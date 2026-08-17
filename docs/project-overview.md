@@ -1238,6 +1238,93 @@ looking at real output: `parse_homepage` had no dedup, so a site repeating
 the same heading across mobile/desktop markup filled the 8-heading cap with
 2-3 copies of one heading instead of 8 distinct ones. Fixed.
 
+### Phase 16 — profile-driven company matching, arq and LangGraph land for real
+
+Everything before this phase started from a domain you already know. This
+one runs the other direction: given a user's whole profile, find companies
+neither the user nor the platform has seen, hiring for a role that
+genuinely matches, and run the existing per-domain research pipeline
+(unchanged) on each one. Manual trigger only — a "Job Run" button next to
+domain search on the Research page. The daily automatic scan is
+deliberately not built; see "what the next phase should pick up."
+
+**arq and LangGraph are real code now**, not just decided in this document.
+Both were named in §2/§3 from the beginning and never had a caller until
+this phase needed one — `pipeline_runs`/`pipeline_steps` too, decided since
+"the first migration that needed a background job" and built now that one
+exists. `core/arq_pool.py` mirrors `utils/http_client.py`'s lazy-singleton
+shape so routers enqueue jobs without building their own Redis connection.
+Redis joined `docker-compose.yml` alongside Postgres.
+
+**The graph, four nodes:** `build_search_queries` (the whole profile —
+target roles, skills, work history, projects, summary, work preference,
+location — into up to `MATCH_MAX_TARGET_ROLES` grounded search queries, one
+`BaseLLMProvider` call) → `discover_candidates` (runs the queries via
+Olostep search, extracts distinct company/role postings with one batched
+LLM call, resolves each to a domain, drops anything the user already has)
+→ a `Send` fan-out running the *existing* `run_research()` once per
+candidate, completely unchanged → `save_matches` (persists through the
+existing `save_research_result`, stamps `matched_role_title`/`url`/
+`posted_text` — the three columns that distinguish a company the platform
+found from one manually researched by URL).
+
+**Four real bugs, found by actually running it, not just testing it.** All
+fixed same-session, all worth recording because each is the kind of thing
+that only shows up under real concurrency or real data, not unit tests with
+fakes:
+
+- **`research_candidate` shared one `AsyncSession` across every concurrent
+  `Send` branch.** SQLAlchemy sessions aren't safe for concurrent use, and a
+  live run hit `InvalidRequestError: This session is provisioning a new
+  connection; concurrent operations are not permitted` partway through.
+  Each branch now opens its own session — the one place in this graph where
+  true concurrency happens, so it's the one place that needed it.
+- **A failing node could leave its session's transaction unusable**, and
+  writing the failure status back through that same poisoned session raised
+  `PendingRollbackError` and masked the real error — the run sat in
+  `"running"` forever, never reaching a terminal state the frontend's
+  polling loop would stop on. Fixed by opening a fresh session specifically
+  to record a failure, rather than depending on the failed one recovering.
+- **`CompanyOut` never declared the three `matched_role_*` fields.** They
+  were written to Postgres correctly from the first run, but every API
+  response showed `null` regardless — caught by comparing a real match run's
+  API response against the raw database row directly, not by any test,
+  since nothing had exercised the actual HTTP response shape for a matched
+  company before.
+- **Domain resolution picked the wrong company.** A real run resolved
+  "Turing" to a Japanese self-driving startup instead of the actual poster
+  (a remote-hiring platform) — a short, common company name collided with
+  an unrelated company of the same name. Fixed two ways: the posting's own
+  `source_url`, when it's already off a job board, is now preferred over a
+  name search entirely (it was sitting right there — literally the page the
+  role was posted on); and the non-company-host blocklist grew to cover
+  white-labeled ATS platforms (Workable, Greenhouse, Lever, BambooHR, and
+  others) that had been getting accepted as if they were company sites.
+
+**Decisions worth keeping:**
+
+- **The router pre-checks a profile exists before enqueueing.** A caller
+  who hasn't finished onboarding gets a clear 404 immediately rather than a
+  job that gets queued only to fail once picked up.
+- **A second click reuses the active run instead of queueing a duplicate.**
+  `find_active_run` (pending/running, same user+kind) is checked before
+  creating a new `pipeline_runs` row. The arq-retry idempotency guarantee is
+  separate and lives one layer down: `claim_run`'s atomic
+  `pending -> running` UPDATE means a retried invocation of the *same* job
+  sees the row already claimed and no-ops rather than running the graph
+  twice.
+- **An empty match is a completed run with an empty list, not a failure.**
+  Same philosophy as a partial dossier being a 200 with nulls in it. The
+  frontend says "Nothing matched today" plainly rather than treating it as
+  an error state.
+- **Real latency, one data point:** the first clean end-to-end run (profile:
+  Backend Engineer, remote + relocation, Pakistan) completed in ~17-38s
+  across several runs, three to five Olostep-backed searches plus up to five
+  full per-candidate research passes. Comfortably synchronous-adjacent in
+  spirit but this already runs as a background job, so the 20-30s
+  sync-vs-arq threshold used elsewhere doesn't apply here — it was never a
+  candidate for staying inline.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
@@ -1300,3 +1387,24 @@ In rough dependency order, not a commitment:
 - **Rate limiting on the auth endpoints.** `forgot-password`,
   `resend-verification`, and `login` are all unthrottled, which makes them a
   free email-sending and password-guessing surface.
+- **The daily automatic company-match scan is still not built.** Phase 16
+  is manual-trigger only, deliberately. The job and graph it would reuse
+  already exist; what's missing is purely the arq cron wiring and a
+  decision on cadence/quiet-hours.
+- **Company-name-to-domain resolution is still imperfect.** The `source_url`
+  preference and the expanded ATS blocklist (phase 16) fixed the cases
+  actually observed so far, but resolving a bare company name to the right
+  website is fundamentally ambiguous for common or generic names, and
+  there's no verification step confirming the resolved page is actually
+  hiring for the extracted role. Worth watching real match runs for more
+  false positives before investing in a more robust disambiguation step.
+- **A profile with no parsed resume gets a much weaker match query.**
+  `build_search_queries` reads `skills`/`work_history`/`projects`/`summary`
+  out of `resume_parsed_json`, which is empty for anyone who hasn't
+  uploaded and confirmed a resume parse. `target_roles`/`work_preference`/
+  `location` alone still produces a query, just a less grounded one — no
+  special-casing exists for this today.
+- **The arq worker has no docker-compose service yet.** It runs today as a
+  documented local command (`arq app.jobs.worker.WorkerSettings`) alongside
+  the FastAPI app, not through Compose. Fine for development, a real gap
+  before this could deploy anywhere.
