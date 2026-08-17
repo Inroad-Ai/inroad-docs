@@ -1239,13 +1239,16 @@ In rough dependency order, not a commitment:
   Research page shows the current session's runs instead), so this is lower
   priority than it was — worth deciding whether the feature is worth keeping
   at all before spending a migration on it.
-- **p95 latency on the new research-and-save flow is unmeasured.** Phase 15
-  added Olostep calls (LinkedIn, and three hiring-platform searches) plus one
-  LLM synthesis call to what was a sub-2-second request. `TOTAL_TIMEOUT` was
-  raised from 12s to 20s to cover it, but nobody has logged real end-to-end
-  numbers against real domains yet. Same trigger as resume parsing (phase
-  13): if p95 lands in the 20-30s band, that's the signal to move this onto
-  arq, not a guess made now.
+- **p95 latency on the new research-and-save flow: two real domains logged,
+  more needed before trusting it.** `TOTAL_TIMEOUT` was raised from 12s to
+  20s to cover the added Olostep calls (LinkedIn, three hiring-platform
+  searches) plus one LLM synthesis call. Two manual runs against live sites:
+  stripe.com in 8.0s, linear.app in 7.7s, both zero errors, both picking up
+  all three additional hiring platforms. Comfortably inside budget on these
+  two, but two data points isn't a p95 — same trigger as resume parsing
+  (phase 13): if real p95 lands in the 20-30s band once there's enough
+  volume to measure it, that's the signal to move this onto arq, not a guess
+  made now.
 - **LinkedIn URL discovery only checks the homepage's own links.** A company
   that doesn't link its own LinkedIn page in its footer/nav gets no LinkedIn
   source for that run — there's no Olostep search fallback. Deliberate scope
