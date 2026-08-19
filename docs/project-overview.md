@@ -1452,3 +1452,47 @@ refetched, only-a-profile-failure skips all HTTP, a retry that fails again
 stays partial) and `tests/test_http_client.py` (the retry decorator itself,
 plus `fetch_homepage`/`fetch_news` each recovering from one dropped
 connection). 278 tests total, all passing.
+
+---
+
+### Phase 18 — a research run outliving the page that started it
+
+Reported as "switching sidebar tabs stops the search." Traced it by
+reproducing the exact steps against the real dev servers in a headless
+browser rather than guessing: submit a domain on the Research page, navigate
+to Companies ~700ms later. The backend log settled it immediately - every
+tool ran to completion and `POST /api/companies/research` returned 201 at
+**35.4 seconds**, long after the browser had moved on. Nothing was ever
+cancelled. `researchCompanyDomain` was never called with an `AbortSignal` in
+either the Research page or the Company page's "Run research again," so
+there was nothing in the code that could have cancelled it - client-side
+navigation doesn't touch an in-flight `fetch()` on its own.
+
+The actual bug: the `runs` list lived in the Research page's own
+`useState`, and `rerunResearch`'s state lived in `CompanyProfile`'s. Both
+unmount on navigation, so the only trace of an in-flight or just-finished
+run vanished the moment you left the page - even though the backend kept
+working and saved successfully 30+ seconds later. Given research already
+brushes 35s on a real run (this one hit a 15s timeout on the careers-page
+extraction sub-step alone), navigating away is a completely reasonable
+thing for a user to do, and there was no way to tell "is this still
+running" from anywhere else in the app.
+
+Fixed at the visibility layer, not the transport layer - the backend
+request/response shape is untouched, deliberately not the arq/Redis
+rewrite the architecture doc calls for eventually (research being
+synchronous inside a request is still a real gap once real p95 data
+justifies it, tracked in "What the next phase should pick up" above, but
+this bug wasn't actually caused by that gap). New `lib/research-runs.tsx`:
+a `ResearchRunsProvider` mounted once in `DashboardShell`, above the router,
+so it survives every navigation within the dashboard. `startResearch(domain)`
+fires the request and tracks its outcome in that shared state instead of a
+page-local one; it returns the run's id so a caller like `CompanyProfile`
+can find its own run in the shared list without picking up an unrelated run
+for the same domain. Research page and `CompanyProfile`'s rerun button both
+moved onto this. `DashboardHeader` now shows a small "Researching N
+company/companies..." pill, linking to `/research`, whenever anything is
+pending - visible from every page, not just the one that started it.
+
+Also fixed in passing: `DashboardHeader`'s `TITLES` map was missing `/jobs`,
+so the header showed a blank title on the Job Board page since phase 16.
