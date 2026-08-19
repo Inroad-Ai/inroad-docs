@@ -1363,3 +1363,40 @@ fell through unauthenticated (redirected to `/` from the dashboard layout's
 own client-side check, not `/login` from the middleware) until added to that
 list by hand. Worth deriving this list from one source if a third page ships
 without noticing the same gap.
+
+**A second, real bug surfaced testing this against `hala.com`**: the raw
+scraped homepage (title, description, headings) came back in Arabic, and
+the job board's `company_name` had been pulled straight from
+`dossier.homepage.title` — so a job card showed the site's Arabic tagline
+where a company name belongs. Two fixes:
+
+1. `company_name` in `save_research_result` no longer reads
+   `homepage.title` at all — it uses `utils.domain.company_name(domain)`
+   (e.g. `hala.com` → `Hala`), the one thing here guaranteed to actually be
+   a name rather than whatever marketing copy happens to be in the page
+   `<title>`.
+2. `services/homepage.py` gained `needs_translation()` (a script-range regex
+   check — Arabic, Hebrew, Devanagari, CJK, Hangul, Cyrillic — against
+   title/description, no LLM call) and `translate_homepage_to_english()` (one
+   `generate_structured` call, only reached when the check trips). Wired into
+   `run_research` as a sequential step right after Stage 1, before LinkedIn
+   extraction, replacing `results["homepage"]` in place. The common
+   English-site case pays zero extra latency or cost — this only fires for a
+   site that actually needed it. `synthesize_profile`'s prompt also now says
+   "always write every field in English, translate, don't transliterate,"
+   since that call already happens on every run regardless of source
+   language. Same instruction added to `enrich_careers_page_roles`'s
+   extraction prompt, since careers-page-sourced job titles land on the
+   board too.
+
+**Deliberate scope cut, not fixed**: the script-regex check only catches
+non-Latin scripts. A homepage in French or Spanish reads as "English enough"
+and passes through untranslated — telling those apart needs real language
+ID, not a script check, and nothing has asked for that yet. Also not fixed:
+Greenhouse/Lever/Ashby-sourced job titles (as opposed to careers-page
+LLM-extracted ones) come straight from the ATS's own JSON with no
+translation pass at all — same reasoning as the sample-roles fields
+generally, an ATS-posted title is usually already in English even for a
+non-English-market company, but a company posting natively could still slip
+a non-English title onto the board. Revisit if that turns out to matter in
+practice.
