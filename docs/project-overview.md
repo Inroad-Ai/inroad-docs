@@ -192,6 +192,27 @@ stage (`researched → contacted → responded → interviewing → closed`, wit
 overwritten on re-entry — that rule carries forward unchanged, and the
 Overview page's "reached out" metrics depend on it staying true.
 
+### Job board
+
+Open roles surfaced by any user's research pool into one shared `jobs`
+table, deduped on `(domain, title)` rather than owned per user the way
+`companies` is. Two users independently researching `stripe.com` see the
+same job card, not two. This is a deliberate exception to the per-`user_id`
+authorization rule below: `jobs` holds public job-posting data (title,
+company, application URL, source), the same class of information as
+`companies.careers_url`, not private user data, so there is nothing to
+authorize per row. `GET /api/jobs` still requires a signed-in user, same as
+every other route — the board itself is behind login, the data inside it
+just isn't scoped to whoever's looking.
+
+Greenhouse, Lever, and Ashby's public JSON APIs return a per-posting URL
+alongside the title; `services/hiring.py` now captures it
+(`HiringResult.role_postings`) so Apply can link straight to the listing
+instead of the company's general careers page. The `careers-page` source
+(LLM-extracted titles from scraped markdown) has no reliable per-posting URL
+to extract, so those postings carry `url: None` and the frontend falls back
+to the company's `careers_url`, or omits the card if neither exists.
+
 ### Matching
 
 Resume-to-company matching is a semantic search problem, not a keyword
@@ -206,7 +227,8 @@ the backend's own db layer, and nothing else enforces row ownership. Every
 service-layer query filters by `user_id` explicitly, with no exceptions, and
 this is the actual security boundary, not a defense-in-depth layer on top of
 something else. Any code that queries `companies`, `research_runs`, or
-`profiles` without an explicit `user_id` filter is a bug, full stop.
+`profiles` without an explicit `user_id` filter is a bug, full stop. `jobs`
+is the one table intentionally exempt — see Job board above.
 
 ---
 
@@ -1300,3 +1322,44 @@ In rough dependency order, not a commitment:
 - **Rate limiting on the auth endpoints.** `forgot-password`,
   `resend-verification`, and `login` are all unthrottled, which makes them a
   free email-sending and password-guessing surface.
+
+### Phase 16 — Job board, a shared pool of open roles
+
+New sidebar page: a feed of job cards (role, company, Apply, Outreach)
+pooled across every user's research, not just the caller's own. Backed by a
+new `jobs` table (`domain`, `company_name`, `title`, `url`, `source`,
+`discovered_at`, `last_seen_at`), deduped on `(domain, title)` and
+deliberately not `user_id`-scoped — see "Job board" in section 4. Populated
+as a side effect of `POST /api/companies/research`: `save_research_result`
+now upserts into `jobs` alongside its existing `companies` upsert, in the
+same transaction.
+
+**Greenhouse/Lever/Ashby's JSON responses already carried a per-posting URL
+that the code was discarding** (`absolute_url`, `hostedUrl`, `jobUrl`
+respectively) — `services/hiring.py`'s three ATS probes now capture it into
+a new `HiringResult.role_postings: list[RolePosting]` field, kept separate
+from the existing `sample_roles: list[str]` rather than changing that
+field's shape, since `CompanyOut` and the frontend already depend on it
+being titles-only. The `careers-page` source only ever extracts titles from
+scraped markdown, so those postings carry `url: None`; Apply falls back to
+the company's `careers_url` there, or the card is omitted if neither exists.
+
+**Outreach is a disabled stub button for now** — the decision on what it
+should actually trigger (existing outreach pipeline vs. something else) was
+deferred to a later session, not designed around here.
+
+New `GET /api/jobs` route (search, page, page_size — same shape as
+`GET /api/companies`), gated by login like every other route but not
+filtered by `user_id`, since the underlying data is a shared pool. Four new
+tests in `tests/test_jobs.py`: upsert dedup on `(domain, title)`, distinct
+titles staying distinct, a saved research result's jobs showing up on the
+board, and two different users researching the same company producing one
+job card, not two.
+
+**One thing caught by hand, not by the type checker**: the frontend's
+`middleware.ts` gates routes through a hardcoded `GATED_PREFIXES` list
+rather than deriving it from the sidebar's nav array, so `/jobs` initially
+fell through unauthenticated (redirected to `/` from the dashboard layout's
+own client-side check, not `/login` from the middleware) until added to that
+list by hand. Worth deriving this list from one source if a third page ships
+without noticing the same gap.
