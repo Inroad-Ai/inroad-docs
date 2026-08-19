@@ -1126,6 +1126,118 @@ reasoning as `.utility-label` above it: one definition rather than a string
 of Tailwind classes copied into two files that can drift. Colour stays on the
 element, since only sign out goes rose on hover.
 
+### Phase 15 — Olostep, a real company dossier, and research auto-saves
+
+Research stopped being three mechanical facts (homepage title, RSS headlines,
+an ATS check) and a manual save step. It's now an eight-heading dossier —
+what the company does, the problem they solve, an introduction, tech stack,
+hiring, recent news, company size, funding — and entering a domain saves it
+immediately. No more preview.
+
+**Two-stage pipeline, not one flat fan-out anymore.** Stage 1 is still the
+same `asyncio.TaskGroup` pattern (`services/research.py`), just with more
+tools: homepage (extended to capture body text and any linked LinkedIn URL),
+news, hiring (now also probing Indeed/Glassdoor/LinkedIn Jobs via Olostep),
+and LinkedIn itself. LinkedIn can't join the group — it needs the URL
+homepage finds — so it runs as a second step right after, under its own
+timeout, skipped entirely (not an error) when homepage found no LinkedIn
+link. Stage 2 is one `BaseLLMProvider.generate_structured()` call
+(`services/synthesis.py`) synthesizing the narrative fields from whatever
+Stage 1 produced. This is forced sequential — synthesis needs Stage 1's
+output as input — which is the one real architectural change from the old
+fully-parallel shape.
+
+**Olostep is live**, confirmed against the real API rather than built from
+guessed docs (`services/olostep_client.py`, two operations: `scrape` returns
+`result.markdown_content`, `search` returns a JSON-*string* in
+`result.json_content` that has to be parsed again). It's the only path to
+LinkedIn — plain HTTP is flatly blocked there — and to Indeed/Glassdoor/
+LinkedIn Jobs, which get a presence-signal-only check (a matching search
+result on the platform's own domain), not scraped role titles. Role titles
+still come exclusively from Greenhouse/Lever's clean structured JSON, which
+is what they're actually good for; the new platforms widen `HiringResult`
+with `additional_sources` rather than replacing anything.
+
+**Research auto-saves now — the preview/save split from phase 6 is gone.**
+`POST /api/companies/research` runs the dossier and saves it in the same
+request, returning the saved `CompanyOut`. The unauthenticated `GET
+/api/research` preview and the standalone `POST /api/companies` save route
+are both removed as redundant with this. `GET /api/research/history` is
+untouched, but the Research page no longer calls it — see "what the next
+phase should pick up" below.
+
+**`companies.profile_json`**, one JSONB column, same reasoning as
+`profiles.resume_parsed_json`: the six synthesized fields don't need
+per-field querying yet, so one column beats six.
+
+**Timeouts got a second tier.** `OLOSTEP_TIMEOUT_SECONDS` (15s default) is
+separate from `SERVICE_TIMEOUT` (5s) because Olostep is a remote rendering
+service, not a raw socket, and runs noticeably slower than the plain-HTTP
+tools. `TOTAL_TIMEOUT` moved from 12s to 20s to stay above it — hiring alone
+can now cost up to the Olostep budget, not the plain-HTTP one.
+
+**Decisions worth keeping:**
+
+- **The LLM provider for synthesis is whatever `LLM_PROVIDER` already is** —
+  no new evaluation, no provider forked per feature. Both Groq and ModelScope
+  already sit behind `BaseLLMProvider`, so this was a one-line non-decision.
+  If the narrative fields come out weak specifically on the current provider,
+  that's the trigger to flip the flag or evaluate something else, not a
+  reason to have blocked this phase on it.
+- **A synthesis failure returns a partial dossier, not a failed request.**
+  Same shape as every other tool failure here: recorded in
+  `errors["profile"]`, `profile` stays null, the mechanical fields are
+  untouched. `synthesize_profile` also carries the same emptiness guard
+  resume parsing needed after phase 13's truncation bug — an empty profile
+  from substantial scraped input raises `LLMInvalidResponseError` rather than
+  silently passing through.
+- **DB-writing routes still never go through TestClient.** The research
+  endpoint touching Postgres broke `test_cache_history.py`'s HTTP-surface
+  tests, which had been driving it through `TestClient` for the history
+  checks. Fixed by populating history through a direct `run_research()` call
+  instead — this codebase already had a firm, documented reason
+  (`db_session`'s docstring) never to route a DB-writing endpoint through the
+  ASGI test transport, and this phase found the one place that convention
+  hadn't been applied yet, not an exception to make one.
+- **Founder social-post hunting and a Reddit mention source were both
+  discussed and explicitly deferred**, not silently dropped — see "what the
+  next phase should pick up."
+
+**Two real bugs, found by actually looking at the output.** `get_company_detail`
+was silently returning `profile: null` on every company, correct data and
+all — it rebuilt `CompanyDetail` from `CompanyOut(...).model_dump()`, and
+that dict is keyed by field name (`"profile"`), but the field only reads via
+`validation_alias="profile_json"`, so re-validating the dict through
+`CompanyDetail(**...)` looked for a key that wasn't there and fell back to
+the default. Fixed by validating `CompanyDetail` straight from the ORM row
+instead of round-tripping through a dict; confirmed against a real saved
+company that had been affected. And the "N of 3 sources" copy on the company
+page had gone stale the moment LinkedIn became a fourth source.
+
+**Tech stack quality turned out to depend on giving the model something real
+to read.** The first version had nothing but marketing prose to draw from,
+so it grabbed the only technology-shaped strings on the page — which on a
+fintech site meant "Apple Pay" and "Google Pay," payment methods offered to
+end users, not the company's own stack. Fixed with a short, explicitly
+best-effort brand-fingerprint scan of the raw page source (script `src`,
+known vendor markers — Next.js, Stripe.js, Segment, HubSpot, and a dozen
+others) feeding a labeled "Detected technology signals" section into the
+prompt, plus an explicit rule excluding consumer-facing payment brands. A
+homepage can only ever reveal client-facing tooling this way, never backend
+language or infra — that ceiling is real, not a bug to chase.
+
+**`CompanyProfile` grew two fields**: `biggest_challenge` (only when hiring
+pace, funding language, or a pivot actually supports one — not a guessed
+generic like "competition") and `why_reach_out_now`, the outreach hook this
+product's whole premise depends on. Both came out well-grounded in a real
+test run (Lucidya's recent Series B and leadership hiring push produced a
+specific, accurate answer for both, not filler).
+
+**Heading extraction was quietly broken** in a way nobody noticed until
+looking at real output: `parse_homepage` had no dedup, so a site repeating
+the same heading across mobile/desktop markup filled the 8-heading cap with
+2-3 copies of one heading instead of 8 distinct ones. Fixed.
+
 ### What the next phase should pick up
 
 In rough dependency order, not a commitment:
@@ -1157,9 +1269,34 @@ In rough dependency order, not a commitment:
 - **Settings has nothing else in it.** Password change, sign-out-everywhere
   and billing are the account-level things that would fill it; none exist.
 - **Research history onto a table.** Per-user buckets in process memory are
-  correct but only within one worker, and they empty on restart.
-- **`GET /api/research` is still preview-only** and persists nothing. Saving
-  is still a separate call.
+  correct but only within one worker, and they empty on restart. Nothing in
+  the frontend calls `GET /api/research/history` anymore as of phase 15 (the
+  Research page shows the current session's runs instead), so this is lower
+  priority than it was — worth deciding whether the feature is worth keeping
+  at all before spending a migration on it.
+- **p95 latency on the new research-and-save flow: three real domains
+  logged, more needed before trusting it.** `TOTAL_TIMEOUT` was raised from
+  12s to 20s to cover the added Olostep calls (LinkedIn, three hiring-
+  platform searches) plus one LLM synthesis call. Three manual runs against
+  live sites: stripe.com in 8.0s, linear.app in 7.7s, lucidya.com in 20.2s -
+  all three zero errors, all three completing every source. The spread
+  itself is the finding: nearly 3x between runs with nothing failing, driven
+  by how slow Olostep's LinkedIn render happens to be for that particular
+  page, not by anything broken. Three data points still isn't a p95 — same
+  trigger as resume parsing (phase 13): if real p95 lands in the 20-30s band
+  once there's enough volume to measure it, that's the signal to move this
+  onto arq. lucidya.com's 20.2s is already brushing that band on a single
+  sample, which is worth watching closer than "wait for more volume" alone.
+- **LinkedIn URL discovery only checks the homepage's own links.** A company
+  that doesn't link its own LinkedIn page in its footer/nav gets no LinkedIn
+  source for that run — there's no Olostep search fallback. Deliberate scope
+  cut for phase 15, revisit if it turns out to miss often.
+- **Founder social-post hunting and Reddit mention search are still not
+  built.** Both were discussed for the company dossier and explicitly
+  deferred — founder posts because identifying the person and searching their
+  activity is a multi-step task closer to what LangGraph's loop/retry
+  structure is for, not a single fetch; Reddit because it's a best-effort,
+  no-new-vendor addition that didn't make the phase 15 cut.
 - **Rate limiting on the auth endpoints.** `forgot-password`,
   `resend-verification`, and `login` are all unthrottled, which makes them a
   free email-sending and password-guessing surface.
