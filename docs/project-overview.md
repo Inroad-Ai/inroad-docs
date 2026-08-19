@@ -1521,3 +1521,44 @@ when `careers-roles` is the *only* failed source, homepage/news/hiring/profile
 are all still good, so it now shows a small neutral note near the research
 section instead of the red "this run came back incomplete" treatment, which
 implied the whole dossier might be stale.
+
+### Phase 19 — the company report split into files
+
+A code-standards pass over the report feature (the dossier and the page that
+renders it), not a behaviour change. The backend side came out clean: the
+dossier schema, synthesis, research orchestration and the companies service
+all sit in the right layer, are typed end to end, validate LLM output against
+Pydantic before trusting it, and scope every query by `user_id`. The one
+standing deviation is unchanged and still deferred: `POST
+/api/companies/research` awaits `run_research` inline for 20-35s instead of
+creating a job and returning, which is the arq/Redis work already tracked in
+"What the next phase should pick up."
+
+The frontend was the part actually out of line. `CompanyProfile.tsx` had
+grown to 680 lines holding eleven components, well past the 200-300 line
+point where code-standards §1 says to stop and split. Two of those eleven
+were not feature components at all: `Section` (a titled card) and `Field` (a
+`dt`/`dd` pair) are design-system primitives, and a third near-identical
+`Field` had already appeared inside `ResultCard`, which is exactly the "two
+slightly different functions doing one job" case §9 exists to prevent.
+
+`Section` and `DataField` now live in `components/ui/`. `DataField` is named
+apart from the existing `ui/Field` deliberately - `Field` labels a form
+control, `DataField` renders a read-only label/value pair inside a `<dl>`,
+and collapsing them would mean one component with a mode flag. `ResultCard`
+uses `DataField` too, so the landing page's sample dossier and the real
+report share one primitive.
+
+The page itself moved to `components/composed/dashboard/company-report/`,
+one file per section, largest now 138 lines. Renamed `CompanyProfile` to
+`CompanyReport` on the way: `CompanyProfile` is already the name of the
+LLM-synthesized narrative type in `lib/types.ts`, and the old component was
+working around the collision by typing its props as `Company["profile"]`
+rather than importing the type it renders. `LatestResearchSection` broke down
+further into `PartialRunNotice`, `HomepageSummary` and `NewsSummary`, since
+the partial-run banner logic is the thing most likely to be edited on its own.
+
+`lib/api.ts` held one display helper and no API code, sitting next to
+`lib/api-client/` where the real client lives. Renamed to `lib/format.ts`,
+and `formatTimestamp` moved into it now that both `IdentityHeader` and
+`RunRow` need it. The other date formatters stay local to their one caller.
