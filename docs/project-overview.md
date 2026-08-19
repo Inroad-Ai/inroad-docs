@@ -1400,3 +1400,55 @@ generally, an ATS-posted title is usually already in English even for a
 non-English-market company, but a company posting natively could still slip
 a non-English title onto the board. Revisit if that turns out to matter in
 practice.
+
+---
+
+### Phase 17 — a partial research run stopped meaning "try again"
+
+Researching `mozn.ai` surfaced two separate bugs, both from the same manual
+test: the homepage tool failed with "could not connect" (no logo, no
+homepage section), and clicking "Run research again" did nothing — same
+failure came back instantly.
+
+**The connectivity failure was real but transient**, not a block: curling
+`mozn.ai` by hand with the app's own user agent immediately after succeeded
+in half a second. `fetch_homepage` and `fetch_news` made exactly one attempt
+each with no retry, so any one-off dropped connection or slow DNS resolve
+became a hard failure for the whole run. Both now carry
+`utils.http_client.retry_on_transient_connection_error`, a small tenacity
+decorator (2 attempts, 0.5s fixed wait, `reraise=True` so the original
+`httpx` exception type still reaches `_describe()` in `research.py`)
+scoped to `ConnectError` / `ConnectTimeout` / `ReadTimeout` /
+`RemoteProtocolError` only — deliberately not `HTTPStatusError`, since a
+real 4xx/5xx from the site isn't going to change on a retry a half-second
+later, and retrying it just burns budget for nothing.
+
+**The bigger bug was the cache treating "Run research again" as a no-op.**
+`run_research` cached a partial dossier exactly like a complete one, for the
+full TTL (an hour by default), and unconditionally served whatever was
+cached on the next call — so a genuinely fixed or now-reachable site still
+came back with last hour's failure until the cache entry expired on its own.
+The comment that justified this ("retrying a dead site on every request for
+an hour is worse than serving one with its errors map filled in") stopped
+holding the moment "Run research again" became a button a user can actually
+press.
+
+Fixed with source-level cache reuse rather than the simpler "just don't
+cache partial dossiers" option: a cached dossier's `errors` map is checked
+per source (`homepage`, `news`, `hiring`) before the tool fan-out even
+builds. Whatever already succeeded gets seeded straight into `results` and
+is not re-attempted; only what's missing from a clean cache miss or actually
+errored last time goes into `tools` for a live fetch. If everything that
+failed was outside those three (`profile` synthesis, `linkedin`,
+`careers-roles` — all already unconditionally re-attempted every non-cache-hit
+call, unchanged by this) then `tools` ends up empty and the fetch stage is
+skipped entirely: a dossier where only synthesis flaked now retries with
+zero HTTP calls. The full-success fast path (`cached is not None and not
+cached.partial`) is untouched byte-for-byte — a completely clean cache hit
+still does no work at all, same as before this phase.
+
+New tests in `tests/test_cache_history.py` (only-the-failed-source
+refetched, only-a-profile-failure skips all HTTP, a retry that fails again
+stays partial) and `tests/test_http_client.py` (the retry decorator itself,
+plus `fetch_homepage`/`fetch_news` each recovering from one dropped
+connection). 278 tests total, all passing.
