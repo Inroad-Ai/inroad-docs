@@ -1496,3 +1496,28 @@ pending - visible from every page, not just the one that started it.
 
 Also fixed in passing: `DashboardHeader`'s `TITLES` map was missing `/jobs`,
 so the header showed a blank title on the Job Board page since phase 16.
+
+**Follow-up, same investigation**: researching `deel.com` after this fix
+still showed a "run came back incomplete" banner every time, `careers-roles:
+timed out after 15s`. Checked whether the phase 17 selective-retry logic was
+actually doing its job here before assuming a new bug - it was: a live
+28.7s first run and a 34.82s retry are consistent with only
+`careers-roles` (≤15s) + `linkedin` (~8s) + `profile` synthesis (~9s)
+re-running, not homepage/news/hiring on top of that. What's actually true
+about `careers-roles` is narrower than "sometimes slow": it's a scrape
+*and then* an LLM extraction call, sharing `olostep_timeout` (15s) with
+LinkedIn and hiring's single-hop probes, so it's structurally the one most
+likely to brush that budget - and even a run that finishes at 9.8s, well
+under 15s, still came back with zero role titles. Deel's careers page is
+almost certainly a JS-rendered listing widget that Olostep's scrape mostly
+sees as nav/marketing text, not the actual postings - a real extraction
+miss, not purely a timing problem, so a longer budget won't fix every case
+of this, only the ones that were genuinely about to succeed.
+
+Gave it its own `CAREERS_ROLES_TIMEOUT_SECONDS` (25.0 default), separate
+from `olostep_timeout`, rather than raising the shared value and affecting
+LinkedIn/hiring too. Also softened `CompanyProfile`'s incomplete banner:
+when `careers-roles` is the *only* failed source, homepage/news/hiring/profile
+are all still good, so it now shows a small neutral note near the research
+section instead of the red "this run came back incomplete" treatment, which
+implied the whole dossier might be stale.
