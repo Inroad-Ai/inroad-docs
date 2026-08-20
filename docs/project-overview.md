@@ -1562,3 +1562,35 @@ the partial-run banner logic is the thing most likely to be edited on its own.
 `lib/api-client/` where the real client lives. Renamed to `lib/format.ts`,
 and `formatTimestamp` moved into it now that both `IdentityHeader` and
 `RunRow` need it. The other date formatters stay local to their one caller.
+
+### Phase 20 — the careers_url fallback Phase 16 described but never built
+
+Phase 16 above states that a `careers-page` posting, which carries no
+per-role link, falls back to the company's `careers_url` on Apply. Only the
+other half of that sentence was ever implemented: `JobBoard.tsx` filters out
+any job with no `url`, and nothing ever supplied one. The result was a board
+that silently showed ATS-sourced roles only — Greenhouse, Lever and Ashby
+hand back a per-posting URL, so those rendered, while every careers-page
+role was fetched, counted in the pager's `total`, and then dropped before
+render. Two of the five domains in the dev database were invisible this way,
+13 roles of 28.
+
+The fallback now happens at save time, in `services/companies.py`'s
+`_postings_with_apply_url`, not at render time. Reasons for that placement:
+the `jobs` table never stored `careers_url`, so the frontend had nothing to
+fall back *to* without a schema change; and the board is a shared pool read
+by anyone, so a row that can't be applied to is better fixed once on write
+than re-derived per viewer. A posting that already has its own URL keeps it,
+so ATS behaviour is unchanged.
+
+Every careers-page role from one company therefore shares one Apply target,
+the careers page itself. That is the honest destination for a source that
+only ever saw titles in scraped markdown — the alternative, a card with a
+dead Apply button, is worse than one that lands on the right page but not
+the right posting.
+
+The `Boolean(job.url)` filter in `JobBoard.tsx` stays as a guard rather than
+being deleted. Note it can still desync from the pager, which counts rows
+server-side before the filter runs; nothing triggers that now that every row
+has a URL, but a future source with neither a role URL nor a careers URL
+would bring it back.
