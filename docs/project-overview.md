@@ -192,28 +192,26 @@ stage (`researched → contacted → responded → interviewing → closed`, wit
 overwritten on re-entry — that rule carries forward unchanged, and the
 Overview page's "reached out" metrics depend on it staying true.
 
-### Job board
+### Open roles: on the company dossier, not a separate board
 
-Open roles surfaced by any user's research pool into one shared `jobs`
-table, deduped on `(domain, external_id)` rather than owned per user the way
-`companies` is. Two users independently researching `stripe.com` see the
-same job card, not two. This is a deliberate exception to the per-`user_id`
-authorization rule below: `jobs` holds public job-posting data (title,
-company, application URL, source), the same class of information as
-`companies.careers_url`, not private user data, so there is nothing to
-authorize per row. `GET /api/jobs` still requires a signed-in user, same as
-every other route — the board itself is behind login, the data inside it
-just isn't scoped to whoever's looking.
+A shared `jobs` table and job board page existed briefly (§8 phase 16
+through 21) and were reverted: the product isn't a job board, and pooling
+every user's research into one browsable listing worked against that,
+not for it. Roles a research run finds now live only on the company they
+belong to, in `companies.sample_roles`, the same table and the same
+per-`user_id` authorization every other row in it gets. There is no table
+in this schema exempt from the `user_id` filter rule below anymore.
 
-Every platform lives in `services/sources/`, one module each, behind a
-common shape. `services/hiring.py` orchestrates them and knows no platform
-by name. Adding a source is a module plus a line in `sources/registry.py`;
-there is deliberately no platform list in the schema, which is why the
-`source` CHECK constraints on `jobs` and `companies` were dropped.
-
-A source declares where its per-role link comes from (`PerRoleUrl`:
-`canonical`, `templated`, `none`). That flag exists because a url from a
-source is a claim, not a fact — see "Apply-url verification" below.
+Discovery is unchanged. Every platform lives in `services/sources/`, one
+module each, behind a common shape. `services/hiring.py` orchestrates them
+and knows no platform by name. Adding a source is a module plus a line in
+`sources/registry.py`; there is deliberately no platform list in the
+schema, which is why the `source` CHECK constraint on `companies` was
+dropped. A source declares where its per-role link comes from
+(`PerRoleUrl`: `canonical`, `templated`, `none`). That flag exists because a
+url from a source is a claim, not a fact — see "Apply-url verification"
+below, which still runs on every research call: it is a dossier-quality
+step, not something the board needed to exist for.
 
 ### Matching
 
@@ -229,8 +227,8 @@ the backend's own db layer, and nothing else enforces row ownership. Every
 service-layer query filters by `user_id` explicitly, with no exceptions, and
 this is the actual security boundary, not a defense-in-depth layer on top of
 something else. Any code that queries `companies`, `research_runs`, or
-`profiles` without an explicit `user_id` filter is a bug, full stop. `jobs`
-is the one table intentionally exempt — see Job board above.
+`profiles` without an explicit `user_id` filter is a bug, full stop. No table
+is exempt.
 
 ---
 
@@ -1687,3 +1685,52 @@ is what keeps verification true rather than decaying; then new ATS sources
 One thing measured and not yet addressed: no metric watches the conclusive
 verification rate. If boards start sitting behind bot protection, everything
 degrades to `unverified` and the feature stops working quietly.
+
+### Phase 22 — the job board reverted
+
+Product call, not a bug fix: Inroad's pitch is the opposite of a job board —
+"get an inroad, not a rejection email" — and a page pooling every user's
+open roles into one browsable, searchable listing was building the thing
+the product exists to replace. The decision: a role a research run finds is
+useful only in the context of the company it came from, so it belongs on
+that company's own dossier, nothing separate.
+
+**Removed outright, backend:** `routers/jobs.py`, `services/jobs.py`,
+`schemas/job.py`, `db/jobs.py`, `models/job.py`, `utils/ids.py`
+(`synthetic_external_id`, which had no other caller once `db/jobs.py`'s
+upsert was gone), `tests/test_jobs.py`, and the `jobs` router registration
+in `main.py`. `services/companies.py`'s `_postings_with_apply_url` helper
+and the `upsert_jobs` call inside `save_research_result` are gone with it —
+that function now only upserts the company and inserts the research run.
+Migration `89d547097161` drops the `jobs` table itself, forward from
+`f1b7c30d9a24`, rather than editing the two migrations that built it: they
+already merged to main, so the honest history is "built it, then a later
+migration dropped it," not a rewrite pretending it never happened.
+
+**Removed outright, frontend:** `app/(dashboard)/jobs/`,
+`components/composed/dashboard/JobBoard.tsx`, the `/jobs` sidebar entry and
+`DashboardHeader` title, `fetchJobs`/`FetchJobsParams` in
+`lib/api-client/client.ts`, the `Job`/`JobListResponse` types in
+`lib/types.ts`, and `/jobs` out of `middleware.ts`'s gated prefixes.
+`lib/api-client/schema.d.ts` regenerated clean against the trimmed backend.
+
+**What did not move.** `services/hiring.py` and everything in
+`services/sources/` are untouched — Greenhouse/Lever/Ashby/careers-page
+discovery, tiering, and apply-url verification (phase 21) all exist for the
+dossier's `hiring` section, not for the board, and the board was only ever
+a second reader of their output. `companies.sample_roles`, already rendered
+on the company report page's `HiringSection` since before the board existed,
+is exactly the "roles as a list on the dossier" surface this reverts to —
+no new frontend work was needed to land the replacement, only to remove the
+board sitting next to it.
+
+**Left open, and now moot rather than deferred.** Phase 21's "not done"
+list included "board filters and honest apply labels on the frontend" and a
+careers-page TTL for board rows — both were about a board that no longer
+exists and are dropped from the list rather than carried forward. The
+per-posting `role_postings` (with `url`, `location`, `apply_url_state`,
+etc.) that verification populates is still computed on every research run
+and still lands in `research_runs.raw_response`; it just has no dedicated
+column or UI beyond what `sample_roles`' plain titles already show. Whether
+the company report page should show that richer per-role detail (a link,
+not just a title) is a real follow-up, not answered here.
