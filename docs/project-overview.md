@@ -195,7 +195,7 @@ Overview page's "reached out" metrics depend on it staying true.
 ### Job board
 
 Open roles surfaced by any user's research pool into one shared `jobs`
-table, deduped on `(domain, title)` rather than owned per user the way
+table, deduped on `(domain, external_id)` rather than owned per user the way
 `companies` is. Two users independently researching `stripe.com` see the
 same job card, not two. This is a deliberate exception to the per-`user_id`
 authorization rule below: `jobs` holds public job-posting data (title,
@@ -205,13 +205,15 @@ authorize per row. `GET /api/jobs` still requires a signed-in user, same as
 every other route — the board itself is behind login, the data inside it
 just isn't scoped to whoever's looking.
 
-Greenhouse, Lever, and Ashby's public JSON APIs return a per-posting URL
-alongside the title; `services/hiring.py` now captures it
-(`HiringResult.role_postings`) so Apply can link straight to the listing
-instead of the company's general careers page. The `careers-page` source
-(LLM-extracted titles from scraped markdown) has no reliable per-posting URL
-to extract, so those postings carry `url: None` and the frontend falls back
-to the company's `careers_url`, or omits the card if neither exists.
+Every platform lives in `services/sources/`, one module each, behind a
+common shape. `services/hiring.py` orchestrates them and knows no platform
+by name. Adding a source is a module plus a line in `sources/registry.py`;
+there is deliberately no platform list in the schema, which is why the
+`source` CHECK constraints on `jobs` and `companies` were dropped.
+
+A source declares where its per-role link comes from (`PerRoleUrl`:
+`canonical`, `templated`, `none`). That flag exists because a url from a
+source is a claim, not a fact — see "Apply-url verification" below.
 
 ### Matching
 
@@ -1594,3 +1596,94 @@ being deleted. Note it can still desync from the pager, which counts rows
 server-side before the filter runs; nothing triggers that now that every row
 has a URL, but a future source with neither a role URL nor a careers URL
 would bring it back.
+
+### Phase 21 — sources as a layer, and apply links that get checked
+
+A user reported a job card on the board landing on Ashby's "Page not found".
+The role turned out to be live: Ashby's posting API had it listed and
+current, and the url was the one Ashby itself returned. PostHog uses Ashby
+as their ATS with the hosted board switched off, and the posting API builds
+`jobs.ashbyhq.com/{slug}/{id}` for every org regardless, so the data is real
+and the link points nowhere. Two of twelve live Ashby feeds sampled were in
+that state — posthog and cursor, 127 roles between them.
+
+**Sources moved out of `hiring.py` into `services/sources/`.** That file
+held three ATS probes, careers-page scanning, ATS link discovery, LLM role
+extraction and the orchestration over all of it, which does not survive a
+fourth platform. Each source is now a module implementing a common shape,
+`hiring.py` orchestrates, and `registry.py` is the only list.
+
+Sources are tiered (`SourceTier`), and the tier is what makes cost
+predictable rather than accidental. `ats` is free public JSON and a listing
+there is a requisition someone is paying to keep open. `careers_page` needs
+a render and an LLM call. `aggregator` is billed per call and is where fake
+listings collect. Adding ATS platforms stays cheap indefinitely; adding
+aggregators is where money goes, so they are for corroboration only.
+
+**Apply-url verification.** The check fetches the url and looks for the
+role's title in the served html. It asks one question of every platform, so
+a new source inherits it. Two constraints shaped it:
+
+- Status codes cannot be trusted. Ashby's not-found page returns 200 and
+  renders the error client side, so any check built on status would pass it.
+- One posting is sampled per board and the verdict covers the rest, because
+  a board either renders postings or it does not. That holds a 116-role
+  board to one request, which is what makes verification affordable.
+
+Verdicts are tri-state and fail toward "not sure": a transport failure or a
+bot block is `unverified`, never `fallback`. Marking a live board dead would
+take working links away from every card on it.
+
+**Verification currently records and does not act.** `apply_url_state` is
+written; no url is rewritten. Acting on the verdict is the next step, and it
+is gated on seeing the state distribution across real boards first, not on
+the code being finished.
+
+**Winner-take-all is gone.** `check_hiring` took every field from whichever
+source answered first, so a careers page found on the company's own domain
+was dropped the moment any ATS answered. Those are not competing answers to
+one question: the ATS is authoritative for the role list, the company's own
+page is the apply target that has actually been fetched and answered.
+PostHog needs both — Ashby has the roles, `posthog.com/careers` has the only
+working link. Fields resolve individually now, and `company_careers_url`
+survives alongside `careers_url`.
+
+Postings are not merged across sources. Greenhouse and Ashby ids for the
+same role are different strings, so it would mean matching on title and
+location, and location strings do not normalise (`Remote (EMEA)` against
+`Remote - Europe`). One ATS supplies the postings; the rest corroborate.
+
+**The role payload the APIs always returned is now kept**: location,
+department, employment type, publish date, posting id. The old `[:5]` cap
+was not just small, it was arbitrary — Greenhouse returns its feed sorted by
+title, so it took the first five alphabetically. Sorting is by publish date
+now, bounded at 500 per company, with `sample_roles` holding 15 for the
+company card and the synthesis prompt.
+
+Dates come from `first_published` / `createdAt` / `publishedAt`, never
+`updated_at`. Across GitLab's 200 open roles `updated_at` reports a median
+age of 9 days against `first_published`'s 30, because it bumps on any edit.
+Building freshness on it would have produced a feature that always says
+"new".
+
+The dedup key moved from `(domain, title)` to `(domain, external_id)`.
+`(domain, title)` collapses one Greenhouse title listed in six countries
+into a single row. Sources publishing no id (careers-page) hash domain and
+title, which is the key they already had — meaning the title is the
+identity there, and an edited title reads as a new posting. Those rows need
+a TTL, since a careers page has no feed to diff against and nothing else can
+close them.
+
+Glassdoor's probe was deleted. It searched Glassdoor for reviews, which
+cannot indicate whether a company is hiring, and cost an Olostep call per
+research to produce a value nothing read.
+
+Not done, in order: acting on the verdict once its distribution is known;
+board filters and honest apply labels on the frontend; a careers-page TTL;
+the refresh cron that diffs feeds to set `closed_at` and count reposts, which
+is what keeps verification true rather than decaying; then new ATS sources
+(SmartRecruiters, Workable, Recruitee, Personio), one module each.
+
+One thing measured and not yet addressed: no metric watches the conclusive
+verification rate. If boards start sitting behind bot protection, everything
+degrades to `unverified` and the feature stops working quietly.
