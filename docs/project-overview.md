@@ -192,6 +192,27 @@ stage (`researched → contacted → responded → interviewing → closed`, wit
 overwritten on re-entry — that rule carries forward unchanged, and the
 Overview page's "reached out" metrics depend on it staying true.
 
+### Job board
+
+Open roles surfaced by any user's research pool into one shared `jobs`
+table, deduped on `(domain, title)` rather than owned per user the way
+`companies` is. Two users independently researching `stripe.com` see the
+same job card, not two. This is a deliberate exception to the per-`user_id`
+authorization rule below: `jobs` holds public job-posting data (title,
+company, application URL, source), the same class of information as
+`companies.careers_url`, not private user data, so there is nothing to
+authorize per row. `GET /api/jobs` still requires a signed-in user, same as
+every other route — the board itself is behind login, the data inside it
+just isn't scoped to whoever's looking.
+
+Greenhouse, Lever, and Ashby's public JSON APIs return a per-posting URL
+alongside the title; `services/hiring.py` now captures it
+(`HiringResult.role_postings`) so Apply can link straight to the listing
+instead of the company's general careers page. The `careers-page` source
+(LLM-extracted titles from scraped markdown) has no reliable per-posting URL
+to extract, so those postings carry `url: None` and the frontend falls back
+to the company's `careers_url`, or omits the card if neither exists.
+
 ### Matching
 
 Resume-to-company matching is a semantic search problem, not a keyword
@@ -206,7 +227,8 @@ the backend's own db layer, and nothing else enforces row ownership. Every
 service-layer query filters by `user_id` explicitly, with no exceptions, and
 this is the actual security boundary, not a defense-in-depth layer on top of
 something else. Any code that queries `companies`, `research_runs`, or
-`profiles` without an explicit `user_id` filter is a bug, full stop.
+`profiles` without an explicit `user_id` filter is a bug, full stop. `jobs`
+is the one table intentionally exempt — see Job board above.
 
 ---
 
@@ -1300,3 +1322,275 @@ In rough dependency order, not a commitment:
 - **Rate limiting on the auth endpoints.** `forgot-password`,
   `resend-verification`, and `login` are all unthrottled, which makes them a
   free email-sending and password-guessing surface.
+
+### Phase 16 — Job board, a shared pool of open roles
+
+New sidebar page: a feed of job cards (role, company, Apply, Outreach)
+pooled across every user's research, not just the caller's own. Backed by a
+new `jobs` table (`domain`, `company_name`, `title`, `url`, `source`,
+`discovered_at`, `last_seen_at`), deduped on `(domain, title)` and
+deliberately not `user_id`-scoped — see "Job board" in section 4. Populated
+as a side effect of `POST /api/companies/research`: `save_research_result`
+now upserts into `jobs` alongside its existing `companies` upsert, in the
+same transaction.
+
+**Greenhouse/Lever/Ashby's JSON responses already carried a per-posting URL
+that the code was discarding** (`absolute_url`, `hostedUrl`, `jobUrl`
+respectively) — `services/hiring.py`'s three ATS probes now capture it into
+a new `HiringResult.role_postings: list[RolePosting]` field, kept separate
+from the existing `sample_roles: list[str]` rather than changing that
+field's shape, since `CompanyOut` and the frontend already depend on it
+being titles-only. The `careers-page` source only ever extracts titles from
+scraped markdown, so those postings carry `url: None`; Apply falls back to
+the company's `careers_url` there, or the card is omitted if neither exists.
+
+**Outreach is a disabled stub button for now** — the decision on what it
+should actually trigger (existing outreach pipeline vs. something else) was
+deferred to a later session, not designed around here.
+
+New `GET /api/jobs` route (search, page, page_size — same shape as
+`GET /api/companies`), gated by login like every other route but not
+filtered by `user_id`, since the underlying data is a shared pool. Four new
+tests in `tests/test_jobs.py`: upsert dedup on `(domain, title)`, distinct
+titles staying distinct, a saved research result's jobs showing up on the
+board, and two different users researching the same company producing one
+job card, not two.
+
+**One thing caught by hand, not by the type checker**: the frontend's
+`middleware.ts` gates routes through a hardcoded `GATED_PREFIXES` list
+rather than deriving it from the sidebar's nav array, so `/jobs` initially
+fell through unauthenticated (redirected to `/` from the dashboard layout's
+own client-side check, not `/login` from the middleware) until added to that
+list by hand. Worth deriving this list from one source if a third page ships
+without noticing the same gap.
+
+**A second, real bug surfaced testing this against `hala.com`**: the raw
+scraped homepage (title, description, headings) came back in Arabic, and
+the job board's `company_name` had been pulled straight from
+`dossier.homepage.title` — so a job card showed the site's Arabic tagline
+where a company name belongs. Two fixes:
+
+1. `company_name` in `save_research_result` no longer reads
+   `homepage.title` at all — it uses `utils.domain.company_name(domain)`
+   (e.g. `hala.com` → `Hala`), the one thing here guaranteed to actually be
+   a name rather than whatever marketing copy happens to be in the page
+   `<title>`.
+2. `services/homepage.py` gained `needs_translation()` (a script-range regex
+   check — Arabic, Hebrew, Devanagari, CJK, Hangul, Cyrillic — against
+   title/description, no LLM call) and `translate_homepage_to_english()` (one
+   `generate_structured` call, only reached when the check trips). Wired into
+   `run_research` as a sequential step right after Stage 1, before LinkedIn
+   extraction, replacing `results["homepage"]` in place. The common
+   English-site case pays zero extra latency or cost — this only fires for a
+   site that actually needed it. `synthesize_profile`'s prompt also now says
+   "always write every field in English, translate, don't transliterate,"
+   since that call already happens on every run regardless of source
+   language. Same instruction added to `enrich_careers_page_roles`'s
+   extraction prompt, since careers-page-sourced job titles land on the
+   board too.
+
+**Deliberate scope cut, not fixed**: the script-regex check only catches
+non-Latin scripts. A homepage in French or Spanish reads as "English enough"
+and passes through untranslated — telling those apart needs real language
+ID, not a script check, and nothing has asked for that yet. Also not fixed:
+Greenhouse/Lever/Ashby-sourced job titles (as opposed to careers-page
+LLM-extracted ones) come straight from the ATS's own JSON with no
+translation pass at all — same reasoning as the sample-roles fields
+generally, an ATS-posted title is usually already in English even for a
+non-English-market company, but a company posting natively could still slip
+a non-English title onto the board. Revisit if that turns out to matter in
+practice.
+
+---
+
+### Phase 17 — a partial research run stopped meaning "try again"
+
+Researching `mozn.ai` surfaced two separate bugs, both from the same manual
+test: the homepage tool failed with "could not connect" (no logo, no
+homepage section), and clicking "Run research again" did nothing — same
+failure came back instantly.
+
+**The connectivity failure was real but transient**, not a block: curling
+`mozn.ai` by hand with the app's own user agent immediately after succeeded
+in half a second. `fetch_homepage` and `fetch_news` made exactly one attempt
+each with no retry, so any one-off dropped connection or slow DNS resolve
+became a hard failure for the whole run. Both now carry
+`utils.http_client.retry_on_transient_connection_error`, a small tenacity
+decorator (2 attempts, 0.5s fixed wait, `reraise=True` so the original
+`httpx` exception type still reaches `_describe()` in `research.py`)
+scoped to `ConnectError` / `ConnectTimeout` / `ReadTimeout` /
+`RemoteProtocolError` only — deliberately not `HTTPStatusError`, since a
+real 4xx/5xx from the site isn't going to change on a retry a half-second
+later, and retrying it just burns budget for nothing.
+
+**The bigger bug was the cache treating "Run research again" as a no-op.**
+`run_research` cached a partial dossier exactly like a complete one, for the
+full TTL (an hour by default), and unconditionally served whatever was
+cached on the next call — so a genuinely fixed or now-reachable site still
+came back with last hour's failure until the cache entry expired on its own.
+The comment that justified this ("retrying a dead site on every request for
+an hour is worse than serving one with its errors map filled in") stopped
+holding the moment "Run research again" became a button a user can actually
+press.
+
+Fixed with source-level cache reuse rather than the simpler "just don't
+cache partial dossiers" option: a cached dossier's `errors` map is checked
+per source (`homepage`, `news`, `hiring`) before the tool fan-out even
+builds. Whatever already succeeded gets seeded straight into `results` and
+is not re-attempted; only what's missing from a clean cache miss or actually
+errored last time goes into `tools` for a live fetch. If everything that
+failed was outside those three (`profile` synthesis, `linkedin`,
+`careers-roles` — all already unconditionally re-attempted every non-cache-hit
+call, unchanged by this) then `tools` ends up empty and the fetch stage is
+skipped entirely: a dossier where only synthesis flaked now retries with
+zero HTTP calls. The full-success fast path (`cached is not None and not
+cached.partial`) is untouched byte-for-byte — a completely clean cache hit
+still does no work at all, same as before this phase.
+
+New tests in `tests/test_cache_history.py` (only-the-failed-source
+refetched, only-a-profile-failure skips all HTTP, a retry that fails again
+stays partial) and `tests/test_http_client.py` (the retry decorator itself,
+plus `fetch_homepage`/`fetch_news` each recovering from one dropped
+connection). 278 tests total, all passing.
+
+---
+
+### Phase 18 — a research run outliving the page that started it
+
+Reported as "switching sidebar tabs stops the search." Traced it by
+reproducing the exact steps against the real dev servers in a headless
+browser rather than guessing: submit a domain on the Research page, navigate
+to Companies ~700ms later. The backend log settled it immediately - every
+tool ran to completion and `POST /api/companies/research` returned 201 at
+**35.4 seconds**, long after the browser had moved on. Nothing was ever
+cancelled. `researchCompanyDomain` was never called with an `AbortSignal` in
+either the Research page or the Company page's "Run research again," so
+there was nothing in the code that could have cancelled it - client-side
+navigation doesn't touch an in-flight `fetch()` on its own.
+
+The actual bug: the `runs` list lived in the Research page's own
+`useState`, and `rerunResearch`'s state lived in `CompanyProfile`'s. Both
+unmount on navigation, so the only trace of an in-flight or just-finished
+run vanished the moment you left the page - even though the backend kept
+working and saved successfully 30+ seconds later. Given research already
+brushes 35s on a real run (this one hit a 15s timeout on the careers-page
+extraction sub-step alone), navigating away is a completely reasonable
+thing for a user to do, and there was no way to tell "is this still
+running" from anywhere else in the app.
+
+Fixed at the visibility layer, not the transport layer - the backend
+request/response shape is untouched, deliberately not the arq/Redis
+rewrite the architecture doc calls for eventually (research being
+synchronous inside a request is still a real gap once real p95 data
+justifies it, tracked in "What the next phase should pick up" above, but
+this bug wasn't actually caused by that gap). New `lib/research-runs.tsx`:
+a `ResearchRunsProvider` mounted once in `DashboardShell`, above the router,
+so it survives every navigation within the dashboard. `startResearch(domain)`
+fires the request and tracks its outcome in that shared state instead of a
+page-local one; it returns the run's id so a caller like `CompanyProfile`
+can find its own run in the shared list without picking up an unrelated run
+for the same domain. Research page and `CompanyProfile`'s rerun button both
+moved onto this. `DashboardHeader` now shows a small "Researching N
+company/companies..." pill, linking to `/research`, whenever anything is
+pending - visible from every page, not just the one that started it.
+
+Also fixed in passing: `DashboardHeader`'s `TITLES` map was missing `/jobs`,
+so the header showed a blank title on the Job Board page since phase 16.
+
+**Follow-up, same investigation**: researching `deel.com` after this fix
+still showed a "run came back incomplete" banner every time, `careers-roles:
+timed out after 15s`. Checked whether the phase 17 selective-retry logic was
+actually doing its job here before assuming a new bug - it was: a live
+28.7s first run and a 34.82s retry are consistent with only
+`careers-roles` (≤15s) + `linkedin` (~8s) + `profile` synthesis (~9s)
+re-running, not homepage/news/hiring on top of that. What's actually true
+about `careers-roles` is narrower than "sometimes slow": it's a scrape
+*and then* an LLM extraction call, sharing `olostep_timeout` (15s) with
+LinkedIn and hiring's single-hop probes, so it's structurally the one most
+likely to brush that budget - and even a run that finishes at 9.8s, well
+under 15s, still came back with zero role titles. Deel's careers page is
+almost certainly a JS-rendered listing widget that Olostep's scrape mostly
+sees as nav/marketing text, not the actual postings - a real extraction
+miss, not purely a timing problem, so a longer budget won't fix every case
+of this, only the ones that were genuinely about to succeed.
+
+Gave it its own `CAREERS_ROLES_TIMEOUT_SECONDS` (25.0 default), separate
+from `olostep_timeout`, rather than raising the shared value and affecting
+LinkedIn/hiring too. Also softened `CompanyProfile`'s incomplete banner:
+when `careers-roles` is the *only* failed source, homepage/news/hiring/profile
+are all still good, so it now shows a small neutral note near the research
+section instead of the red "this run came back incomplete" treatment, which
+implied the whole dossier might be stale.
+
+### Phase 19 — the company report split into files
+
+A code-standards pass over the report feature (the dossier and the page that
+renders it), not a behaviour change. The backend side came out clean: the
+dossier schema, synthesis, research orchestration and the companies service
+all sit in the right layer, are typed end to end, validate LLM output against
+Pydantic before trusting it, and scope every query by `user_id`. The one
+standing deviation is unchanged and still deferred: `POST
+/api/companies/research` awaits `run_research` inline for 20-35s instead of
+creating a job and returning, which is the arq/Redis work already tracked in
+"What the next phase should pick up."
+
+The frontend was the part actually out of line. `CompanyProfile.tsx` had
+grown to 680 lines holding eleven components, well past the 200-300 line
+point where code-standards §1 says to stop and split. Two of those eleven
+were not feature components at all: `Section` (a titled card) and `Field` (a
+`dt`/`dd` pair) are design-system primitives, and a third near-identical
+`Field` had already appeared inside `ResultCard`, which is exactly the "two
+slightly different functions doing one job" case §9 exists to prevent.
+
+`Section` and `DataField` now live in `components/ui/`. `DataField` is named
+apart from the existing `ui/Field` deliberately - `Field` labels a form
+control, `DataField` renders a read-only label/value pair inside a `<dl>`,
+and collapsing them would mean one component with a mode flag. `ResultCard`
+uses `DataField` too, so the landing page's sample dossier and the real
+report share one primitive.
+
+The page itself moved to `components/composed/dashboard/company-report/`,
+one file per section, largest now 138 lines. Renamed `CompanyProfile` to
+`CompanyReport` on the way: `CompanyProfile` is already the name of the
+LLM-synthesized narrative type in `lib/types.ts`, and the old component was
+working around the collision by typing its props as `Company["profile"]`
+rather than importing the type it renders. `LatestResearchSection` broke down
+further into `PartialRunNotice`, `HomepageSummary` and `NewsSummary`, since
+the partial-run banner logic is the thing most likely to be edited on its own.
+
+`lib/api.ts` held one display helper and no API code, sitting next to
+`lib/api-client/` where the real client lives. Renamed to `lib/format.ts`,
+and `formatTimestamp` moved into it now that both `IdentityHeader` and
+`RunRow` need it. The other date formatters stay local to their one caller.
+
+### Phase 20 — the careers_url fallback Phase 16 described but never built
+
+Phase 16 above states that a `careers-page` posting, which carries no
+per-role link, falls back to the company's `careers_url` on Apply. Only the
+other half of that sentence was ever implemented: `JobBoard.tsx` filters out
+any job with no `url`, and nothing ever supplied one. The result was a board
+that silently showed ATS-sourced roles only — Greenhouse, Lever and Ashby
+hand back a per-posting URL, so those rendered, while every careers-page
+role was fetched, counted in the pager's `total`, and then dropped before
+render. Two of the five domains in the dev database were invisible this way,
+13 roles of 28.
+
+The fallback now happens at save time, in `services/companies.py`'s
+`_postings_with_apply_url`, not at render time. Reasons for that placement:
+the `jobs` table never stored `careers_url`, so the frontend had nothing to
+fall back *to* without a schema change; and the board is a shared pool read
+by anyone, so a row that can't be applied to is better fixed once on write
+than re-derived per viewer. A posting that already has its own URL keeps it,
+so ATS behaviour is unchanged.
+
+Every careers-page role from one company therefore shares one Apply target,
+the careers page itself. That is the honest destination for a source that
+only ever saw titles in scraped markdown — the alternative, a card with a
+dead Apply button, is worse than one that lands on the right page but not
+the right posting.
+
+The `Boolean(job.url)` filter in `JobBoard.tsx` stays as a guard rather than
+being deleted. Note it can still desync from the pager, which counts rows
+server-side before the filter runs; nothing triggers that now that every row
+has a URL, but a future source with neither a role URL nor a careers URL
+would bring it back.
