@@ -3,3 +3,6 @@
 .idea/
 config.bat
 node_modules
+
+# Local-only working notes, not part of the repo
+docs/system-walkthrough.md
