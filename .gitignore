@@ -1,8 +1,5 @@
 .DS_Store
 .vscode/
 .idea/
-
-# Local-only working notes, not part of the repo
-docs/system-walkthrough.md
 .env
 .env.local
