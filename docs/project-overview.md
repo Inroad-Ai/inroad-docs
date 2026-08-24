@@ -403,6 +403,54 @@ plus one line there, never a platform check inline in the orchestrator.
   table, the same per-`user_id` authorization every other row gets. There is
   no separate, shared listing of roles anywhere in this product.
 
+### People at a company
+
+Every research run also looks for named people at the company — founders,
+co-founders, executives, HR, recruiters, employees — with a title and a
+public email or LinkedIn profile where a source actually published one next
+to their name. `services/people.py` runs after the LinkedIn step, gated on
+a provider being given, in two tiers:
+
+- **Tier 1, the company's own team/about/leadership page.** A plain-HTTP
+  probe over a `TEAM_PATHS` list finds a candidate URL, then one Olostep
+  `scrape()` plus one `generate_structured()` call extracts every named
+  person on it — same scrape-then-LLM-extract shape as the careers-page
+  role extraction. This is the only tier that can ever surface an email,
+  since a team page is the only source here that plausibly prints one.
+- **Tier 2, a LinkedIn-search fallback, only when Tier 1 comes up thin**
+  (no team page found, or fewer than two people extracted). Reuses
+  `olostep_client.search()` exactly as `hiring.py` already does for
+  presence checks — two fixed queries, results deduped and capped to four
+  profile URLs, each scraped concurrently, then one combined
+  `generate_structured()` call over all of them together rather than one
+  call per profile. LinkedIn's own profile pages don't expose an email, so
+  this tier only ever contributes name/title/role/LinkedIn URL. On a name
+  collision the Tier 1 entry always wins, since it's the one that can carry
+  an email.
+
+Found people persist in their own `people` table, not a JSON column on
+`companies` — unlike `sample_roles`, a person has an independent lifecycle:
+a pipeline stage (`found → contacted → replied → closed`) that changes over
+its own action, not just on re-research. Re-running research upserts on
+`(company_id, dedup_key)` — `dedup_key` is `sha1(company_id:name.lower())`
+— so the same person found again updates their row instead of duplicating
+it, and the upsert explicitly excludes `stage`/`contacted_at`, the same
+"re-research must not reset pipeline state" rule `companies` already
+follows. `companies.primary_contact_id` is a separate, explicit pointer to
+who the user has picked as the outreach target for that company — a
+person's own stage only tracks that individual's progress, it isn't what
+makes them "the" contact. `PATCH /api/people/{id}/stage` and `PATCH
+/api/companies/{id}/primary-contact` are the two write paths.
+
+**Not built yet:** third-party enrichment connectors (Lusha, Apollo,
+ContactOut) to find accounts/emails beyond what scraping turns up. Planned
+as a per-user OAuth connection per provider, mirroring the Google sign-in
+authorization-code flow already built, and the first feature that would
+actually need the `FERNET_KEY` this codebase has held in reserve. Not
+designed in detail yet — in particular, whether each of the three providers
+genuinely offers third-party OAuth versus only a personal API key needs
+checking against their own docs before that design is locked.
+
 ### Companies and the pipeline stage
 
 `companies` holds one row per company per user: the flattened dossier
@@ -502,6 +550,12 @@ Not started, and not to be added until the feature that needs it exists:
 - **Moving research off the request path**, onto arq with a LangGraph graph
   (§2, §3). The concrete trigger is real p95 latency data landing in the
   20-to-30-second band; manual samples on live domains are already close.
+  The people-finding step (§3) makes this more pressing, not less — it's
+  one more scrape-and-LLM hop on the same synchronous request.
+- **Third-party contact-enrichment connectors** (Lusha, Apollo, ContactOut),
+  to find accounts/emails beyond what the people-finding step's own
+  scraping turns up. Planned direction only (§3) — per-user OAuth per
+  provider — not designed in schema-level detail and not started.
 - **`pipeline_runs` and `pipeline_steps`** — one row per run, one row per
   step, queryable directly with SQL. These land alongside the arq/LangGraph
   move, since a per-step table is what a graph's nodes write to, and there's
