@@ -55,7 +55,7 @@ sentence without using "and," split it.
 
 ## 2. Stay inside your layer
 
-Backend, five layers: `routers/` calls `services/`, `services/` calls
+Backend, six layers: `routers/` calls `services/`, `services/` calls
 `db/`, `pipelines/` holds the LangGraph graphs and nodes, `schemas/`
 defines shape, `core/` holds config, auth, logging, and the shared
 `BaseLLMProvider`.
@@ -119,7 +119,11 @@ case" is a question nobody's going to come back and answer, delete it,
 trust git.
 
 Same for unused imports, unused variables, unused function parameters.
-If the linter flags it, fix it, don't suppress the warning.
+If the linter flags it, fix it, don't suppress the warning. Backend:
+`ruff` (`inroad-api/pyproject.toml`). Frontend: `eslint`
+(`inroad-web/.eslintrc.json`). Both run automatically on commit
+(`.pre-commit-config.yaml`) and in CI, so a suppressed warning doesn't
+just annoy a reviewer, it fails the build.
 
 ## 6. No magic values
 
