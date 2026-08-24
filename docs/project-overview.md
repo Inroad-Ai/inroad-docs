@@ -442,6 +442,23 @@ person's own stage only tracks that individual's progress, it isn't what
 makes them "the" contact. `PATCH /api/people/{id}/stage` and `PATCH
 /api/companies/{id}/primary-contact` are the two write paths.
 
+**The Contacts board (`/contacts`) is deliberately separate from the
+Companies Pipeline board (`/companies/pipeline`)**, not a tab or a section
+on it — a sidebar with "Pipeline" appearing twice, once for company stage
+and once for person stage, tested as confusing even though the two routes
+don't collide technically. `GET /api/people` (paginated, filterable by
+`stage`) and `GET /api/people/{id}` back it: the list joins `people` against
+`companies` for the domain each card shows, since people were previously
+only reachable through a specific company's detail response, not on their
+own. Clicking a card opens that person's own profile page
+(`components/composed/dashboard/contact-profile/`), not the company report
+— the company page is still where full dossier context lives, the person
+page is where their own info and pipeline progress lives. The profile page
+carries an **"Outreach" button that is intentionally disabled** — the
+button exists because the page needs the slot, but what it does (draft an
+email? open a compose view? something else?) is an open product decision,
+not an oversight.
+
 **Not built yet:** third-party enrichment connectors (Lusha, Apollo,
 ContactOut) to find accounts/emails beyond what scraping turns up. Planned
 as a per-user OAuth connection per provider, mirroring the Google sign-in
@@ -546,7 +563,9 @@ Not started, and not to be added until the feature that needs it exists:
 - **Outreach drafting and sending**, the second half of the product's
   pitch. No schema for a draft, no LangGraph graph, no sending path through
   a user's own Gmail connection. Drafting comes first; sending is a
-  distinct, later piece even once drafting exists.
+  distinct, later piece even once drafting exists. The contact profile
+  page's "Outreach" button (§3) is the intended entry point once this
+  exists — disabled today, not wired to a guess at what it should do.
 - **Moving research off the request path**, onto arq with a LangGraph graph
   (§2, §3). The concrete trigger is real p95 latency data landing in the
   20-to-30-second band; manual samples on live domains are already close.
