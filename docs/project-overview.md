@@ -523,6 +523,27 @@ only way the frontend calls the backend — no hand-written `fetch()` calls.
 - Design tokens are declared once in `inroad-web/styles/tokens.css` and
   nowhere else — no component hardcodes a hex value, a pixel value, or a
   font declaration (`CLAUDE.md`, "Design tokens").
+- **The sidebar (`components/composed/dashboard/Sidebar.tsx`) is an icon
+  rail with a hover/click flyout**, not an inline-nested list. A `NavGroup`
+  entry (currently just "Pipeline", holding links to the Companies and
+  Contacts pipeline boards) opens `SidebarFlyout.tsx` — a real second,
+  full-height sidebar column docked flush against the rail with a
+  backdrop-blurred page behind it, not a floating dropdown — reused by any
+  future multi-page section rather than special-cased per section.
+  `SidebarFlyout` stays open once shown (hover or click on the trigger)
+  until its backdrop or a link inside it is clicked, so moving the pointer
+  across the gap between the rail and the flyout doesn't dismiss it.
+  Below the `lg` breakpoint the rail forces icon-only regardless of the
+  user's stored collapse preference — both the label and the accessible
+  `title` fallback have to handle that CSS-driven state, not just the JS
+  `collapsed` boolean, since the two can now disagree (expanded
+  preference, narrow viewport).
+- **`/companies/pipeline` and `/contacts` are still real, standalone
+  pages** — the flyout links to them, it does not embed their content in
+  an overlay. Only the *reachability* changed (rail flyout instead of an
+  inline nested list plus a separate top-level "Contacts" item); the
+  boards, their data fetching, and their URLs are unchanged from when they
+  were first built.
 
 ### Email
 
