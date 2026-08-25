@@ -304,13 +304,20 @@ discovery yet, see §4) and runs in two stages inside
   funding, `biggest_challenge` (only stated when hiring pace, funding
   language, or a pivot actually supports one, never a generic guess), and
   `why_reach_out_now` (the concrete outreach hook the whole product depends
-  on). Tech stack is read from a short brand-fingerprint scan of the raw
-  page source (script `src`, known vendor markers) rather than marketing
-  prose, specifically because prose alone tends to surface consumer-facing
-  brand names (payment logos, not the company's actual stack) instead of
-  real technology signals. A synthesis failure is a partial dossier too, not
-  a failed request — recorded in `errors["profile"]`, everything else
-  untouched.
+  on). Tech stack is read from job posting requirements — the ATS sources
+  (Greenhouse, Lever, Ashby) capture each sampled posting's description
+  text alongside its title, HTML-stripped and capped, and the prompt is
+  told to combine what's named across every posting given, since one
+  posting only covers one team's stack. This replaced an earlier
+  brand-fingerprint scan of the homepage's raw page source (script `src`,
+  known vendor markers): that approach could only ever see client-facing
+  marketing/analytics tooling (HubSpot, Segment, Intercom), never the
+  product's actual backend stack, and conflated the two. Job postings are
+  the company stating its real stack in its own words, aggregated across
+  functions rather than one team's slice of it. Homepage/LinkedIn text is
+  still used as a fallback when no job postings are available. A synthesis
+  failure is a partial dossier too, not a failed request — recorded in
+  `errors["profile"]`, everything else untouched.
 - **Timeouts are two-tiered.** `SERVICE_TIMEOUT` (5s) covers plain-HTTP
   tools; `OLOSTEP_TIMEOUT_SECONDS` (15s) covers Olostep-backed calls, since
   it's a remote rendering service, not a raw socket; `CAREERS_ROLES_TIMEOUT_SECONDS`
