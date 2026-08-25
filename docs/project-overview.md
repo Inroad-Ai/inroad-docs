@@ -287,7 +287,22 @@ discovery yet, see §4) and runs in two stages inside
 - **Stage 1, concurrent.** Homepage (extended to also capture body text and
   any linked LinkedIn URL), recent news, and hiring status (ATS APIs plus
   Olostep-backed presence checks against Indeed and LinkedIn Jobs) all fetch
-  together, each under its own timeout. LinkedIn's own company page can't
+  together, each under its own timeout. News itself fans out to four sources
+  internally: Google News RSS (query scoped with `when:1y` and quoted
+  domain/name to cut homonym and stale-article noise), a second Google query
+  restricted to a curated regional outlet allowlist via `site:` (Zawya/
+  Wamda/Magnitt for GCC ccTLDs, TechCrunch/VentureBeat otherwise — Google
+  News' `en-US` edition under-covers non-US markets, and this forces in
+  outlets that actually cover them rather than hoping a generic search ranks
+  them), GDELT's free global news index (no key, broad international
+  coverage), and Hacker News via Algolia's free search API, since a small or
+  recently-launched company is far more likely to show up in HN discussion
+  than in press coverage. Every source but the primary Google query is
+  best-effort — a failure there just means zero items from that source,
+  never a failed news fetch — and results from all four are deduplicated by
+  title and sorted newest-first before the display cap is applied, so a
+  story picked up by more than one source doesn't crowd out other real
+  coverage. LinkedIn's own company page can't
   join this group — it needs the URL the homepage step discovers — so it
   runs as a second step immediately after, skipped entirely (not an error)
   when no LinkedIn link was found. A non-English homepage is detected by a
