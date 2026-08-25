@@ -403,6 +403,71 @@ plus one line there, never a platform check inline in the orchestrator.
   table, the same per-`user_id` authorization every other row gets. There is
   no separate, shared listing of roles anywhere in this product.
 
+### People at a company
+
+Every research run also looks for named people at the company — founders,
+co-founders, executives, HR, recruiters, employees — with a title and a
+public email or LinkedIn profile where a source actually published one next
+to their name. `services/people.py` runs after the LinkedIn step, gated on
+a provider being given, in two tiers:
+
+- **Tier 1, the company's own team/about/leadership page.** A plain-HTTP
+  probe over a `TEAM_PATHS` list finds a candidate URL, then one Olostep
+  `scrape()` plus one `generate_structured()` call extracts every named
+  person on it — same scrape-then-LLM-extract shape as the careers-page
+  role extraction. This is the only tier that can ever surface an email,
+  since a team page is the only source here that plausibly prints one.
+- **Tier 2, a LinkedIn-search fallback, only when Tier 1 comes up thin**
+  (no team page found, or fewer than two people extracted). Reuses
+  `olostep_client.search()` exactly as `hiring.py` already does for
+  presence checks — two fixed queries, results deduped and capped to four
+  profile URLs, each scraped concurrently, then one combined
+  `generate_structured()` call over all of them together rather than one
+  call per profile. LinkedIn's own profile pages don't expose an email, so
+  this tier only ever contributes name/title/role/LinkedIn URL. On a name
+  collision the Tier 1 entry always wins, since it's the one that can carry
+  an email.
+
+Found people persist in their own `people` table, not a JSON column on
+`companies` — unlike `sample_roles`, a person has an independent lifecycle:
+a pipeline stage (`found → contacted → replied → closed`) that changes over
+its own action, not just on re-research. Re-running research upserts on
+`(company_id, dedup_key)` — `dedup_key` is `sha1(company_id:name.lower())`
+— so the same person found again updates their row instead of duplicating
+it, and the upsert explicitly excludes `stage`/`contacted_at`, the same
+"re-research must not reset pipeline state" rule `companies` already
+follows. `companies.primary_contact_id` is a separate, explicit pointer to
+who the user has picked as the outreach target for that company — a
+person's own stage only tracks that individual's progress, it isn't what
+makes them "the" contact. `PATCH /api/people/{id}/stage` and `PATCH
+/api/companies/{id}/primary-contact` are the two write paths.
+
+**The Contacts board (`/contacts`) is deliberately separate from the
+Companies Pipeline board (`/companies/pipeline`)**, not a tab or a section
+on it — a sidebar with "Pipeline" appearing twice, once for company stage
+and once for person stage, tested as confusing even though the two routes
+don't collide technically. `GET /api/people` (paginated, filterable by
+`stage`) and `GET /api/people/{id}` back it: the list joins `people` against
+`companies` for the domain each card shows, since people were previously
+only reachable through a specific company's detail response, not on their
+own. Clicking a card opens that person's own profile page
+(`components/composed/dashboard/contact-profile/`), not the company report
+— the company page is still where full dossier context lives, the person
+page is where their own info and pipeline progress lives. The profile page
+carries an **"Outreach" button that is intentionally disabled** — the
+button exists because the page needs the slot, but what it does (draft an
+email? open a compose view? something else?) is an open product decision,
+not an oversight.
+
+**Not built yet:** third-party enrichment connectors (Lusha, Apollo,
+ContactOut) to find accounts/emails beyond what scraping turns up. Planned
+as a per-user OAuth connection per provider, mirroring the Google sign-in
+authorization-code flow already built, and the first feature that would
+actually need the `FERNET_KEY` this codebase has held in reserve. Not
+designed in detail yet — in particular, whether each of the three providers
+genuinely offers third-party OAuth versus only a personal API key needs
+checking against their own docs before that design is locked.
+
 ### Companies and the pipeline stage
 
 `companies` holds one row per company per user: the flattened dossier
@@ -458,6 +523,27 @@ only way the frontend calls the backend — no hand-written `fetch()` calls.
 - Design tokens are declared once in `inroad-web/styles/tokens.css` and
   nowhere else — no component hardcodes a hex value, a pixel value, or a
   font declaration (`CLAUDE.md`, "Design tokens").
+- **The sidebar (`components/composed/dashboard/Sidebar.tsx`) is an icon
+  rail with a hover/click flyout**, not an inline-nested list. A `NavGroup`
+  entry (currently just "Pipeline", holding links to the Companies and
+  Contacts pipeline boards) opens `SidebarFlyout.tsx` — a real second,
+  full-height sidebar column docked flush against the rail with a
+  backdrop-blurred page behind it, not a floating dropdown — reused by any
+  future multi-page section rather than special-cased per section.
+  `SidebarFlyout` stays open once shown (hover or click on the trigger)
+  until its backdrop or a link inside it is clicked, so moving the pointer
+  across the gap between the rail and the flyout doesn't dismiss it.
+  Below the `lg` breakpoint the rail forces icon-only regardless of the
+  user's stored collapse preference — both the label and the accessible
+  `title` fallback have to handle that CSS-driven state, not just the JS
+  `collapsed` boolean, since the two can now disagree (expanded
+  preference, narrow viewport).
+- **`/companies/pipeline` and `/contacts` are still real, standalone
+  pages** — the flyout links to them, it does not embed their content in
+  an overlay. Only the *reachability* changed (rail flyout instead of an
+  inline nested list plus a separate top-level "Contacts" item); the
+  boards, their data fetching, and their URLs are unchanged from when they
+  were first built.
 
 ### Email
 
@@ -498,10 +584,18 @@ Not started, and not to be added until the feature that needs it exists:
 - **Outreach drafting and sending**, the second half of the product's
   pitch. No schema for a draft, no LangGraph graph, no sending path through
   a user's own Gmail connection. Drafting comes first; sending is a
-  distinct, later piece even once drafting exists.
+  distinct, later piece even once drafting exists. The contact profile
+  page's "Outreach" button (§3) is the intended entry point once this
+  exists — disabled today, not wired to a guess at what it should do.
 - **Moving research off the request path**, onto arq with a LangGraph graph
   (§2, §3). The concrete trigger is real p95 latency data landing in the
   20-to-30-second band; manual samples on live domains are already close.
+  The people-finding step (§3) makes this more pressing, not less — it's
+  one more scrape-and-LLM hop on the same synchronous request.
+- **Third-party contact-enrichment connectors** (Lusha, Apollo, ContactOut),
+  to find accounts/emails beyond what the people-finding step's own
+  scraping turns up. Planned direction only (§3) — per-user OAuth per
+  provider — not designed in schema-level detail and not started.
 - **`pipeline_runs` and `pipeline_steps`** — one row per run, one row per
   step, queryable directly with SQL. These land alongside the arq/LangGraph
   move, since a per-step table is what a graph's nodes write to, and there's
