@@ -94,7 +94,7 @@ not just in this document.
 | ORM / migrations | SQLAlchemy 2.0 async + asyncpg, Alembic | Tortoise ORM, raw asyncpg | SQLAlchemy's async support is first-class, not bolted on. Alembic is the **only** way schema changes; `Base.metadata.create_all` is never called anywhere, because two systems that can create schema — one versioned in git, one implicit at startup — are guaranteed to drift apart. |
 | Validation / config | Pydantic v2 + pydantic-settings | — | Schemas in `schemas/`, env loading in `core/config.py` (research pipeline settings) and `core/settings.py` (database, auth, Google integration) — split by subject, not by era. |
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry. |
-| Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. **Decided, not built.** `FERNET_KEY` exists as a setting; nothing in the codebase encrypts or decrypts anything with it yet, because no feature stores a third-party credential that would need it. Implement it when one does, not ahead of it. |
+| Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. **Built.** `app/core/crypto.py` encrypts/decrypts with `FERNET_KEY`, independent of `JWT_SECRET`; `connections.encrypted_api_key`/`encrypted_access_token`/`encrypted_refresh_token` are its first real callers (§3, Enrichment connectors). |
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain — it needs loops (per-company, per-contact iteration) and a conditional quality-retry edge, which is what `StateGraph` is for over a plain function chain. **Decided, not built.** `langgraph` is not a dependency and `app/pipelines/` is empty. Company research today runs as a plain `asyncio.TaskGroup` fan-out (§3) with no loops and no conditional retry edge. Outreach drafting, the feature that most needs the retry-edge shape, has not been started. |
 | LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config — never two generations of client code sitting next to each other. **Built and in use** (§3) — Groq and ModelScope are both real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; both go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
 | Retries | tenacity, on classified errors only | Retry everything | Exponential backoff on connection failures, timeouts, 429s and 5xx. Authentication failures, malformed requests, and truncated responses are not retried — the same request produces the same result. **Built.** |
@@ -497,14 +497,60 @@ button exists because the page needs the slot, but what it does (draft an
 email? open a compose view? something else?) is an open product decision,
 not an oversight.
 
-**Not built yet:** third-party enrichment connectors (Lusha, Apollo,
-ContactOut) to find accounts/emails beyond what scraping turns up. Planned
-as a per-user OAuth connection per provider, mirroring the Google sign-in
-authorization-code flow already built, and the first feature that would
-actually need the `FERNET_KEY` this codebase has held in reserve. Not
-designed in detail yet — in particular, whether each of the three providers
-genuinely offers third-party OAuth versus only a personal API key needs
-checking against their own docs before that design is locked.
+### Enrichment connectors (Apollo, Hunter)
+
+`app/services/connectors/` holds every third-party connector. `connections`
+is one table, one row per `(user_id, provider)`, deliberately
+provider-generic: `provider` has no CHECK constraint, unlike `status`,
+since the provider list is expected to grow and shipping a new one
+shouldn't need a migration — validated at the Pydantic/router layer
+instead (`ConnectionProvider`, a `Literal`). A row holds either a pasted
+API key (`encrypted_api_key`) or OAuth tokens (`encrypted_access_token` /
+`encrypted_refresh_token` / `token_expires_at`), never both — decided per
+provider, in code, not enforced by a CHECK constraint (a real gap, not a
+hypothetical one; noted for whoever picks this up next).
+
+- **Apollo connects via real OAuth 2.0** (authorization code + refresh).
+  Apollo turned out to support self-serve OAuth app registration in their
+  own product (Settings → Integrations → API Keys → OAuth registration),
+  not the partner-application-required model assumed going in.
+  `apollo_oauth.py` mirrors `google_oauth.py`'s signed-JWT state pattern,
+  with the state additionally carrying which Inroad user started the
+  connect, since Apollo's callback is a plain browser GET with no
+  Authorization header to read the caller from. **Only useful if the
+  connected account's Apollo plan includes API access to People
+  Enrichment** — confirmed by testing against a real connected account:
+  Apollo gates raw programmatic API calls (OAuth included) above its lower
+  plan tiers, separate from its no-code Zapier/CRM integrations, and
+  returns the identical generic `403 API_INACCESSIBLE` for both a missing
+  OAuth scope and a plan gate, so the two causes can't be told apart from
+  the response alone.
+- **Hunter.io connects via a pasted API key**, no OAuth. Picked specifically
+  because its free plan includes real API access (50 lookups/month, no
+  card) — checked against Snov.io, Skrapp.io, RocketReach, Anymail Finder,
+  and Clearbit first, all of which gate API access behind a paid plan the
+  same way Apollo does, or have no viable free tier at all.
+- **The waterfall** (`enrichment.py`) decides which connected provider
+  actually gets used, for both the automatic pass every research run makes
+  over people missing an email and the person profile's on-demand "Find
+  contact info" button: try connected providers in a fixed priority order
+  (Apollo first for richer data, Hunter as fallback), stop at the first
+  real match. A provider erroring doesn't stop the waterfall — the next
+  connected one still gets tried — but if every provider that was actually
+  tried errors, that failure surfaces, with every provider's own failure
+  reason kept rather than just the last one, since "Apollo needs a scope
+  fix" and "Hunter was briefly unreachable" call for different next steps.
+  Credential resolution degrades the same way per-provider — one
+  connector's broken OAuth refresh must not block another connector's
+  credential, or fail the caller. `run_research` takes no db session, so
+  credentials are resolved once by the caller (`routers/companies.py`) and
+  passed down as a plain dict, same reasoning it already doesn't take one
+  for anything else.
+- **A matched email/LinkedIn URL is a deliberate, tagged exception** to the
+  "never guessed or constructed" rule on `Person.email`/`linkedin_url` —
+  `source` gets a `+<provider>` suffix (`linkedin-search+hunter`) so an
+  enrichment-sourced value stays visibly distinct from one a source
+  actually published next to the person's name.
 
 ### Companies and the pipeline stage
 
@@ -630,10 +676,12 @@ Not started, and not to be added until the feature that needs it exists:
   20-to-30-second band; manual samples on live domains are already close.
   The people-finding step (§3) makes this more pressing, not less — it's
   one more scrape-and-LLM hop on the same synchronous request.
-- **Third-party contact-enrichment connectors** (Lusha, Apollo, ContactOut),
-  to find accounts/emails beyond what the people-finding step's own
-  scraping turns up. Planned direction only (§3) — per-user OAuth per
-  provider — not designed in schema-level detail and not started.
+- **Lusha and ContactOut as further enrichment connectors.** Apollo and
+  Hunter are built (§3, Enrichment connectors); a third/fourth provider
+  slots into the same `connections` table and `enrichment.py` waterfall
+  with no schema change, but neither has been evaluated against the
+  "does its free tier actually include API access" bar Hunter was picked
+  on.
 - **`pipeline_runs` and `pipeline_steps`** — one row per run, one row per
   step, queryable directly with SQL. These land alongside the arq/LangGraph
   move, since a per-step table is what a graph's nodes write to, and there's
@@ -652,9 +700,8 @@ Not started, and not to be added until the feature that needs it exists:
 - **Rate limiting on auth endpoints.** `login`, `forgot-password`, and
   `resend-verification` are all unthrottled today — a free email-sending and
   password-guessing surface.
-- **Fernet field encryption, Stripe/billing, self-hosted infrastructure of
-  any kind** (database, Redis, object storage) — all decided against or
-  deferred, see §2.
+- **Stripe/billing, self-hosted infrastructure of any kind** (database,
+  Redis, object storage) — all decided against or deferred, see §2.
 
 ---
 
