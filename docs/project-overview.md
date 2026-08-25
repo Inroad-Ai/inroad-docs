@@ -442,13 +442,29 @@ a provider being given, in two tiers:
 - **Tier 2, a LinkedIn-search fallback, only when Tier 1 comes up thin**
   (no team page found, or fewer than two people extracted). Reuses
   `olostep_client.search()` exactly as `hiring.py` already does for
-  presence checks — two fixed queries, results deduped and capped to four
-  profile URLs, each scraped concurrently, then one combined
-  `generate_structured()` call over all of them together rather than one
-  call per profile. LinkedIn's own profile pages don't expose an email, so
-  this tier only ever contributes name/title/role/LinkedIn URL. On a name
-  collision the Tier 1 entry always wins, since it's the one that can carry
-  an email.
+  presence checks — two fixed queries built from `company_name(domain)`,
+  results deduped and capped to four profile URLs, each scraped
+  concurrently, then one combined `generate_structured()` call over all of
+  them together rather than one call per profile. LinkedIn's own profile
+  pages don't expose an email, so this tier only ever contributes
+  name/title/role/LinkedIn URL. On a name collision the Tier 1 entry always
+  wins, since it's the one that can carry an email.
+
+  `company_name()` reduces a domain to a single word (`recall.it` →
+  `"Recall"`), and a name-only LinkedIn search on a short/generic word can
+  return someone at a completely different, same-named company — found in
+  production (`recall.it`, an AI knowledge base, returned a person from an
+  unrelated "Recall Labs"). The fix isn't a stricter query — LinkedIn's own
+  index breadth means no query string reliably disambiguates a one-word
+  name — it's giving the extraction LLM independent signal to check against:
+  the already-scraped homepage's own title/description gets passed into the
+  extraction prompt (`people.py`'s `_company_context()`), and the prompt
+  explicitly instructs it to skip a profile whose employer doesn't match
+  that description, even when the name/role look like a good match. Same
+  reasoning as `news.py`'s domain-anchored query (§ Company research), just
+  applied via LLM verification instead of query construction, since a
+  search-engine query has no way to check semantic identity the way an LLM
+  reading both descriptions can.
 
 Found people persist in their own `people` table, not a JSON column on
 `companies` — unlike `sample_roles`, a person has an independent lifecycle:
