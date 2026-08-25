@@ -287,7 +287,22 @@ discovery yet, see §4) and runs in two stages inside
 - **Stage 1, concurrent.** Homepage (extended to also capture body text and
   any linked LinkedIn URL), recent news, and hiring status (ATS APIs plus
   Olostep-backed presence checks against Indeed and LinkedIn Jobs) all fetch
-  together, each under its own timeout. LinkedIn's own company page can't
+  together, each under its own timeout. News itself fans out to four sources
+  internally: Google News RSS (query scoped with `when:1y` and quoted
+  domain/name to cut homonym and stale-article noise), a second Google query
+  restricted to a curated regional outlet allowlist via `site:` (Zawya/
+  Wamda/Magnitt for GCC ccTLDs, TechCrunch/VentureBeat otherwise — Google
+  News' `en-US` edition under-covers non-US markets, and this forces in
+  outlets that actually cover them rather than hoping a generic search ranks
+  them), GDELT's free global news index (no key, broad international
+  coverage), and Hacker News via Algolia's free search API, since a small or
+  recently-launched company is far more likely to show up in HN discussion
+  than in press coverage. Every source but the primary Google query is
+  best-effort — a failure there just means zero items from that source,
+  never a failed news fetch — and results from all four are deduplicated by
+  title and sorted newest-first before the display cap is applied, so a
+  story picked up by more than one source doesn't crowd out other real
+  coverage. LinkedIn's own company page can't
   join this group — it needs the URL the homepage step discovers — so it
   runs as a second step immediately after, skipped entirely (not an error)
   when no LinkedIn link was found. A non-English homepage is detected by a
@@ -304,13 +319,20 @@ discovery yet, see §4) and runs in two stages inside
   funding, `biggest_challenge` (only stated when hiring pace, funding
   language, or a pivot actually supports one, never a generic guess), and
   `why_reach_out_now` (the concrete outreach hook the whole product depends
-  on). Tech stack is read from a short brand-fingerprint scan of the raw
-  page source (script `src`, known vendor markers) rather than marketing
-  prose, specifically because prose alone tends to surface consumer-facing
-  brand names (payment logos, not the company's actual stack) instead of
-  real technology signals. A synthesis failure is a partial dossier too, not
-  a failed request — recorded in `errors["profile"]`, everything else
-  untouched.
+  on). Tech stack is read from job posting requirements — the ATS sources
+  (Greenhouse, Lever, Ashby) capture each sampled posting's description
+  text alongside its title, HTML-stripped and capped, and the prompt is
+  told to combine what's named across every posting given, since one
+  posting only covers one team's stack. This replaced an earlier
+  brand-fingerprint scan of the homepage's raw page source (script `src`,
+  known vendor markers): that approach could only ever see client-facing
+  marketing/analytics tooling (HubSpot, Segment, Intercom), never the
+  product's actual backend stack, and conflated the two. Job postings are
+  the company stating its real stack in its own words, aggregated across
+  functions rather than one team's slice of it. Homepage/LinkedIn text is
+  still used as a fallback when no job postings are available. A synthesis
+  failure is a partial dossier too, not a failed request — recorded in
+  `errors["profile"]`, everything else untouched.
 - **Timeouts are two-tiered.** `SERVICE_TIMEOUT` (5s) covers plain-HTTP
   tools; `OLOSTEP_TIMEOUT_SECONDS` (15s) covers Olostep-backed calls, since
   it's a remote rendering service, not a raw socket; `CAREERS_ROLES_TIMEOUT_SECONDS`
@@ -420,13 +442,29 @@ a provider being given, in two tiers:
 - **Tier 2, a LinkedIn-search fallback, only when Tier 1 comes up thin**
   (no team page found, or fewer than two people extracted). Reuses
   `olostep_client.search()` exactly as `hiring.py` already does for
-  presence checks — two fixed queries, results deduped and capped to four
-  profile URLs, each scraped concurrently, then one combined
-  `generate_structured()` call over all of them together rather than one
-  call per profile. LinkedIn's own profile pages don't expose an email, so
-  this tier only ever contributes name/title/role/LinkedIn URL. On a name
-  collision the Tier 1 entry always wins, since it's the one that can carry
-  an email.
+  presence checks — two fixed queries built from `company_name(domain)`,
+  results deduped and capped to four profile URLs, each scraped
+  concurrently, then one combined `generate_structured()` call over all of
+  them together rather than one call per profile. LinkedIn's own profile
+  pages don't expose an email, so this tier only ever contributes
+  name/title/role/LinkedIn URL. On a name collision the Tier 1 entry always
+  wins, since it's the one that can carry an email.
+
+  `company_name()` reduces a domain to a single word (`recall.it` →
+  `"Recall"`), and a name-only LinkedIn search on a short/generic word can
+  return someone at a completely different, same-named company — found in
+  production (`recall.it`, an AI knowledge base, returned a person from an
+  unrelated "Recall Labs"). The fix isn't a stricter query — LinkedIn's own
+  index breadth means no query string reliably disambiguates a one-word
+  name — it's giving the extraction LLM independent signal to check against:
+  the already-scraped homepage's own title/description gets passed into the
+  extraction prompt (`people.py`'s `_company_context()`), and the prompt
+  explicitly instructs it to skip a profile whose employer doesn't match
+  that description, even when the name/role look like a good match. Same
+  reasoning as `news.py`'s domain-anchored query (§ Company research), just
+  applied via LLM verification instead of query construction, since a
+  search-engine query has no way to check semantic identity the way an LLM
+  reading both descriptions can.
 
 Found people persist in their own `people` table, not a JSON column on
 `companies` — unlike `sample_roles`, a person has an independent lifecycle:
