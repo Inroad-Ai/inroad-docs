@@ -107,7 +107,7 @@ not just in this document.
 | Payments | Stripe | — | **Decided, not built.** No Stripe dependency, route, or webhook exists. There is no billing surface of any kind yet — nothing to gate, since there's no paid tier defined. |
 | Logging | Structured JSON, everywhere | structlog | One logging discipline across the whole app. **Built**, but not with the library this row once named: `structlog` is not a dependency; `app/core/logging.py` is a small hand-rolled `JsonFormatter` over stdlib `logging` plus a request-logging middleware, satisfying the same goal (one JSON object per log line) without the extra dependency. |
 | Packaging | Docker Compose | — | **Only Postgres today.** `docker-compose.yml` defines a single `postgres` service. There is no `redis`, `backend`, or `frontend` service, because arq/Redis isn't built yet and the backend and frontend are still run directly (`uvicorn`, `npm run dev`) for local dev. Add the other services as the features that need them land, not ahead of them. |
-| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 424 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
+| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 434 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
 
 ### Deliberately not used, and not to be added ahead of the feature that needs it
 
@@ -340,7 +340,10 @@ discovery yet, see §4) and runs in two stages inside
   (25s) is its own budget for careers-page role extraction specifically,
   since that's a scrape *and then* an LLM extraction call sharing the same
   window as LinkedIn/hiring's single-hop probes; `TOTAL_TIMEOUT` (20s)
-  backstops the whole request.
+  backstops the **Stage 1 fan-out** (homepage, news, hiring), not the whole
+  request. Translation, LinkedIn, people-finding and synthesis all run after
+  that block under their own budgets, which is why an observed end-to-end
+  run exceeds 20 seconds without anything having timed out.
 - **`POST /api/companies/research` runs the pipeline and saves in the same
   request** — there is no separate preview step. It runs entirely
   synchronously and the caller waits the full 20–35 seconds; there is no
