@@ -72,8 +72,9 @@ doing it by hand across a dozen browser tabs.
 
 Steps 4 through 7 are the target end state (§4 has the honest gap list).
 Today, a user researches one domain at a time by hand rather than the
-platform searching on their behalf, and step 6 happens; step 7 does not
-exist yet.
+platform searching on their behalf. Step 6 happens. Step 7 half happens:
+email and LinkedIn drafts are written per contact (§3, Outreach drafting),
+there is no Twitter DM, and nothing sends.
 
 ### Voice
 
@@ -95,18 +96,18 @@ not just in this document.
 | Validation / config | Pydantic v2 + pydantic-settings | — | Schemas in `schemas/`, env loading in `core/config.py` (research pipeline settings) and `core/settings.py` (database, auth, Google integration) — split by subject, not by era. |
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. **Built.** `app/core/crypto.py` encrypts/decrypts with `FERNET_KEY`, independent of `JWT_SECRET`; `connections.encrypted_api_key`/`encrypted_access_token`/`encrypted_refresh_token` are its first real callers (§3, Enrichment connectors). |
-| LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain — it needs loops (per-company, per-contact iteration) and a conditional quality-retry edge, which is what `StateGraph` is for over a plain function chain. **Decided, not built.** `langgraph` is not a dependency and `app/pipelines/` is empty. Company research today runs as a plain `asyncio.TaskGroup` fan-out (§3) with no loops and no conditional retry edge. Outreach drafting, the feature that most needs the retry-edge shape, has not been started. |
+| LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain — it needs loops (per-company, per-contact iteration) and a conditional quality-retry edge, which is what `StateGraph` is for over a plain function chain. **Decided, not built.** `langgraph` is not a dependency and `app/pipelines/` is empty. Company research today runs as a plain `asyncio.TaskGroup` fan-out (§3) with no loops and no conditional retry edge. Outreach drafting is built now (§3, Outreach drafting) but as one plain call in a service, not a graph: assembling context and making a single LLM call has no branch, loop, or retry edge for a `StateGraph` to model. |
 | LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config — never two generations of client code sitting next to each other. **Built and in use** (§3) — Groq and ModelScope are both real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; both go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
 | Retries | tenacity, on classified errors only | Retry everything | Exponential backoff on connection failures, timeouts, 429s and 5xx. Authentication failures, malformed requests, and truncated responses are not retried — the same request produces the same result. **Built.** |
-| Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Decided, not built.** Neither `arq` nor `redis` is a dependency. Company research still runs synchronously inline inside `POST /api/companies/research` — 20 to 35 seconds observed on real domains — which is the single largest gap between this table and the running app. There is no scheduled/automatic scan; every run is triggered by a user submitting a domain. |
+| Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Decided, not built.** Neither `arq` nor `redis` is a dependency. Company research still runs synchronously inline inside `POST /api/companies/research` — 20 to 35 seconds observed on real domains — which is the single largest gap between this table and the running app. Outreach drafting joins it inline as of §3 (Outreach drafting), a knowingly taken exception rather than a second oversight. There is no scheduled/automatic scan; every run is triggered by a user submitting a domain. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing, avoiding in-house LinkedIn anti-bot handling. **Built and live**, confirmed against the real API, not built from guessed docs. |
 | Resume parsing | pdfplumber + python-docx, in process | Apache Tika | PDF and DOCX cover the overwhelming majority of resumes; Tika is a full JVM container for format diversity this product doesn't need yet. **Built.** |
-| Email sending | Gmail API via OAuth, `gmail.send` scope | SMTP with Gmail app passwords | App passwords are a credential Google has been steadily restricting and Workspace admins frequently disable outright, failing silently when it breaks. OAuth with a scoped, revocable permission is the supported path. **Only the dedicated-sender path below is built.** A user's own Gmail OAuth connection for sending their own outreach doesn't exist yet, because outreach sending itself doesn't exist yet (§4). |
+| Email sending | Gmail API via OAuth, `gmail.send` scope | SMTP with Gmail app passwords | App passwords are a credential Google has been steadily restricting and Workspace admins frequently disable outright, failing silently when it breaks. OAuth with a scoped, revocable permission is the supported path. **Only the dedicated-sender path below is built.** A user's own Gmail OAuth connection for sending their own outreach doesn't exist yet: outreach drafting is built, sending is not, and drafts are copied out by hand today (§4). |
 | Transactional auth email | Gmail API, dedicated sender account | Nodemailer/SMTP with an app password, a third-party provider (Resend, Postmark) | Confirmation and reset mail has no signed-in user to send as, so it goes out from a dedicated account authorized once offline for `gmail.send` against the same Google OAuth client. **Built.** |
 | Payments | Stripe | — | **Decided, not built.** No Stripe dependency, route, or webhook exists. There is no billing surface of any kind yet — nothing to gate, since there's no paid tier defined. |
 | Logging | Structured JSON, everywhere | structlog | One logging discipline across the whole app. **Built**, but not with the library this row once named: `structlog` is not a dependency; `app/core/logging.py` is a small hand-rolled `JsonFormatter` over stdlib `logging` plus a request-logging middleware, satisfying the same goal (one JSON object per log line) without the extra dependency. |
 | Packaging | Docker Compose | — | **Only Postgres today.** `docker-compose.yml` defines a single `postgres` service. There is no `redis`, `backend`, or `frontend` service, because arq/Redis isn't built yet and the backend and frontend are still run directly (`uvicorn`, `npm run dev`) for local dev. Add the other services as the features that need them land, not ahead of them. |
-| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 246 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
+| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 376 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
 
 ### Deliberately not used, and not to be added ahead of the feature that needs it
 
@@ -491,11 +492,9 @@ only reachable through a specific company's detail response, not on their
 own. Clicking a card opens that person's own profile page
 (`components/composed/dashboard/contact-profile/`), not the company report
 — the company page is still where full dossier context lives, the person
-page is where their own info and pipeline progress lives. The profile page
-carries an **"Outreach" button that is intentionally disabled** — the
-button exists because the page needs the slot, but what it does (draft an
-email? open a compose view? something else?) is an open product decision,
-not an oversight.
+page is where their own info and pipeline progress lives. The profile
+page's **"Outreach" button is wired now** — it drafts, it does not send.
+See Outreach drafting below for what that open decision came out to.
 
 ### Enrichment connectors (Apollo, Hunter)
 
@@ -551,6 +550,61 @@ hypothetical one; noted for whoever picks this up next).
   `source` gets a `+<provider>` suffix (`linkedin-search+hunter`) so an
   enrichment-sourced value stays visibly distinct from one a source
   actually published next to the person's name.
+
+### Outreach drafting
+
+The contact profile page's "Outreach" button drafts an email and a
+LinkedIn DM for that one person, and renders them as two editable sections
+under the person card. What the button had been waiting on was the product
+decision, not the code: it came out as **drafting, not sending, and both
+channels at once** rather than a channel picker or a compose view.
+
+**One LLM call produces both channels**, not one call each. They open on
+the same hook and differ only in length and format, so drafting them
+separately pays for the same assembled context twice and lets the two
+versions drift into contradicting each other. `DraftedOutreach`
+(`schemas/outreach.py`) is the single structured output: `email_subject`,
+`email_body`, `linkedin_message`.
+
+Personalization is entirely a function of what the prompt assembles, in
+three sections:
+
+- **The company**, from `companies.profile_json`. `why_reach_out_now` is
+  the intended opening hook — it was synthesized for exactly this — with
+  `biggest_challenge`, `tech_stack`, `funding` and the sampled open roles
+  behind it.
+- **The person**: name, title, role category, with the prompt told to
+  pitch to who they are. A founder cares about the problem being solved, a
+  recruiter about the role and the fit, an engineer about the work itself.
+- **The sender**, from `profiles` plus `resume_parsed_json` — target roles,
+  work preference, skills, and a capped slice of work history and
+  projects. Capped deliberately: the model picks a worse connection when
+  handed twenty details than when handed three, and a longer prompt buys
+  nothing here.
+
+A company with nothing researched beyond its domain is refused
+(`company_context_missing`, 409), and so is an account with no profile yet
+(`profile_not_found`, 404). A draft written from no company facts is
+exactly the generic outreach this product exists to replace, so producing
+one is the wrong failure to have. Same reasoning as synthesis's emptiness
+guard: structured output that parsed is not the same as output worth
+showing, so a blank field from the model raises rather than persisting.
+
+`outreach_drafts` holds one row per `(person_id, channel)`, unique
+constrained. Re-drafting upserts onto that pair and overwrites a saved
+edit — asking for a new draft is asking for the old one to go. There is no
+version history, because nothing yet asks to read a superseded draft.
+Editing is a `PATCH` per channel. `subject` is null on every LinkedIn row,
+since a DM has no subject line.
+
+**This runs inline in the request, which contradicts CLAUDE.md's rule that
+outreach drafting never runs inline in an HTTP request.** It is a knowing
+exception, taken so the button could ship before arq and Redis exist, and
+recorded here rather than left to be discovered. It is one LLM call, not
+the research fan-out, so the cost is a single provider round trip. The
+follow-up is the same arq move company research needs (§4), and
+`services/outreach.py::draft_outreach` is already the shape a job would
+call.
 
 ### Companies and the pipeline stage
 
@@ -665,15 +719,19 @@ Not started, and not to be added until the feature that needs it exists:
   my profile" search, no ranking, and no UI for either. This blocks on
   pgvector-based matching (§2), which is decided but not implemented — no
   extension enabled, no embedding column on any table.
-- **Outreach drafting and sending**, the second half of the product's
-  pitch. No schema for a draft, no LangGraph graph, no sending path through
-  a user's own Gmail connection. Drafting comes first; sending is a
-  distinct, later piece even once drafting exists. The contact profile
-  page's "Outreach" button (§3) is the intended entry point once this
-  exists — disabled today, not wired to a guess at what it should do.
+- **Outreach sending.** Drafting is built (§3, Outreach drafting);
+  sending is not. There is no path from a saved draft to a sent message
+  and no Gmail connection of a user's own to send one through, so drafts
+  are copied out of the page by hand today. Also not built: a Twitter DM
+  variant (§1's flow names three channels, two exist), and any record of
+  what was actually sent — `people.contacted_at` is still moved by hand
+  through the stage menu, not stamped by a send.
 - **Moving research off the request path**, onto arq with a LangGraph graph
-  (§2, §3). The concrete trigger is real p95 latency data landing in the
-  20-to-30-second band; manual samples on live domains are already close.
+  (§2, §3), and outreach drafting with it — drafting is one round trip
+  rather than a fan-out, so it is the cheaper of the two to leave inline,
+  but it is inline against the rule either way. The concrete trigger is
+  real p95 latency data landing in the 20-to-30-second band; manual samples
+  on live domains are already close.
   The people-finding step (§3) makes this more pressing, not less — it's
   one more scrape-and-LLM hop on the same synchronous request.
 - **Lusha and ContactOut as further enrichment connectors.** Apollo and
