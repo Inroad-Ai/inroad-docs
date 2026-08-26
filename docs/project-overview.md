@@ -107,7 +107,7 @@ not just in this document.
 | Payments | Stripe | — | **Decided, not built.** No Stripe dependency, route, or webhook exists. There is no billing surface of any kind yet — nothing to gate, since there's no paid tier defined. |
 | Logging | Structured JSON, everywhere | structlog | One logging discipline across the whole app. **Built**, but not with the library this row once named: `structlog` is not a dependency; `app/core/logging.py` is a small hand-rolled `JsonFormatter` over stdlib `logging` plus a request-logging middleware, satisfying the same goal (one JSON object per log line) without the extra dependency. |
 | Packaging | Docker Compose | — | **Only Postgres today.** `docker-compose.yml` defines a single `postgres` service. There is no `redis`, `backend`, or `frontend` service, because arq/Redis isn't built yet and the backend and frontend are still run directly (`uvicorn`, `npm run dev`) for local dev. Add the other services as the features that need them land, not ahead of them. |
-| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 404 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
+| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 413 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
 
 ### Deliberately not used, and not to be added ahead of the feature that needs it
 
@@ -734,6 +734,23 @@ base64 is rejected — `+` and `/` aren't accepted in that field), with no
 `From` header: Gmail stamps the connected mailbox and rejects a message
 claiming anyone else. The same bytes go either to `users/me/drafts` or to
 `users/me/messages/send`.
+
+It goes out as **`multipart/alternative`, plain text plus HTML**, because
+the greeting and sign-off are bold and plain text cannot express that at
+all. The alternatives were worse: Unicode bold characters render
+inconsistently and read as garbage to a screen reader, and markdown
+asterisks are an editor convention, not a wire format — they arrive as
+literal asterisks. The HTML half is `<p>` and `<strong>` only; no CSS, no
+images, no tracking pixel, which is roughly what Gmail itself puts on the
+wire for a human typing in its web client, so this doesn't read as bulk
+mail. Drafts stay **plain text in the database** and in the textarea — the
+contact page gives the user a textarea, and storing markup would mean
+editing markup, so `utils/email_html.py` converts at send time. It
+recognises the greeting and sign-off by what they say, not by line
+position, so an edited draft missing either just renders without bold
+rather than emphasising an arbitrary line. The body is escaped on the way
+in: it is user-editable text about to be rendered as HTML in someone
+else's mail client.
 
 **Sending is behind a confirm step in the UI, and that is the only guard
 there is.** Gmail's "Undo Send" is a delay in its own web client, not a
