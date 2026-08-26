@@ -107,7 +107,7 @@ not just in this document.
 | Payments | Stripe | — | **Decided, not built.** No Stripe dependency, route, or webhook exists. There is no billing surface of any kind yet — nothing to gate, since there's no paid tier defined. |
 | Logging | Structured JSON, everywhere | structlog | One logging discipline across the whole app. **Built**, but not with the library this row once named: `structlog` is not a dependency; `app/core/logging.py` is a small hand-rolled `JsonFormatter` over stdlib `logging` plus a request-logging middleware, satisfying the same goal (one JSON object per log line) without the extra dependency. |
 | Packaging | Docker Compose | — | **Only Postgres today.** `docker-compose.yml` defines a single `postgres` service. There is no `redis`, `backend`, or `frontend` service, because arq/Redis isn't built yet and the backend and frontend are still run directly (`uvicorn`, `npm run dev`) for local dev. Add the other services as the features that need them land, not ahead of them. |
-| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 413 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
+| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 424 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
 
 ### Deliberately not used, and not to be added ahead of the feature that needs it
 
@@ -752,10 +752,15 @@ rather than emphasising an arbitrary line. The body is escaped on the way
 in: it is user-editable text about to be rendered as HTML in someone
 else's mail client.
 
-**Sending is behind a confirm step in the UI, and that is the only guard
-there is.** Gmail's "Undo Send" is a delay in its own web client, not a
-server feature, so once the API accepts a send there is nothing to call to
-take it back. Both paths run through one resolver in
+**Sending is guarded twice, because it cannot be undone.** Gmail's "Undo
+Send" is a delay in its own web client, not a server feature, so once the
+API accepts a send there is nothing to call to take it back. The UI
+confirms the recipient before calling, and `outreach_drafts.sent_at` makes
+the refusal server-side: a second send of the same draft is a 409, since
+the client's disabled button dies with a page reload and a reload must not
+re-arm an irreversible action. Any edit or redraft clears `sent_at` — that
+is a different email from the one that went out, so it is sendable
+again. Both paths run through one resolver in
 `services/outreach_gmail.py` specifically so a send can never become
 reachable under looser preconditions than a draft: both refuse when the
 person has no email address, when no email draft has been written yet, or
@@ -789,15 +794,12 @@ Not started, and not to be added until the feature that needs it exists:
   my profile" search, no ranking, and no UI for either. This blocks on
   pgvector-based matching (§2), which is decided but not implemented — no
   extension enabled, no embedding column on any table.
-- **Any record that an outreach email was sent.** Sending itself is built
-  (§3, Gmail connection, drafts, and sending), but nothing persists that it
-  happened: no `sent_at`, no message id, nothing. The Send button disables
-  itself after a successful send, and a page reload brings it back, so the
-  confirm dialog is the only thing standing between a reloaded page and a
-  second copy landing in someone's inbox. A `sent_at` on `outreach_drafts`
-  is the obvious fix and deliberately wasn't taken yet.
+- **A full record of what was sent.** `outreach_drafts.sent_at` records
+  *that* a send happened, which is what stops a duplicate, but not the
+  message id, the thread, or the body as it went out — so there is no
+  history to show, and an edit overwrites the text that was actually sent.
   `people.contacted_at` is still moved by hand through the stage menu, by
-  the same decision.
+  the decision above.
 - **Outreach on the other two channels.** No Twitter DM variant (§1's flow
   names three channels, two are drafted), and no LinkedIn delivery at all —
   that draft is copy-paste by design, since LinkedIn has no DM API for
