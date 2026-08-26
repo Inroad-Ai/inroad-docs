@@ -102,12 +102,12 @@ not just in this document.
 | Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Decided, not built.** Neither `arq` nor `redis` is a dependency. Company research still runs synchronously inline inside `POST /api/companies/research` — 20 to 35 seconds observed on real domains — which is the single largest gap between this table and the running app. Outreach drafting joins it inline as of §3 (Outreach drafting), a knowingly taken exception rather than a second oversight. There is no scheduled/automatic scan; every run is triggered by a user submitting a domain. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing, avoiding in-house LinkedIn anti-bot handling. **Built and live**, confirmed against the real API, not built from guessed docs. |
 | Resume parsing | pdfplumber + python-docx, in process | Apache Tika | PDF and DOCX cover the overwhelming majority of resumes; Tika is a full JVM container for format diversity this product doesn't need yet. **Built.** |
-| Email sending | Gmail API via OAuth, `gmail.send` scope | SMTP with Gmail app passwords | App passwords are a credential Google has been steadily restricting and Workspace admins frequently disable outright, failing silently when it breaks. OAuth with a scoped, revocable permission is the supported path. **Only the dedicated-sender path below is built.** A user's own Gmail OAuth connection for sending their own outreach doesn't exist yet: outreach drafting is built, sending is not, and drafts are copied out by hand today (§4). |
+| Email sending | Gmail API via OAuth, `gmail.send` scope | SMTP with Gmail app passwords | App passwords are a credential Google has been steadily restricting and Workspace admins frequently disable outright, failing silently when it breaks. OAuth with a scoped, revocable permission is the supported path. **Both Gmail paths below are built.** The dedicated sender handles auth email; a user's own connection handles outreach, but for **drafting**, not sending: it asks for `gmail.compose` and writes an outreach draft into that user's own Drafts folder (§3, Gmail connection and drafts). `gmail.send` cannot create a draft at all, so the narrower-sounding scope was the wrong one for that flow. Nothing in the app sends a user's outreach (§4). |
 | Transactional auth email | Gmail API, dedicated sender account | Nodemailer/SMTP with an app password, a third-party provider (Resend, Postmark) | Confirmation and reset mail has no signed-in user to send as, so it goes out from a dedicated account authorized once offline for `gmail.send` against the same Google OAuth client. **Built.** |
 | Payments | Stripe | — | **Decided, not built.** No Stripe dependency, route, or webhook exists. There is no billing surface of any kind yet — nothing to gate, since there's no paid tier defined. |
 | Logging | Structured JSON, everywhere | structlog | One logging discipline across the whole app. **Built**, but not with the library this row once named: `structlog` is not a dependency; `app/core/logging.py` is a small hand-rolled `JsonFormatter` over stdlib `logging` plus a request-logging middleware, satisfying the same goal (one JSON object per log line) without the extra dependency. |
 | Packaging | Docker Compose | — | **Only Postgres today.** `docker-compose.yml` defines a single `postgres` service. There is no `redis`, `backend`, or `frontend` service, because arq/Redis isn't built yet and the backend and frontend are still run directly (`uvicorn`, `npm run dev`) for local dev. Add the other services as the features that need them land, not ahead of them. |
-| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 376 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
+| Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 397 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
 
 ### Deliberately not used, and not to be added ahead of the feature that needs it
 
@@ -513,10 +513,15 @@ hypothetical one; noted for whoever picks this up next).
   Apollo turned out to support self-serve OAuth app registration in their
   own product (Settings → Integrations → API Keys → OAuth registration),
   not the partner-application-required model assumed going in.
-  `apollo_oauth.py` mirrors `google_oauth.py`'s signed-JWT state pattern,
-  with the state additionally carrying which Inroad user started the
-  connect, since Apollo's callback is a plain browser GET with no
-  Authorization header to read the caller from. **Only useful if the
+  Its signed-JWT connect state now lives in `connectors/oauth.py`, shared
+  with Gmail: the state carries which Inroad user started the connect,
+  since a provider's callback is a plain browser GET with no Authorization
+  header to read the caller from, and its `type` claim is checked against
+  the provider so a state minted for one connector can't be spent on
+  another's callback. One pair of routes
+  (`/api/connections/{provider}/oauth/start` and `/callback`) serves every
+  OAuth provider rather than a pair each; Apollo's own URLs are unchanged
+  by that, since they already matched the generic shape. **Only useful if the
   connected account's Apollo plan includes API access to People
   Enrichment** — confirmed by testing against a real connected account:
   Apollo gates raw programmatic API calls (OAuth included) above its lower
@@ -694,8 +699,44 @@ swallowed: signup and forgot-password must not fail, or reveal anything,
 because mail delivery is down. In local dev, an empty `GMAIL_REFRESH_TOKEN`
 logs the link at `WARNING` instead of sending it.
 
-A user's own Gmail connection, for sending their own outreach, does not
-exist — outreach sending is not built (§4).
+### Gmail connection and drafts
+
+Separate from the dedicated sender above, and separate again from "continue
+with Google": a user connects **their own** mailbox from the Integrations
+page, and Inroad writes outreach drafts into it. `gmail_oauth.py` handles
+the flow, `gmail_drafts.py` the one API call.
+
+**The scope is `gmail.compose`, not `gmail.send`.** That looks like the
+wider of the two and reads oddly against a rule naming `gmail.send`, but
+`gmail.send` can only send — it cannot create a draft — so it is the wrong
+scope for a flow whose entire point is that Inroad never sends. Neither
+scope can read existing mail. This is a deliberate deviation from
+CLAUDE.md's "Gmail API via OAuth, `gmail.send` scope" line, taken because
+the product decision (draft, don't send) came after that line was written.
+Google treats `gmail.compose` as restricted: unverified, it works for
+accounts added as test users on the OAuth consent screen, and needs app
+verification before anyone else can connect.
+
+Two details Google's flow forces, both of which fail silently if missed:
+
+- `access_type=offline` **and** `prompt=consent` on the authorize URL. Google
+  returns a refresh token only for a consent that asked for offline access,
+  and only on the first such consent unless consent is forced — so
+  reconnecting a previously-connected account otherwise yields an access
+  token that dies in an hour with nothing to renew it.
+- A refresh response carries **no** `refresh_token`. Persisting what the
+  response literally contains blanks the stored one and breaks every later
+  refresh, so the existing token is carried forward explicitly.
+
+The draft itself is a base64url-encoded RFC 2822 message (standard base64
+is rejected — `+` and `/` aren't accepted in that field), posted to
+`users/me/drafts`, with no `From` header: Gmail stamps the connected
+mailbox and rejects a draft claiming anyone else. Creating one **never
+moves the person's stage** — a draft sitting in Gmail is not contact, and
+stamping `contacted_at` there would make the pipeline claim someone has
+heard from the user when they haven't. The path refuses rather than
+guessing when the person has no email address, when no email draft has been
+written yet, or when Gmail isn't connected.
 
 ### Database and authorization
 
@@ -719,13 +760,15 @@ Not started, and not to be added until the feature that needs it exists:
   my profile" search, no ranking, and no UI for either. This blocks on
   pgvector-based matching (§2), which is decided but not implemented — no
   extension enabled, no embedding column on any table.
-- **Outreach sending.** Drafting is built (§3, Outreach drafting);
-  sending is not. There is no path from a saved draft to a sent message
-  and no Gmail connection of a user's own to send one through, so drafts
-  are copied out of the page by hand today. Also not built: a Twitter DM
-  variant (§1's flow names three channels, two exist), and any record of
-  what was actually sent — `people.contacted_at` is still moved by hand
-  through the stage menu, not stamped by a send.
+- **Outreach sending.** Drafting is built (§3, Outreach drafting), and so
+  is putting a draft into the user's own Gmail (§3, Gmail connection and
+  drafts). Nothing sends: the last step is always the user hitting send in
+  Gmail themselves, and whether Inroad should ever send on their behalf is
+  an open product question, not a missing implementation. Also not built: a
+  Twitter DM variant (§1's flow names three channels, two exist), any
+  LinkedIn delivery at all (that draft is copy-paste by design — LinkedIn
+  has no DM API for this), and any record of what was actually sent —
+  `people.contacted_at` is still moved by hand through the stage menu.
 - **Moving research off the request path**, onto arq with a LangGraph graph
   (§2, §3), and outreach drafting with it — drafting is one round trip
   rather than a fan-out, so it is the cheaper of the two to leave inline,
