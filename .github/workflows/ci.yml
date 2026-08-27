@@ -22,11 +22,23 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # The app opens an arq pool on startup, so every test that builds the
+      # FastAPI app needs a reachable Redis, not just the match-pipeline ones.
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: inroad-api
     env:
       DATABASE_URL: postgresql+asyncpg://inroad:inroad@localhost:5432/inroad
+      REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci-test-secret-not-a-real-key-but-32-bytes-plus
       FERNET_KEY: 9UgQ2r3Jc1a0h3aVwRXAWDaqz9zGtDgTLxxjE7dRHDU=
       ENV: development
