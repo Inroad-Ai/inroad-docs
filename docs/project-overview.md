@@ -96,17 +96,17 @@ not just in this document.
 | Validation / config | Pydantic v2 + pydantic-settings | — | Schemas in `schemas/`, env loading in `core/config.py` (research pipeline settings) and `core/settings.py` (database, auth, Google integration) — split by subject, not by era. |
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. **Built.** `app/core/crypto.py` encrypts/decrypts with `FERNET_KEY`, independent of `JWT_SECRET`; `connections.encrypted_api_key`/`encrypted_access_token`/`encrypted_refresh_token` are its first real callers (§3, Enrichment connectors). |
-| LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain — it needs loops (per-company, per-contact iteration) and a conditional quality-retry edge, which is what `StateGraph` is for over a plain function chain. **Decided, not built.** `langgraph` is not a dependency and `app/pipelines/` is empty. Company research today runs as a plain `asyncio.TaskGroup` fan-out (§3) with no loops and no conditional retry edge. Outreach drafting is built now (§3, Outreach drafting) but as one plain call in a service, not a graph: assembling context and making a single LLM call has no branch, loop, or retry edge for a `StateGraph` to model. |
+| LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain — it needs loops (per-company, per-contact iteration) and a conditional quality-retry edge, which is what `StateGraph` is for over a plain function chain. **Built, for company matching only** (§3, Company matching): `app/pipelines/` holds the `StateGraph` and its four nodes, and every node logs to `pipeline_steps`. Company research by domain still runs as a plain `asyncio.TaskGroup` fan-out (§3) with no loops and no conditional retry edge, and outreach drafting is one plain call in a service — assembling context and making a single LLM call has no branch, loop, or retry edge for a `StateGraph` to model. |
 | LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config — never two generations of client code sitting next to each other. **Built and in use** (§3) — Groq and ModelScope are both real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; both go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
 | Retries | tenacity, on classified errors only | Retry everything | Exponential backoff on connection failures, timeouts, 429s and 5xx. Authentication failures, malformed requests, and truncated responses are not retried — the same request produces the same result. **Built.** |
-| Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Decided, not built.** Neither `arq` nor `redis` is a dependency. Company research still runs synchronously inline inside `POST /api/companies/research` — 20 to 35 seconds observed on real domains — which is the single largest gap between this table and the running app. Outreach drafting joins it inline as of §3 (Outreach drafting), a knowingly taken exception rather than a second oversight. There is no scheduled/automatic scan; every run is triggered by a user submitting a domain. |
+| Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Built, and carrying the company-match pipeline** (§3, Company matching): `arq>=0.26.0` and a `redis` service, with `app/jobs/worker.py` as the worker entrypoint. Company research by domain still runs synchronously inline inside `POST /api/companies/research` — 20 to 35 seconds observed on real domains — and outreach drafting joins it inline (§3, Outreach drafting); both are knowingly taken exceptions, and porting them onto the worker that now exists is §4's remaining item. There is still no scheduled/automatic scan: a match run is triggered by the user pressing Job Run, not by cron. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing, avoiding in-house LinkedIn anti-bot handling. **Built and live**, confirmed against the real API, not built from guessed docs. |
 | Resume parsing | pdfplumber + python-docx, in process | Apache Tika | PDF and DOCX cover the overwhelming majority of resumes; Tika is a full JVM container for format diversity this product doesn't need yet. **Built.** |
 | Email sending | Gmail API via OAuth, `gmail.send` scope | SMTP with Gmail app passwords | App passwords are a credential Google has been steadily restricting and Workspace admins frequently disable outright, failing silently when it breaks. OAuth with a scoped, revocable permission is the supported path. **Both Gmail paths below are built.** The dedicated sender handles auth email; a user's own connection handles outreach, writing a draft into their Drafts folder or sending it outright from their own mailbox (§3, Gmail connection, drafts, and sending). The scope is `gmail.compose`, which covers both — `gmail.send` cannot create a draft at all, so the narrower-sounding scope would have ruled out the drafting half. |
 | Transactional auth email | Gmail API, dedicated sender account | Nodemailer/SMTP with an app password, a third-party provider (Resend, Postmark) | Confirmation and reset mail has no signed-in user to send as, so it goes out from a dedicated account authorized once offline for `gmail.send` against the same Google OAuth client. **Built.** |
 | Payments | Stripe | — | **Decided, not built.** No Stripe dependency, route, or webhook exists. There is no billing surface of any kind yet — nothing to gate, since there's no paid tier defined. |
 | Logging | Structured JSON, everywhere | structlog | One logging discipline across the whole app. **Built**, but not with the library this row once named: `structlog` is not a dependency; `app/core/logging.py` is a small hand-rolled `JsonFormatter` over stdlib `logging` plus a request-logging middleware, satisfying the same goal (one JSON object per log line) without the extra dependency. |
-| Packaging | Docker Compose | — | **Only Postgres today.** `docker-compose.yml` defines a single `postgres` service. There is no `redis`, `backend`, or `frontend` service, because arq/Redis isn't built yet and the backend and frontend are still run directly (`uvicorn`, `npm run dev`) for local dev. Add the other services as the features that need them land, not ahead of them. |
+| Packaging | Docker Compose | — | **Postgres and Redis today.** `docker-compose.yml` defines `postgres` and `redis`; Redis landed with the arq worker that needs it. There is still no `backend` or `frontend` service — both are run directly (`uvicorn`, `npm run dev`) for local dev, and the arq worker alongside them. Add the other services as the features that need them land, not ahead of them. |
 | Tests | pytest + pytest-asyncio, `httpx.MockTransport` | Manual live-API scripts | Real service code exercised against a fake socket, not the real network, and not scripts run only by hand. **Built** — 434 tests as of this writing, `ruff` and `eslint` enforced alongside them in pre-commit and CI (see `CONTRIBUTING.md`). |
 
 ### Deliberately not used, and not to be added ahead of the feature that needs it
@@ -614,6 +614,41 @@ follow-up is the same arq move company research needs (§4), and
 `services/outreach.py::draft_outreach` is already the shape a job would
 call.
 
+### Company matching (arq + LangGraph)
+
+The Research page's **Job Run** button answers "find companies that fit me"
+rather than "research this domain I typed". It is the first thing in the app
+that runs off the request path, and the reason `arq`, Redis, and
+`app/pipelines/` exist at all.
+
+`POST /api/companies/match` creates a `pipeline_runs` row and enqueues an arq
+job, returning the run id immediately; the page polls
+`GET /api/companies/match/{run_id}` every 3s. The router never runs the work,
+per CLAUDE.md. Polling gives up after ~2 minutes and says so — a dead worker
+is the likely cause, and silently spinning forever hides that.
+
+The graph (`pipelines/company_match_graph.py`) is four nodes:
+
+- **build_search_queries** — turns the user's profile (target roles, work
+  preference, location, skills) into search queries.
+- **discover_candidates** — Olostep search, then a conditional fan-out edge
+  to one `research_candidate` per candidate. This is the loop `StateGraph`
+  was chosen for over a plain chain (§2); with no candidates it routes
+  straight to `save_matches` rather than dead-ending.
+- **research_candidate** — reuses the same dossier path research-by-domain
+  uses, so a matched company and a hand-researched one are the same shape.
+- **save_matches** — upserts companies and records which role matched.
+
+`matched_role_title`, `matched_role_url` and `matched_posted_text` on
+`companies` are set only by this path and are null on anything researched by
+URL. That is the only thing distinguishing "the platform found this" from
+"you found this", so it is a column, not an inference from stage.
+
+`pipeline_runs` and `pipeline_steps` are written as the graph executes, not
+at completion. Step logging is one shared wrapper (`pipelines/step_logging.py`)
+rather than copied into each node, so a node that raises still closes its step
+row with the failure.
+
 ### Companies and the pipeline stage
 
 `companies` holds one row per company per user: the flattened dossier
@@ -807,27 +842,27 @@ Not started, and not to be added until the feature that needs it exists:
   names three channels, two are drafted), and no LinkedIn delivery at all —
   that draft is copy-paste by design, since LinkedIn has no DM API for
   this.
-- **Moving research off the request path**, onto arq with a LangGraph graph
-  (§2, §3), and outreach drafting with it — drafting is one round trip
-  rather than a fan-out, so it is the cheaper of the two to leave inline,
-  but it is inline against the rule either way. The concrete trigger is
-  real p95 latency data landing in the 20-to-30-second band; manual samples
-  on live domains are already close.
-  The people-finding step (§3) makes this more pressing, not less — it's
-  one more scrape-and-LLM hop on the same synchronous request.
+- **Moving research-by-domain off the request path.** arq and LangGraph are
+  now real and carry the company-match pipeline (§3, Company matching), but
+  `POST /api/companies/research` and outreach drafting both still run inline
+  in the request. The infrastructure argument is settled; what is left is
+  porting these two paths onto it. Drafting is one round trip rather than a
+  fan-out, so it is the cheaper of the two to leave inline, but it is inline
+  against the rule either way. The people-finding step (§3) makes this more
+  pressing, not less — it's one more scrape-and-LLM hop on the same
+  synchronous request.
 - **Lusha and ContactOut as further enrichment connectors.** Apollo and
   Hunter are built (§3, Enrichment connectors); a third/fourth provider
   slots into the same `connections` table and `enrichment.py` waterfall
   with no schema change, but neither has been evaluated against the
   "does its free tier actually include API access" bar Hunter was picked
   on.
-- **`pipeline_runs` and `pipeline_steps`** — one row per run, one row per
-  step, queryable directly with SQL. These land alongside the arq/LangGraph
-  move, since a per-step table is what a graph's nodes write to, and there's
-  no graph yet. Today, a run's outcome lives in `research_runs` plus
-  structured JSON logs — enough to know whether a run succeeded and what it
-  cost, not enough to query "every run where the scrape step failed this
-  week" without reading logs by hand.
+- **A second graph for company research itself.** `pipeline_runs` and
+  `pipeline_steps` exist and the company-match graph writes to them (§3,
+  Company matching), but research-by-domain still runs inline and writes
+  only `research_runs` plus structured JSON logs. Until it moves, "every run
+  where the scrape step failed this week" is answerable for match runs and
+  not for research runs.
 - **Step-level workflow durability** (Inngest, Temporal, or a hand-rolled
   per-step retry) beyond arq's job-level retry. A move here is a decision
   made from `pipeline_steps` data once it exists, not made in advance of it.
