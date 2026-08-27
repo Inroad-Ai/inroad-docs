@@ -1,0 +1,19 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.4
+    hooks:
+      - id: ruff-check
+        files: ^inroad-api/
+        exclude: ^inroad-api/alembic/versions/
+        args: [--fix]
+      - id: ruff-format
+        files: ^inroad-api/
+        exclude: ^inroad-api/alembic/versions/
+
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint (inroad-web, staged files only)
+        entry: bash -c 'cd inroad-web && exec node_modules/.bin/eslint --fix "${@#inroad-web/}"' --
+        language: system
+        files: ^inroad-web/.*\.(ts|tsx)$

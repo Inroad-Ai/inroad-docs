@@ -58,7 +58,7 @@ silently is not.
 
 ## Architecture rules, non-negotiable
 
-**Backend, four-layer split (`inroad-api/app/`):**
+**Backend, six-layer split (`inroad-api/app/`):**
 - `routers/` — HTTP only. Parse request, call a service, return response. No
   business logic. No direct DB calls. No long-running work happens inside a
   request, a route that kicks off a research or outreach run creates a job
