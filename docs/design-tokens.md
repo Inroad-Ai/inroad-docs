@@ -131,6 +131,15 @@ pixel values inline.
   `text: --color-text-primary`. Hover: border becomes
   `--color-accent-secondary` (teal), text follows. Disabled: text/border at
   reduced opacity. Focus: same teal outline as primary.
+- **Label weight** — semibold (`--font-weight-sans-semibold`, 600), matching
+  the type table above. Medium (500) reads too light on a pill this size.
+- **Size** — `size="md"` (default, `px-6 py-3.5`) for primary calls to
+  action; `size="sm"` (`px-5 py-2.5`) for secondary/inline actions — save,
+  load more, re-run, expand/collapse. Both keep `text-sm`. This is the only
+  sanctioned way to shrink a button; a call site should never override
+  padding via `className`, that's how three near-duplicate ad-hoc sizes
+  (`px-4 py-2`, `px-5 py-2.5`, `px-5 py-3`) crept into the app before this
+  prop existed.
 
 ### Input
 
