@@ -1,5 +1,6 @@
 .DS_Store
-.vscode/
-.idea/
 .env
 .env.local
+.vscode/
+.idea/
+node_modules
