@@ -215,11 +215,14 @@ whatever the caller isn't changing.
 - **Career-arc parsing does not exist yet** — only resume parsing is built.
   Its onboarding step still shows a parsing-unavailable notice.
 - Two pages, two jobs, no overlap: Profile is the person (everything above);
-  Settings is the account. Email is shown read-only on both — it's the
-  sign-in identifier, and making it freely editable without a
-  re-verification flow (not built) would let someone change their login
+  Settings is the account and its preferences. Email is shown read-only on
+  both — it's the sign-in identifier, and making it freely editable without
+  a re-verification flow (not built) would let someone change their login
   address with no confirmation step anywhere in the loop. `hooks/useProfile`
   is the one fetch both pages (and the sidebar's account row) load through.
+  Settings' first actual preference is the outreach follow-up cadence (§3,
+  Outreach drafting), backed by its own `user_settings` table and
+  `hooks/useSettings` rather than anything on `profiles`.
 
 ### The LLM provider layer
 
@@ -613,6 +616,47 @@ the research fan-out, so the cost is a single provider round trip. The
 follow-up is the same arq move company research needs (§4), and
 `services/outreach.py::draft_outreach` is already the shape a job would
 call.
+
+**Follow-up cadence.** `outreach_drafts` holds one row per `(person_id,
+channel, sequence_index)`: `sequence_index` 0 is the initial message drafted
+above, 1..N are follow-ups. A new `user_settings` table (one row per user,
+created lazily on first write, `standard` is the default read back before a
+row exists) holds `follow_up_cadence`, one of three tiers:
+
+| Tier | Follow-ups | Total messages per channel |
+|---|---|---|
+| `light` | 3 | 4 |
+| `standard` | 5 | 6 |
+| `aggressive` | 6 | 7 |
+
+`FOLLOW_UP_COUNTS` in `schemas/settings.py` is the single source for these
+counts; the contact page never hardcodes them; it reads
+`max_sequence_index` off `GET /api/settings` and builds its tabs from that.
+
+Follow-ups are **drafted on demand, one at a time, per tab** — opening
+"Follow-up 2" is what triggers that LLM call, not drafting the initial
+message. This is a deliberate choice to ship without the cost of eagerly
+generating up to six extra messages on every "Outreach" click; batch/eager
+generation is a plausible later change if on-demand latency turns out to
+bother users, not a decision made now.
+
+Each follow-up is **sequence-aware**: `draft_outreach(..., sequence_index=N)`
+requires both channel rows at `N - 1` to already exist
+(`previous_follow_up_missing`, 409, otherwise — follow-ups draft in order,
+no gaps) and caps at the caller's cadence (`follow_up_limit_reached`, 400).
+The prompt for `N > 0` includes every prior message in the sequence, so the
+model can escalate tone and avoid repeating the pitch rather than treating
+each follow-up as a fresh cold email. This stays **one plain LLM call per
+generation**, same as the initial draft — there is no branch or loop inside
+generating a single message, so it is not a LangGraph node for the same
+reason the initial draft isn't.
+
+The contact page renders sequence positions as tabs (`components/ui/Tabs.tsx`,
+a bare tab-strip primitive with no business logic), labeled "Initial" /
+"Follow-up N". A tab is reachable once the position before it has a draft;
+downgrading cadence after already drafting further follow-ups never hides
+them, since the tab list is `max(settings.max_sequence_index, highest
+already-drafted position)`, not the setting alone.
 
 ### Company matching (arq + LangGraph)
 
