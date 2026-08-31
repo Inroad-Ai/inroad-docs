@@ -174,9 +174,9 @@ column, shared by email verification and password reset — both flows are
 ### Profile and resume parsing
 
 `profiles` holds the person: name, phone, location, links
-(`linkedin_url`/`github_url`/`portfolio_url`), `work_preference_option`
+(`linkedin_url`/`github_url`/`portfolio_url`/`x_url`), `work_preference_option`
 (enum), target roles, and the parsed resume as `resume_parsed_json` (JSONB —
-skills, work history, education, summary, projects). `GET`/`PUT
+skills, work history, education, summary, projects, certificates, languages). `GET`/`PUT
 /api/profile`; `PUT` replaces the whole row rather than patching fields,
 which is why `toUpsert()` in `lib/profile.ts` exists to carry forward
 whatever the caller isn't changing.
@@ -190,8 +190,13 @@ whatever the caller isn't changing.
   reviews and edits the parse in onboarding, and whatever they confirm is
   saved through the same `PUT /api/profile` every other profile edit uses —
   one write path for profile data, not two.
+- The profile page can parse a replacement resume into the editable form or
+  clear the imported summary, skills, work history, education, projects,
+  certificates, and languages. Both actions remain unsaved until the same
+  profile `PUT`, so replacing or clearing a resume does not create a second
+  persistence path.
 - **`None` and `[]` mean different things** on `skills`, `work_history`,
-  `education`, `summary`, and `projects`. `None` — the field wasn't sent —
+  `education`, `summary`, `projects`, `certificates`, and `languages`. `None` — the field wasn't sent —
   leaves the saved data untouched, so saving the account-settings form
   (which carries no resume data) can't blank out a parse the user already
   confirmed. `[]` is a caller deliberately clearing it. Getting this backward
@@ -201,6 +206,10 @@ whatever the caller isn't changing.
   current benefit. **`email` is `str`, not `EmailStr`**, so a typo in the
   source document doesn't fail the whole extraction and burn every provider
   retry on something no retry can fix.
+- Education entries carry start and end dates. Project entries distinguish a
+  repository/source URL from a live product URL and optionally name the
+  company the project was built for; an absent company means a personal
+  project.
 - **A failed parse never blocks onboarding.** The upload screen's Continue
   releases on either a successful or a failed parse, and a skip link only
   appears once a parse has actually failed — skipping is a recovery path,
