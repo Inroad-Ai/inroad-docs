@@ -97,7 +97,7 @@ not just in this document.
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. **Built.** `app/core/crypto.py` encrypts/decrypts with `FERNET_KEY`, independent of `JWT_SECRET`; `connections.encrypted_api_key`/`encrypted_access_token`/`encrypted_refresh_token` are its first real callers (§3, Enrichment connectors). |
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain — it needs loops (per-company, per-contact iteration) and a conditional quality-retry edge, which is what `StateGraph` is for over a plain function chain. **Built, for company matching only** (§3, Company matching): `app/pipelines/` holds the `StateGraph` and its four nodes, and every node logs to `pipeline_steps`. Company research by domain still runs as a plain `asyncio.TaskGroup` fan-out (§3) with no loops and no conditional retry edge, and outreach drafting is one plain call in a service — assembling context and making a single LLM call has no branch, loop, or retry edge for a `StateGraph` to model. |
-| LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config, never two generations of client code sitting next to each other. **Built and in use** (§3): Groq, ModelScope, OpenAI, and Gemini are all real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; all four go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
+| LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config, never two generations of client code sitting next to each other. **Built and in use** (§3): Groq, ModelScope, OpenAI, Gemini, and Claude are all real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; all five go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
 | Retries | tenacity, on classified errors only | Retry everything | Exponential backoff on connection failures, timeouts, 429s and 5xx. Authentication failures, malformed requests, and truncated responses are not retried — the same request produces the same result. **Built.** |
 | Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Built, and carrying the company-match pipeline** (§3, Company matching): `arq>=0.26.0` and a `redis` service, with `app/jobs/worker.py` as the worker entrypoint. Company research by domain still runs synchronously inline inside `POST /api/companies/research` — 20 to 35 seconds observed on real domains — and outreach drafting joins it inline (§3, Outreach drafting); both are knowingly taken exceptions, and porting them onto the worker that now exists is §4's remaining item. There is still no scheduled/automatic scan: a match run is triggered by the user pressing Job Run, not by cron. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing, avoiding in-house LinkedIn anti-bot handling. **Built and live**, confirmed against the real API, not built from guessed docs. |
@@ -231,9 +231,10 @@ method: `generate_structured(prompt, schema) -> schema instance`. It is
 generic over a Pydantic model, so the return type is whatever schema the
 caller passes in. There is no streaming, no multi-turn conversation, and no
 tool calls. Nothing in this codebase needs them yet, and they get added
-when a real caller actually needs them, not guessed at in advance. Four
+when a real caller actually needs them, not guessed at in advance. Five
 concrete providers exist today, `GroqProvider`, `ModelScopeProvider`,
-`OpenAIProvider`, and `GeminiProvider`, selected by `LLM_PROVIDER`.
+`OpenAIProvider`, `GeminiProvider`, and `ClaudeProvider`, selected by
+`LLM_PROVIDER`.
 
 Groq, ModelScope, and OpenAI share one file, `ChatCompletionProvider`
 (`app/core/llm/chat_completion_provider.py`): the retry loop, the
@@ -244,21 +245,30 @@ and a message, and the same family of exception classes (`RateLimitError`,
 `AuthenticationError`, `APITimeoutError`, and so on) under a different
 module name each time. Each of the three provider files only holds what's
 actually unique to it: how to build its client, and its own SDK's
-exception classes. `GeminiProvider` is deliberately self-contained instead,
-not built on `ChatCompletionProvider`. Gemini's answers come back as
-`candidates`, not `choices`, its finish reason is a fixed set of named
-values instead of plain text (the truncation one is `MAX_TOKENS`, not
-`"length"`), and every one of its failures raises the same one exception
-class with an HTTP status code attached, rather than a distinct class per
-kind of failure. Forcing that into the shared file would mean the shared
-code growing branches to handle two different mechanisms at once, which is
-worse than writing the one genuinely different provider on its own. It
-still follows the same ideas, retry-after-aware waiting, refusing a
-truncated answer, mapping onto the same five error types, just written in
-Gemini's own real terms.
+exception classes. `GeminiProvider` and `ClaudeProvider` are both
+deliberately self-contained instead, not built on `ChatCompletionProvider`,
+for two different reasons. Gemini's answers come back as `candidates`, not
+`choices`, its finish reason is a fixed set of named values instead of
+plain text (the truncation one is `MAX_TOKENS`, not `"length"`), and every
+one of its failures raises the same one exception class with an HTTP
+status code attached, rather than a distinct class per kind of failure, so
+neither its response handling nor its error handling matches. Claude's SDK
+is built by the same generator OpenAI's and Groq's are (Stainless), so its
+errors are the exact same shape and it retries on its own by default too,
+same as those three, only its response handling is different: no
+`choices`, an answer is a list of content blocks, the stop reason lives on
+the message directly, and the system prompt is its own top-level parameter
+rather than a message in the list. Sharing the error handling but not the
+response handling isn't a shape `ChatCompletionProvider` was built to
+express, and only one provider needs that particular split so far, not the
+three repeats this codebase's own standards ask for before generalizing
+something, so both stay their own files rather than growing that class's
+hooks for one or two users. Both still follow the same ideas either way,
+retry-after-aware waiting, refusing a truncated answer, mapping onto the
+same five error types, just written in each SDK's own real terms.
 
 - **`json_object`-equivalent mode, not a stricter schema-enforced mode, on
-  all four providers.** Strict mode requires every schema property to be
+  all five providers.** Strict mode requires every schema property to be
   emitted, and this project's extraction schemas are deliberately
   optional-field heavy (a resume that lists no publications should produce
   an absent field, not a fabricated one). Measured on a real two-page
@@ -267,21 +277,23 @@ Gemini's own real terms.
   from 1 to 0, using a third of the output tokens. `json_object` plus the
   schema described in the prompt gets the full extraction; Pydantic
   validation is what actually enforces the shape, not the response mode.
-  `OpenAIProvider` and `GeminiProvider` both follow the same choice for
-  consistency, even though each has its own separate, first-party
-  structured-output mode that has not been measured against these schemas
-  yet (OpenAI's strict `json_schema` mode, Gemini's `response_schema`).
-  That is a real open question (§5), not an assumption that either would
-  fail the same way ModelScope's did.
+  `OpenAIProvider`, `GeminiProvider`, and `ClaudeProvider` all follow the
+  same choice for consistency, even though each has its own separate,
+  first-party structured-output mode that has not been measured against
+  these schemas yet (OpenAI's strict `json_schema` mode, Gemini's
+  `response_schema`, Claude's `output_config` json_schema mode). That is a
+  real open question (§5), not an assumption that any of them would fail
+  the same way ModelScope's did.
 - **Not every provider retries on its own, and that matters.** The
-  OpenAI-family SDKs (used by ModelScope and OpenAI, and Groq's own SDK
-  follows the same pattern) retry a failed call internally by default,
-  invisibly to the tenacity retry each provider already wraps calls in, so
-  a single retried call was silently becoming several real requests. Fixed
-  by disabling the SDK's own retries (`max_retries=0`) on all three, so
-  tenacity is the only retry layer. Gemini's SDK does the opposite, it
-  never retries unless explicitly configured to, so there was nothing to
-  turn off there, `GeminiProvider` simply never sets `retry_options`.
+  OpenAI-family SDKs (used by ModelScope, OpenAI, and Claude, and Groq's
+  own SDK follows the same pattern) retry a failed call internally by
+  default, invisibly to the tenacity retry each provider already wraps
+  calls in, so a single retried call was silently becoming several real
+  requests. Fixed by disabling the SDK's own retries (`max_retries=0`) on
+  all four, so tenacity is the only retry layer. Gemini's SDK does the
+  opposite, it never retries unless explicitly configured to, so there was
+  nothing to turn off there, `GeminiProvider` simply never sets
+  `retry_options`.
 - **Gemini's automatic function calling had to be turned off explicitly.**
   This provider never passes tools, so there's nothing to auto-call, but
   the SDK enables automatic function calling by default regardless and
@@ -1002,19 +1014,19 @@ Not started, and not to be added until the feature that needs it exists:
 - **Which LLM provider runs the reasoning-heavy nodes** (research synthesis,
   outreach drafting). Extraction picked Groq for speed and cost; nothing has
   been evaluated for output quality on synthesis or drafting work
-  specifically. OpenAI and Gemini now exist behind `BaseLLMProvider` (added
-  for issue #33) and are real candidates to evaluate; Anthropic is still to
-  be added. Whichever provider ends up running these nodes, it goes behind
+  specifically. OpenAI, Gemini, and Claude all now exist behind
+  `BaseLLMProvider` (added for issue #33) and are real candidates to
+  evaluate. Whichever provider ends up running these nodes, it goes behind
   the same interface either way, so this stays a provider-implementation
   question, not an architectural one.
-- **Whether OpenAI's strict `json_schema` mode, or Gemini's
-  `response_schema` mode, is safe to use for extraction.** Both providers
-  currently use the same `json_object`-equivalent mode as Groq and
-  ModelScope, since ModelScope's own strict mode measurably dropped fields
-  (§3, The LLM provider layer). That specific regression has not been
-  reproduced or ruled out on either OpenAI's or Gemini's models, since both
-  are separate, first-party implementations. Worth a real side-by-side test
-  on each before switching either one.
+- **Whether OpenAI's strict `json_schema` mode, Gemini's `response_schema`
+  mode, or Claude's `output_config` json_schema mode is safe to use for
+  extraction.** All three currently use the same `json_object`-equivalent
+  mode as Groq and ModelScope, since ModelScope's own strict mode
+  measurably dropped fields (§3, The LLM provider layer). That specific
+  regression has not been reproduced or ruled out on any of the other
+  three's models, since each is a separate, first-party implementation.
+  Worth a real side-by-side test on each before switching any of them.
 - **Whether Gemini's thinking budget should be disabled for extraction**,
   the same way ModelScope's reasoning already is (§3). Not done yet since
   not every Gemini model allows turning it off, needs checking against
