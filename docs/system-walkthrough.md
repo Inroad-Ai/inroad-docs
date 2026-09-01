@@ -290,10 +290,11 @@ work_preference, target_roles) and one `resume_parsed_json` JSONB blob holding
 `summary / skills / work_history / education / projects / certificates / languages`. `ProfileOut` reads
 that blob back **flat**, so what a caller `PUT`s is what it `GET`s.
 
-One subtlety that matters: on `PUT`, the seven resume fields are `Optional` and
-`None` ≠ `[]`. Omit them → the stored parse is left alone. Send `[]` → it's
-cleared. That's why a settings form that doesn't carry resume data must omit
-them rather than send empty lists.
+One subtlety that matters: on `PUT`, the six list fields are optional. Omit a
+list field → that stored section is left alone. Send `[]` → that list is
+cleared. `summary` is handled separately: omit it to preserve the stored value,
+or send `null` or `""` to clear it. That's why a form that does not carry resume
+data must omit those fields rather than send empty values.
 
 ---
 

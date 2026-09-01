@@ -195,12 +195,12 @@ whatever the caller isn't changing.
   certificates, and languages. Both actions remain unsaved until the same
   profile `PUT`, so replacing or clearing a resume does not create a second
   persistence path.
-- **`None` and `[]` mean different things** on `skills`, `work_history`,
-  `education`, `summary`, `projects`, `certificates`, and `languages`. `None` — the field wasn't sent —
-  leaves the saved data untouched, so saving the account-settings form
-  (which carries no resume data) can't blank out a parse the user already
-  confirmed. `[]` is a caller deliberately clearing it. Getting this backward
-  is a silent data-loss bug on an ordinary save.
+- **Omitted and empty list fields mean different things** for `skills`,
+  `work_history`, `education`, `projects`, `certificates`, and `languages`.
+  An omitted field leaves the saved data untouched, so saving a form that does
+  not carry that section cannot erase it. An explicitly supplied `[]` clears
+  that list. `summary` follows its string contract separately: omit it to
+  preserve the saved summary and send `null` or `""` to clear it.
 - **Dates are strings, not a `date` type**, since resumes write "Mar 2021,"
   "2021," "present" — parsing that into a real date loses information for no
   current benefit. **`email` is `str`, not `EmailStr`**, so a typo in the
