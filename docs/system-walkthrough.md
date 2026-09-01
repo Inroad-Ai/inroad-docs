@@ -521,7 +521,16 @@ c1a9f4e7d316  companies.profile_json
 d4a8e2f6b913  companies.logo_url, ashby hiring source
 e28459b60721  jobs table (added, then dropped below — not part of the current schema)
 f1b7c30d9a24  widen jobs table for role detail and apply-url verification
-89d547097161  drop jobs table  ← head
+89d547097161  drop jobs table
+b2e38ce24111  add people
+1a6f9d34c8b2  add connections
+7c92e4b1f5a3  add connection OAuth tokens
+a7f42c8d10be  add outreach drafts
+e5b3c71d92af  add outreach draft sent timestamp
+d3f7b1a9c452  add pipeline runs and steps
+f3a8c92d1b67  add user settings
+04b6e91fa238  add outreach draft sequence index
+6a9c3d7e2f10  add profile X URL  ← head
 ```
 
 | Table | Key columns | Constraints / indexes |

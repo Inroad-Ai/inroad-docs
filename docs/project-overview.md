@@ -177,9 +177,11 @@ column, shared by email verification and password reset — both flows are
 (`linkedin_url`/`github_url`/`portfolio_url`/`x_url`), `work_preference_option`
 (enum), target roles, and the parsed resume as `resume_parsed_json` (JSONB —
 skills, work history, education, summary, projects, certificates, languages). `GET`/`PUT
-/api/profile`; `PUT` replaces the whole row rather than patching fields,
-which is why `toUpsert()` in `lib/profile.ts` exists to carry forward
-whatever the caller isn't changing.
+/api/profile`; `PUT` replaces the required top-level profile values. Resume
+fields are merged selectively into `resume_parsed_json`: omitted fields are
+preserved and explicitly supplied fields replace their matching sections.
+`toUpsert()` in `lib/profile.ts` carries the current complete profile snapshot
+for forms that edit all sections together.
 
 - **The resume file is never written to storage.** `POST /api/resume/parse`
   extracts text in process (`pdfplumber` for PDF, `python-docx` for DOCX,
