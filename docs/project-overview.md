@@ -97,7 +97,7 @@ not just in this document.
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. **Built.** `app/core/crypto.py` encrypts/decrypts with `FERNET_KEY`, independent of `JWT_SECRET`; `connections.encrypted_api_key`/`encrypted_access_token`/`encrypted_refresh_token` are its first real callers (§3, Enrichment connectors). |
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain — it needs loops (per-company, per-contact iteration) and a conditional quality-retry edge, which is what `StateGraph` is for over a plain function chain. **Built, for company matching only** (§3, Company matching): `app/pipelines/` holds the `StateGraph` and its four nodes, and every node logs to `pipeline_steps`. Company research by domain still runs as a plain `asyncio.TaskGroup` fan-out (§3) with no loops and no conditional retry edge, and outreach drafting is one plain call in a service — assembling context and making a single LLM call has no branch, loop, or retry edge for a `StateGraph` to model. |
-| LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config — never two generations of client code sitting next to each other. **Built and in use** (§3) — Groq and ModelScope are both real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; both go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
+| LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config, never two generations of client code sitting next to each other. **Built and in use** (§3): Groq, ModelScope, and OpenAI are all real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; all three go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
 | Retries | tenacity, on classified errors only | Retry everything | Exponential backoff on connection failures, timeouts, 429s and 5xx. Authentication failures, malformed requests, and truncated responses are not retried — the same request produces the same result. **Built.** |
 | Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Built, and carrying the company-match pipeline** (§3, Company matching): `arq>=0.26.0` and a `redis` service, with `app/jobs/worker.py` as the worker entrypoint. Company research by domain still runs synchronously inline inside `POST /api/companies/research` — 20 to 35 seconds observed on real domains — and outreach drafting joins it inline (§3, Outreach drafting); both are knowingly taken exceptions, and porting them onto the worker that now exists is §4's remaining item. There is still no scheduled/automatic scan: a match run is triggered by the user pressing Job Run, not by cron. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing, avoiding in-house LinkedIn anti-bot handling. **Built and live**, confirmed against the real API, not built from guessed docs. |
@@ -226,24 +226,29 @@ whatever the caller isn't changing.
 
 ### The LLM provider layer
 
-`app/core/llm/` — one interface, `BaseLLMProvider`, one method:
-`generate_structured(prompt, schema) -> schema instance`, generic over a
-Pydantic model so the return type is the caller's own schema. No streaming,
-no multi-turn, no tool calls — nothing in this codebase needs them yet, and
-those get added when a real caller does, not guessed at in advance. Two
-concrete providers, `GroqProvider` and `ModelScopeProvider`, selected by
-`LLM_PROVIDER`.
+`app/core/llm/` holds one interface, `BaseLLMProvider`, with a single
+method: `generate_structured(prompt, schema) -> schema instance`. It is
+generic over a Pydantic model, so the return type is whatever schema the
+caller passes in. There is no streaming, no multi-turn conversation, and no
+tool calls. Nothing in this codebase needs them yet, and they get added
+when a real caller actually needs them, not guessed at in advance. Three
+concrete providers exist today, `GroqProvider`, `ModelScopeProvider`, and
+`OpenAIProvider`, selected by `LLM_PROVIDER`.
 
-- **`json_object` mode, not strict `json_schema` mode, on both providers.**
-  Strict mode requires every schema property to be emitted, and this
-  project's extraction schemas are deliberately optional-field heavy — a
-  resume that lists no publications should produce an absent field, not a
-  fabricated one. Measured on a real two-page resume against ModelScope,
-  strict mode didn't fail outright, it silently returned far less: skills
-  dropped from 48 to 0, education and projects from 1 to 0, for a third of
-  the output tokens. `json_object` plus the schema described in the prompt
-  gets the full extraction; Pydantic validation is what actually enforces
-  the shape, not the response mode.
+- **`json_object` mode, not strict `json_schema` mode, on all three
+  providers.** Strict mode requires every schema property to be emitted,
+  and this project's extraction schemas are deliberately optional-field
+  heavy (a resume that lists no publications should produce an absent
+  field, not a fabricated one). Measured on a real two-page resume against
+  ModelScope, strict mode didn't fail outright, it silently returned far
+  less: skills dropped from 48 to 0, education and projects from 1 to 0,
+  using a third of the output tokens. `json_object` plus the schema
+  described in the prompt gets the full extraction; Pydantic validation is
+  what actually enforces the shape, not the response mode. `OpenAIProvider`
+  follows the same choice for consistency, even though OpenAI's own strict
+  schema mode is a separate, first-party feature that has not been measured
+  against these schemas yet. That is a real open question (§5), not an
+  assumption that it would fail the same way ModelScope's did.
 - **Truncation is treated as a distinct failure, not a successful parse of a
   short document.** Every optional-field schema will validate happily
   against a response that stopped mid-object, so `finish_reason` is checked
@@ -251,36 +256,41 @@ concrete providers, `GroqProvider` and `ModelScopeProvider`, selected by
   is rejected outright rather than returned as a partial success.
   `max_tokens` is set explicitly on every completion (`LLM_MAX_OUTPUT_TOKENS`,
   default 8192) rather than left to a provider default. Truncation is never
-  retried — the limit is already explicit, so resending the identical
+  retried. The limit is already explicit, so resending the identical
   request just spends the same tokens to hit the same ceiling.
-- **The retry line is drawn on error class, not on "did it work."**
-  Connection failures, timeouts, 429s, and 5xx are retried with tenacity's
-  exponential backoff; authentication failures, malformed requests, and
-  truncation are not. A bad *sample* (unparseable output, a response missing
-  a required field) is still retried, since the next sample may simply be
-  fine.
+- **The retry line is drawn on error class, not on whether the call
+  worked.** Connection failures, timeouts, 429s, and 5xx are retried with
+  tenacity's exponential backoff; authentication failures, malformed
+  requests, and truncation are not. A bad *sample* (unparseable output, a
+  response missing a required field) is still retried, since the next
+  sample may simply be fine.
 - An error taxonomy (`LLMAuthenticationError`, `LLMRateLimitError`,
   `LLMTimeoutError`, `LLMIncompleteResponseError`, `LLMInvalidResponseError`,
   all subclasses of `LLMError`) means callers that already handle `LLMError`
-  are unaffected by a new, more specific error being added.
+  are unaffected by a new, more specific error being added. Every new
+  provider maps its own SDK's exceptions onto this same taxonomy instead of
+  letting a provider-specific exception reach a caller.
 - **ModelScope runs with reasoning off** (`enable_thinking: false`).
   Extraction is copy-and-normalize; there is nothing to reason about, and a
-  measured comparison on the same resume showed identical output either way
-  — 349 output tokens and 8.1s with thinking off, versus 1,985 tokens and
-  35.2s with it on. The bigger issue than cost: reasoning shares the
-  `max_tokens` budget with the actual JSON, so a long resume with thinking on
-  can spend the whole budget "thinking" and truncate mid-object, which is
-  exactly the truncation failure mode above.
-- **ModelScope's free tier is a real, hard ceiling**: 2,000 requests/day per
-  account, ≤500/day per model, no published RPM/TPM, no per-token pricing —
-  the thing most likely to force a provider re-evaluation before anything
-  else does.
+  measured comparison on the same resume showed identical output either
+  way: 349 output tokens and 8.1s with thinking off, versus 1,985 tokens
+  and 35.2s with it on. The bigger issue than cost is that reasoning shares
+  the `max_tokens` budget with the actual JSON, so a long resume with
+  thinking on can spend the whole budget "thinking" and truncate
+  mid-object, which is exactly the truncation failure mode above. This
+  setting is ModelScope/Qwen-specific; `OpenAIProvider` has no equivalent
+  toggle, since its default model is not a reasoning model.
+- **ModelScope's free tier is a real, hard ceiling.** 2,000 requests per
+  day per account, 500 or fewer per day per model, no published RPM/TPM, no
+  per-token pricing. This is the thing most likely to force a provider
+  re-evaluation before anything else does.
 - Every call logs provider, model, schema, `finish_reason`, latency, and
-  token counts to `app.llm.usage` — no prompt content, no resume text.
+  token counts to `app.llm.usage`, never prompt content or resume text.
 - **Parsing runs synchronously inside the request, deliberately, for now.**
   Moving it onto arq becomes worth doing once any of: p95 latency
-  consistently exceeds ~20–30 seconds, re-parsing from the Profile page is
-  introduced, or arq/Redis are already running for research anyway (§2).
+  consistently exceeds about 20 to 30 seconds, re-parsing from the Profile
+  page is introduced, or arq/Redis are already running for research anyway
+  (§2).
 
 ### Company research and the dossier
 
@@ -931,10 +941,19 @@ Not started, and not to be added until the feature that needs it exists:
   outreach graph.
 - **Which LLM provider runs the reasoning-heavy nodes** (research synthesis,
   outreach drafting). Extraction picked Groq for speed and cost; nothing has
-  been evaluated for output quality on synthesis or drafting work specifically.
-  OpenAI and Anthropic are the obvious candidates. Both go behind the same
-  `BaseLLMProvider`, so this is a provider-implementation question, not an
-  architectural one.
+  been evaluated for output quality on synthesis or drafting work
+  specifically. OpenAI now exists behind `BaseLLMProvider` (added for
+  issue #33) and is a real candidate to evaluate; Anthropic and Gemini are
+  still to be added. Whichever provider ends up running these nodes, it
+  goes behind the same interface either way, so this stays a
+  provider-implementation question, not an architectural one.
+- **Whether OpenAI's strict `json_schema` mode is safe to use for
+  extraction.** `OpenAIProvider` currently uses `json_object` mode for
+  consistency with Groq and ModelScope, since ModelScope's own strict mode
+  measurably dropped fields (§3, The LLM provider layer). That specific
+  regression has not been reproduced or ruled out on OpenAI's models, since
+  it is a different, first-party implementation. Worth a real side-by-side
+  test before switching.
 - The onboarding question set itself, and what becomes a profile field
   versus what only ever feeds the resume parse.
 - Whether resume re-parsing without re-upload is wanted, and if so, what
