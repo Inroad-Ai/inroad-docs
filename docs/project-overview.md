@@ -943,6 +943,154 @@ Not started, and not to be added until the feature that needs it exists:
 - Deployment target specifics: which DigitalOcean tier for the managed
   database and Redis, whether the FastAPI app and the arq worker deploy as
   one image with two entrypoints or two separate images.
+
+---
+
+## 6. Research-flow improvement plan (agreed 2026-09-01)
+
+A full review of `POST /api/companies/research`'s pipeline end to end — every
+HTTP/Olostep/LLM call it makes, in what order, and why. Captured here so the
+next session has the whole plan, not just whichever pieces got built first.
+
+**1. Caching layer.** Move `db/cache.py` off its in-process dict onto Redis
+(already a dependency via arq — no new infra). Domain-only key, unchanged
+from today (a scraped fact is the same regardless of which user asked).
+Dossiers serialize as JSON; native Redis TTL replaces the hand-rolled
+`time.monotonic()` check; TTL splits by result type (full duration for a
+complete dossier, shorter for a partial one). Falls through to "just fetch"
+if Redis is unreachable — a cache is a performance optimization, not a
+correctness dependency. No background job involved on its own. A
+singleflight lock against duplicate concurrent requests for the same
+uncached domain was considered and deferred — see item 9 below, which
+replaces it with a better mechanism.
+
+**2. Homepage fetch (`services/homepage.py`).** Add an Olostep fallback when
+plain-HTTP content comes back suspiciously thin (a JS-rendered SPA shell
+produces near-zero `word_count` today, with nothing flagging it). Clean
+`body_text` extraction to prefer `<main>`/`<article>` and drop
+`<nav>`/`<footer>`/`<header>` noise before it reaches synthesis. Minor:
+case/whitespace-insensitive heading dedup, broaden the LinkedIn regex to
+catch `/showcase/` pages. Add a `low_content` flag to `HomepageResult`.
+
+**3. News fetch (`services/news.py`).** Confirmed non-decorative — it's the
+direct input to `why_reach_out_now`/`biggest_challenge` in synthesis, i.e.
+the outreach-personalization hook. Gap: it filters for "mentions the
+company," not "is good outreach material" — a lawsuit or layoff story
+passes the same filter as a funding round. Plan: keyword-based topic
+tagging (funding, hiring/growth, product, M&A vs. generic) to prioritize
+good-hook categories; deprioritize/exclude negative-signal stories from
+outreach material; tighten recency weighting for outreach relevance.
+Keyword-based chosen over an LLM classification pass — synthesis already
+makes this judgment once, and headlines are short/formulaic enough that
+keywords cover the common cases without adding a new provider dependency
+to a tool that doesn't need one today.
+
+**4. Hiring (`services/hiring.py`, `services/sources/`).** Parallelize
+`CareersPage.scan()`'s path loop (currently sequential across up to 5
+paths). Skip the two Olostep Indeed/LinkedIn-Jobs presence searches once an
+ATS board has already answered definitively — same cost-discipline
+precedent as the earlier Glassdoor-probe removal. Add SmartRecruiters,
+Workable, and Recruitee to the ATS registry, in that order — each has a
+public JSON API with a guessable slug and canonical per-role URLs, the same
+shape Greenhouse/Lever/Ashby already use, so they slot into the existing
+`ats` tier cleanly. Workday and BambooHR deliberately not added — neither
+has a uniform public API/canonical-URL contract to fit that tier; they'll
+keep falling to the careers-page fallback. A per-domain circuit breaker
+(stop trying further paths once one probe against a domain has already
+failed) was considered and deferred pending evidence it's worth the
+complexity.
+
+**5. Pipeline sequencing (`services/research.py`).** Confirmed only Stage 1
+(`homepage`/`news`/`hiring`) is genuinely concurrent — every conditional
+step after it runs in a strict sequential chain even where the real data
+dependency doesn't require it. LinkedIn fetch only needs
+`homepage_result.linkedin_url`; people lookup only needs the domain plus an
+optional hint. Plan: let both start as soon as their own real dependency is
+ready instead of waiting for the whole Stage 1 group to close. Resolution
+for the conflict with item 6: use a cheap early proxy (e.g. `hiring
+.open_roles` count) for a size signal rather than reordering people lookup
+to run after synthesis — `PEOPLE_TIMEOUT` is 35s, the single largest budget
+in the pipeline, so keeping its early start intact matters more than the
+extra precision synthesis's LLM-derived `company_size` would add.
+
+**6. People lookup (`services/people.py`).** Gaps found: `PersonRole` has
+no category between "executive" (CEO/CTO/VP/Head-of-X) and generic
+"employee," so an Engineering Manager or Team Lead — the right contact at a
+larger company where a founder is unreachable — is indistinguishable from a
+random IC; there's no signal for "genuinely reachable" (has an email or a
+resolvable LinkedIn URL) separate from "was named on a page"; and no
+company-size signal exists at the point people are selected (resolved by
+item 5's proxy). Plan: expand the role taxonomy to capture
+manager/lead-level titles, add a reachability field, and use the size proxy
+to weight which categories matter for a given company. A targeted
+per-person search (`"{company} {title} {name} LinkedIn"`) once a name is
+known but unlinked was raised as a later enhancement, additive to the
+above, not a blocker — its cost scales with team size (one search per
+unlinked person) rather than the fixed two searches per company Tier 2
+uses today.
+
+Also: **widen the automatic contact-enrichment pass**
+(`connectors/enrichment.enrich_missing_contacts`). It exists today and
+already does a proper Apollo→Hunter waterfall (`_PRIORITY = ("apollo",
+"hunter")`, tries only connected providers, degrades cleanly on a
+revoked/unreachable one) — but it only fills a missing **email**. Filling a
+missing **LinkedIn URL** automatically too, the way the on-demand
+"Find contact info" button (`people_records.enrich_person`) already does
+per person, closes the gap where reachability is only complete if a user
+remembers to click a button. Stays parallel across people (`asyncio
+.gather`), stays sequential within one person's own Apollo→Hunter fallback
+(deliberate — avoids spending a Hunter credit once Apollo already
+answered). The manual button stays as a retry path, not replaced.
+
+**7. LLM behavior (`core/llm/`).** Set an explicit low temperature (e.g.
+0.1-0.2) on every `generate_structured` call — every use in this pipeline
+is literal extraction or classification, never open-ended generation, so
+low variance is the right default; today it runs on each provider's
+unexamined default. `json_object` mode (not strict `json_schema`) stays
+as-is — already a measured, documented trade-off: strict mode dropped
+skills/education/projects entirely on a real resume against Qwen
+(`modelscope_provider.py`'s own comment, 292 output tokens vs. 1550).
+
+**8. Prompts — done.** All 10 prompts rewritten and applied: the shared
+system prompt (kept identical across both provider files), homepage
+translation, careers-page role extraction, team-page people extraction,
+LinkedIn-profile people extraction, company synthesis, resume parsing,
+outreach (initial + follow-up — email body shortened from 100-150 to 60-90
+words initial, 40-90 to 25-50 words follow-up, with an explicit
+opening-line priority order: `why_reach_out_now` → `biggest_challenge` →
+a tech_stack/role detail → any single concrete fact as a last resort), and
+both match-pipeline prompts (search-query generation, candidate-posting
+extraction). Every prompt in the set carries an explicit no-invention rule.
+
+**9. Background jobs / queues for research and outreach.** Raised as an
+infra concern: concurrent users all researching at once compete for the
+same shared httpx connection pool (`max_connections=20`) and the same LLM
+provider's rate limit, since `POST /api/companies/research` and outreach
+drafting both still run inline in the request (the exact gap §4 already
+names). arq + Redis are already running and already carry the
+company-match pipeline (`app/jobs/worker.py`, currently just
+`match_companies`) — this extends that, it isn't new infrastructure.
+Plan: the research endpoint creates a `research_runs` row and enqueues a
+job instead of blocking, a status endpoint lets the caller poll, and the
+job itself wraps the existing `run_research()`/`save_research_result()`
+unchanged, now also writing to `pipeline_runs`/`pipeline_steps` the way the
+match pipeline already does (closing the exact gap §4 calls out: step-level
+failure visibility exists for match runs and not research runs). arq's
+per-worker concurrency cap is the actual lever on "everyone researching at
+once" — it decouples how many users click "research" from how many
+pipelines actually run concurrently, protecting the connection pool and
+the LLM/Olostep rate limits from a burst. The frontend is already shaped
+for this: `lib/research-runs.tsx` already tracks each call as a
+`ResearchRun` surviving navigation, specifically because a run can take
+30s+; today it implements that with one long held request, and moving to
+enqueue-then-poll only changes `startResearch`'s internals, not the
+`ResearchRun` interface or `DashboardHeader`'s pending-count pill. This
+also gives the cache-stampede problem (item 1) a better home than a
+standalone lock: the enqueue step can check for an already-running job on
+the same domain and attach the caller to it instead of starting a
+duplicate. Same treatment applies to outreach drafting, per §4. Larger in
+scope than every other item above combined — its own phase, not a quick
+addition.
 - Whether the company report page should surface the richer per-role detail
   (`role_postings` — a link, location, department, not just a title) that
   hiring-source verification already computes on every run but nothing in
