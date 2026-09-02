@@ -268,20 +268,26 @@ retry-after-aware waiting, refusing a truncated answer, mapping onto the
 same five error types, just written in each SDK's own real terms.
 
 - **`json_object`-equivalent mode, not a stricter schema-enforced mode, on
-  all five providers.** Strict mode requires every schema property to be
-  emitted, and this project's extraction schemas are deliberately
-  optional-field heavy (a resume that lists no publications should produce
-  an absent field, not a fabricated one). Measured on a real two-page
-  resume against ModelScope, strict mode didn't fail outright, it silently
-  returned far less: skills dropped from 48 to 0, education and projects
-  from 1 to 0, using a third of the output tokens. `json_object` plus the
-  schema described in the prompt gets the full extraction; Pydantic
-  validation is what actually enforces the shape, not the response mode.
-  `OpenAIProvider`, `GeminiProvider`, and `ClaudeProvider` all follow the
-  same choice for consistency, even though each has its own separate,
-  first-party structured-output mode that has not been measured against
-  these schemas yet (OpenAI's strict `json_schema` mode, Gemini's
-  `response_schema`, Claude's `output_config` json_schema mode). That is a
+  the four providers that have that choice to make.** Strict mode requires
+  every schema property to be emitted, and this project's extraction
+  schemas are deliberately optional-field heavy (a resume that lists no
+  publications should produce an absent field, not a fabricated one).
+  Measured on a real two-page resume against ModelScope, strict mode didn't
+  fail outright, it silently returned far less: skills dropped from 48 to
+  0, education and projects from 1 to 0, using a third of the output
+  tokens. `json_object` plus the schema described in the prompt gets the
+  full extraction; Pydantic validation is what actually enforces the
+  shape, not the response mode. `OpenAIProvider` and `GeminiProvider` both
+  follow the same choice for consistency, even though each has its own
+  separate, first-party structured-output mode that has not been measured
+  against these schemas yet (OpenAI's strict `json_schema` mode, Gemini's
+  `response_schema`). `ClaudeProvider` isn't part of that choice at all,
+  Claude's API has no loose JSON-mode flag to set in the first place, only
+  its own strict `output_config` schema mode or plain prompting, so it
+  relies on the prompt asking for JSON and Pydantic validation catching it
+  if the model doesn't comply, the same safety net every provider already
+  has, just without a mode flag backing it up. Whether OpenAI's, Gemini's,
+  or Claude's own structured-output mode is actually safe to switch to is a
   real open question (§5), not an assumption that any of them would fail
   the same way ModelScope's did.
 - **Not every provider retries on its own, and that matters.** The
@@ -1021,12 +1027,14 @@ Not started, and not to be added until the feature that needs it exists:
   question, not an architectural one.
 - **Whether OpenAI's strict `json_schema` mode, Gemini's `response_schema`
   mode, or Claude's `output_config` json_schema mode is safe to use for
-  extraction.** All three currently use the same `json_object`-equivalent
-  mode as Groq and ModelScope, since ModelScope's own strict mode
-  measurably dropped fields (§3, The LLM provider layer). That specific
-  regression has not been reproduced or ruled out on any of the other
-  three's models, since each is a separate, first-party implementation.
-  Worth a real side-by-side test on each before switching any of them.
+  extraction.** OpenAI and Gemini currently use the same
+  `json_object`-equivalent mode as Groq and ModelScope, since ModelScope's
+  own strict mode measurably dropped fields (§3, The LLM provider layer);
+  Claude has no such loose mode to begin with, it relies on plain prompting
+  either way. That specific regression has not been reproduced or ruled out
+  on any of the other providers' models, since each is a separate,
+  first-party implementation. Worth a real side-by-side test on each before
+  switching any of them.
 - **Whether Gemini's thinking budget should be disabled for extraction**,
   the same way ModelScope's reasoning already is (§3). Not done yet since
   not every Gemini model allows turning it off, needs checking against
