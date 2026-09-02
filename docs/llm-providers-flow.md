@@ -57,6 +57,7 @@ flowchart TD
     J -->|present| L[Validate against Pydantic schema]
     L -->|ValidationError| K
     L -->|valid| M[Return the validated object]
+    K --> N
 
     F --> N{Attempts left? max 3 total}
     N -->|yes| C
@@ -78,7 +79,7 @@ since this blocks a live request. Otherwise exponential backoff (~0.5s,
 | Server error | 5xx | Yes | generic `LLMError` |
 | Bad sample | malformed JSON, missing required field | Yes (next sample may differ) | `LLMInvalidResponseError` |
 | **Truncation** | hit the output token limit | **No**, same limit hits again | `LLMIncompleteResponseError` |
-| **Authentication** | bad/missing API key | **No** | `LLMAuthenticationError` |
+| **Authentication** | bad/missing API key | **No** | `LLMAuthenticationError` (Gemini only maps HTTP 401/403 this way; a Gemini 400 for a bad key falls through as generic `LLMError` instead, since Google isn't consistent about which code it uses) |
 | **Bad request** | malformed request, unsupported param | **No** | generic `LLMError` |
 
 Max attempts: 3 total per call, everywhere.
@@ -115,8 +116,8 @@ project's own standards call for before generalizing something.
 
 ## Gotchas worth remembering
 
-- **Hidden double-retry.** The OpenAI-family SDKs (Groq, ModelScope, OpenAI,
-  Claude) retry internally by default, invisibly, underneath the tenacity
+- **Hidden double-retry.** The Groq, ModelScope, OpenAI, and Anthropic SDKs
+  retry internally by default, invisibly, underneath the tenacity
   retry each provider already wraps calls in. Left on, one tenacity attempt
   silently becomes up to 3 real requests. Fixed everywhere by passing
   `max_retries=0` when building the client. Gemini's SDK doesn't retry on
