@@ -174,12 +174,14 @@ column, shared by email verification and password reset — both flows are
 ### Profile and resume parsing
 
 `profiles` holds the person: name, phone, location, links
-(`linkedin_url`/`github_url`/`portfolio_url`), `work_preference_option`
+(`linkedin_url`/`github_url`/`portfolio_url`/`x_url`), `work_preference_option`
 (enum), target roles, and the parsed resume as `resume_parsed_json` (JSONB —
-skills, work history, education, summary, projects). `GET`/`PUT
-/api/profile`; `PUT` replaces the whole row rather than patching fields,
-which is why `toUpsert()` in `lib/profile.ts` exists to carry forward
-whatever the caller isn't changing.
+skills, work history, education, summary, projects, certificates, languages). `GET`/`PUT
+/api/profile`; `PUT` replaces the required top-level profile values. Resume
+fields are merged selectively into `resume_parsed_json`: omitted fields are
+preserved and explicitly supplied fields replace their matching sections.
+`toUpsert()` in `lib/profile.ts` carries the current complete profile snapshot
+for forms that edit all sections together.
 
 - **The resume file is never written to storage.** `POST /api/resume/parse`
   extracts text in process (`pdfplumber` for PDF, `python-docx` for DOCX,
@@ -190,17 +192,26 @@ whatever the caller isn't changing.
   reviews and edits the parse in onboarding, and whatever they confirm is
   saved through the same `PUT /api/profile` every other profile edit uses —
   one write path for profile data, not two.
-- **`None` and `[]` mean different things** on `skills`, `work_history`,
-  `education`, `summary`, and `projects`. `None` — the field wasn't sent —
-  leaves the saved data untouched, so saving the account-settings form
-  (which carries no resume data) can't blank out a parse the user already
-  confirmed. `[]` is a caller deliberately clearing it. Getting this backward
-  is a silent data-loss bug on an ordinary save.
+- The profile page can parse a replacement resume into the editable form or
+  clear the imported summary, skills, work history, education, projects,
+  certificates, and languages. Both actions remain unsaved until the same
+  profile `PUT`, so replacing or clearing a resume does not create a second
+  persistence path.
+- **Omitted and empty list fields mean different things** for `skills`,
+  `work_history`, `education`, `projects`, `certificates`, and `languages`.
+  An omitted field leaves the saved data untouched, so saving a form that does
+  not carry that section cannot erase it. An explicitly supplied `[]` clears
+  that list. `summary` follows its string contract separately: omit it to
+  preserve the saved summary and send `null` or `""` to clear it.
 - **Dates are strings, not a `date` type**, since resumes write "Mar 2021,"
   "2021," "present" — parsing that into a real date loses information for no
   current benefit. **`email` is `str`, not `EmailStr`**, so a typo in the
   source document doesn't fail the whole extraction and burn every provider
   retry on something no retry can fix.
+- Education entries carry start and end dates. Project entries distinguish a
+  repository/source URL from a live product URL and optionally name the
+  company the project was built for; an absent company means a personal
+  project.
 - **A failed parse never blocks onboarding.** The upload screen's Continue
   releases on either a successful or a failed parse, and a skip link only
   appears once a parse has actually failed — skipping is a recovery path,

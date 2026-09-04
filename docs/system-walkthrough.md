@@ -280,19 +280,21 @@ persisted, and only after the user reviews it and saves the profile.
 `ResumeParseResult` fields are all optional except the list fields — a resume
 can genuinely omit any of them. Dates are free text (`"Mar 2021"`,
 `"Summer 2021"`), not date types: coercing loses information and fails parses
-over formatting.
+over formatting. Education stores start/end dates. Projects store a source
+URL, a live URL, and an optional company name.
 
 ### Profile storage shape
 
 `profiles` has flat columns for identity (name, email, phone, location, links,
 work_preference, target_roles) and one `resume_parsed_json` JSONB blob holding
-`summary / skills / work_history / education / projects`. `ProfileOut` reads
+`summary / skills / work_history / education / projects / certificates / languages`. `ProfileOut` reads
 that blob back **flat**, so what a caller `PUT`s is what it `GET`s.
 
-One subtlety that matters: on `PUT`, the five resume fields are `Optional` and
-`None` ≠ `[]`. Omit them → the stored parse is left alone. Send `[]` → it's
-cleared. That's why a settings form that doesn't carry resume data must omit
-them rather than send empty lists.
+One subtlety that matters: on `PUT`, the six list fields are optional. Omit a
+list field → that stored section is left alone. Send `[]` → that list is
+cleared. `summary` is handled separately: omit it to preserve the stored value,
+or send `null` or `""` to clear it. That's why a form that does not carry resume
+data must omit those fields rather than send empty values.
 
 ---
 
@@ -519,7 +521,16 @@ c1a9f4e7d316  companies.profile_json
 d4a8e2f6b913  companies.logo_url, ashby hiring source
 e28459b60721  jobs table (added, then dropped below — not part of the current schema)
 f1b7c30d9a24  widen jobs table for role detail and apply-url verification
-89d547097161  drop jobs table  ← head
+89d547097161  drop jobs table
+b2e38ce24111  add people
+1a6f9d34c8b2  add connections
+7c92e4b1f5a3  add connection OAuth tokens
+a7f42c8d10be  add outreach drafts
+e5b3c71d92af  add outreach draft sent timestamp
+d3f7b1a9c452  add pipeline runs and steps
+f3a8c92d1b67  add user settings
+04b6e91fa238  add outreach draft sequence index
+6a9c3d7e2f10  add profile X URL  ← head
 ```
 
 | Table | Key columns | Constraints / indexes |
@@ -527,7 +538,7 @@ f1b7c30d9a24  widen jobs table for role detail and apply-url verification
 | `users` | email (unique), hashed_password (nullable — Google-only accounts have none), google_sub (unique), email_verified_at | |
 | `refresh_tokens` | user_id, token_hash (unique), expires_at, revoked_at | |
 | `auth_tokens` | user_id, purpose enum, token_hash (unique), expires_at, used_at | one table with a purpose column, not two identically-shaped ones |
-| `profiles` | user_id (unique), name/email/phone, location, 3 link columns, resume_parsed_json, career_arc_parsed_json, work_preference[], target_roles[] | |
+| `profiles` | user_id (unique), name/email/phone, location, 4 link columns, resume_parsed_json, career_arc_parsed_json, work_preference[], target_roles[] | |
 | `companies` | user_id, domain, homepage_*, logo_url, is_hiring, open_roles, hiring_source, careers_url, sample_roles[], profile_json, stage, contacted_at, notes | unique `(user_id, domain)`; stage CHECK; indexes on `(user_id, stage)`, `(user_id, contacted_at)`, `(user_id, created_at)` |
 | `research_runs` | company_id, user_id, raw_response JSONB, partial, from_cache, elapsed_ms | index `(company_id, created_at desc)`; **no** unique on company_id — one row per run is the point |
 
