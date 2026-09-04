@@ -149,7 +149,7 @@ around it with a one-off value.
 The frontend calls the backend exclusively through the generated typed
 client in `inroad-web/lib/api-client/`. Never hand-write a `fetch()` call to
 the backend. If the client is out of date after a backend change, regenerate
-it (`npm run generate-api-client` or equivalent), don't work around a stale
+it (`pnpm generate-api-client` or equivalent), don't work around a stale
 client with a manual fetch call.
 
 ## Naming conventions
@@ -209,8 +209,8 @@ Tracked in git, every one of these must exist in the repo:
 - `.env.example` in both apps (the template, with placeholder values, never
   real secrets)
 - `Dockerfile`, `docker-compose.yml`, `requirements.txt`, `package.json`,
-  `package-lock.json`, config files (`tailwind.config.ts`, `next.config.js`,
-  `pytest.ini`, `alembic.ini`, etc)
+  `pnpm-lock.yaml`, `pnpm-workspace.yaml`, config files (`tailwind.config.ts`,
+  `next.config.js`, `pytest.ini`, `alembic.ini`, etc)
 - `CLAUDE.md`, `README.md`
 
 Never tracked, local only, confirm these are in `.gitignore` in both apps

@@ -97,7 +97,7 @@ not just in this document.
 | Auth | JWT (HS256) + bcrypt, with a refresh token | Long-lived single access token | Stateless bearer tokens, but with a refresh flow so a session can actually be revoked before its natural expiry. |
 | Secret storage | Fernet, independent key | Deriving the Fernet key from the JWT signing secret | One secret doing two unrelated cryptographic jobs (signing tokens and encrypting stored credentials) means a single leak breaks both at once. **Built.** `app/core/crypto.py` encrypts/decrypts with `FERNET_KEY`, independent of `JWT_SECRET`; `connections.encrypted_api_key`/`encrypted_access_token`/`encrypted_refresh_token` are its first real callers (§3, Enrichment connectors). |
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain — it needs loops (per-company, per-contact iteration) and a conditional quality-retry edge, which is what `StateGraph` is for over a plain function chain. **Built, for company matching only** (§3, Company matching): `app/pipelines/` holds the `StateGraph` and its four nodes, and every node logs to `pipeline_steps`. Company research by domain still runs as a plain `asyncio.TaskGroup` fan-out (§3) with no loops and no conditional retry edge, and outreach drafting is one plain call in a service — assembling context and making a single LLM call has no branch, loop, or retry edge for a `StateGraph` to model. |
-| LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config — never two generations of client code sitting next to each other. **Built and in use** (§3) — Groq and ModelScope are both real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; both go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
+| LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config, never two generations of client code sitting next to each other. **Built and in use** (§3): Groq, ModelScope, OpenAI, Gemini, and Claude are all real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; all five go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
 | Retries | tenacity, on classified errors only | Retry everything | Exponential backoff on connection failures, timeouts, 429s and 5xx. Authentication failures, malformed requests, and truncated responses are not retried — the same request produces the same result. **Built.** |
 | Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Built, and carrying the company-match pipeline** (§3, Company matching): `arq>=0.26.0` and a `redis` service, with `app/jobs/worker.py` as the worker entrypoint. Company research by domain still runs synchronously inline inside `POST /api/companies/research` — 20 to 35 seconds observed on real domains — and outreach drafting joins it inline (§3, Outreach drafting); both are knowingly taken exceptions, and porting them onto the worker that now exists is §4's remaining item. There is still no scheduled/automatic scan: a match run is triggered by the user pressing Job Run, not by cron. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing, avoiding in-house LinkedIn anti-bot handling. **Built and live**, confirmed against the real API, not built from guessed docs. |
@@ -237,24 +237,86 @@ for forms that edit all sections together.
 
 ### The LLM provider layer
 
-`app/core/llm/` — one interface, `BaseLLMProvider`, one method:
-`generate_structured(prompt, schema) -> schema instance`, generic over a
-Pydantic model so the return type is the caller's own schema. No streaming,
-no multi-turn, no tool calls — nothing in this codebase needs them yet, and
-those get added when a real caller does, not guessed at in advance. Two
-concrete providers, `GroqProvider` and `ModelScopeProvider`, selected by
+`app/core/llm/` holds one interface, `BaseLLMProvider`, with a single
+method: `generate_structured(prompt, schema) -> schema instance`. It is
+generic over a Pydantic model, so the return type is whatever schema the
+caller passes in. There is no streaming, no multi-turn conversation, and no
+tool calls. Nothing in this codebase needs them yet, and they get added
+when a real caller actually needs them, not guessed at in advance. Five
+concrete providers exist today, `GroqProvider`, `ModelScopeProvider`,
+`OpenAIProvider`, `GeminiProvider`, and `ClaudeProvider`, selected by
 `LLM_PROVIDER`.
 
-- **`json_object` mode, not strict `json_schema` mode, on both providers.**
-  Strict mode requires every schema property to be emitted, and this
-  project's extraction schemas are deliberately optional-field heavy — a
-  resume that lists no publications should produce an absent field, not a
-  fabricated one. Measured on a real two-page resume against ModelScope,
-  strict mode didn't fail outright, it silently returned far less: skills
-  dropped from 48 to 0, education and projects from 1 to 0, for a third of
-  the output tokens. `json_object` plus the schema described in the prompt
-  gets the full extraction; Pydantic validation is what actually enforces
-  the shape, not the response mode.
+Groq, ModelScope, and OpenAI share one file, `ChatCompletionProvider`
+(`app/core/llm/chat_completion_provider.py`): the retry loop, the
+truncation guard, the retry-after-aware wait, schema validation, and error
+mapping are all written once there instead of copied three times, since
+all three speak the same shape underneath, an answer with a finish reason
+and a message, and the same family of exception classes (`RateLimitError`,
+`AuthenticationError`, `APITimeoutError`, and so on) under a different
+module name each time. Each of the three provider files only holds what's
+actually unique to it: how to build its client, and its own SDK's
+exception classes. `GeminiProvider` and `ClaudeProvider` are both
+deliberately self-contained instead, not built on `ChatCompletionProvider`,
+for two different reasons. Gemini's answers come back as `candidates`, not
+`choices`, its finish reason is a fixed set of named values instead of
+plain text (the truncation one is `MAX_TOKENS`, not `"length"`), and every
+one of its failures raises the same one exception class with an HTTP
+status code attached, rather than a distinct class per kind of failure, so
+neither its response handling nor its error handling matches. Claude's SDK
+is built by the same generator OpenAI's and Groq's are (Stainless), so its
+errors are the exact same shape and it retries on its own by default too,
+same as those three, only its response handling is different: no
+`choices`, an answer is a list of content blocks, the stop reason lives on
+the message directly, and the system prompt is its own top-level parameter
+rather than a message in the list. Sharing the error handling but not the
+response handling isn't a shape `ChatCompletionProvider` was built to
+express, and only one provider needs that particular split so far, not the
+three repeats this codebase's own standards ask for before generalizing
+something, so both stay their own files rather than growing that class's
+hooks for one or two users. Both still follow the same ideas either way,
+retry-after-aware waiting, refusing a truncated answer, mapping onto the
+same five error types, just written in each SDK's own real terms.
+
+- **`json_object`-equivalent mode, not a stricter schema-enforced mode, on
+  the four providers that have that choice to make.** Strict mode requires
+  every schema property to be emitted, and this project's extraction
+  schemas are deliberately optional-field heavy (a resume that lists no
+  publications should produce an absent field, not a fabricated one).
+  Measured on a real two-page resume against ModelScope, strict mode didn't
+  fail outright, it silently returned far less: skills dropped from 48 to
+  0, education and projects from 1 to 0, using a third of the output
+  tokens. `json_object` plus the schema described in the prompt gets the
+  full extraction; Pydantic validation is what actually enforces the
+  shape, not the response mode. `OpenAIProvider` and `GeminiProvider` both
+  follow the same choice for consistency, even though each has its own
+  separate, first-party structured-output mode that has not been measured
+  against these schemas yet (OpenAI's strict `json_schema` mode, Gemini's
+  `response_schema`). `ClaudeProvider` isn't part of that choice at all,
+  Claude's API has no loose JSON-mode flag to set in the first place, only
+  its own strict `output_config` schema mode or plain prompting, so it
+  relies on the prompt asking for JSON and Pydantic validation catching it
+  if the model doesn't comply, the same safety net every provider already
+  has, just without a mode flag backing it up. Whether OpenAI's, Gemini's,
+  or Claude's own structured-output mode is actually safe to switch to is a
+  real open question (§5), not an assumption that any of them would fail
+  the same way ModelScope's did.
+- **Not every provider retries on its own, and that matters.** The
+  OpenAI-family SDKs (used by ModelScope, OpenAI, and Claude, and Groq's
+  own SDK follows the same pattern) retry a failed call internally by
+  default, invisibly to the tenacity retry each provider already wraps
+  calls in, so a single retried call was silently becoming several real
+  requests. Fixed by disabling the SDK's own retries (`max_retries=0`) on
+  all four, so tenacity is the only retry layer. Gemini's SDK does the
+  opposite, it never retries unless explicitly configured to, so there was
+  nothing to turn off there, `GeminiProvider` simply never sets
+  `retry_options`.
+- **Gemini's automatic function calling had to be turned off explicitly.**
+  This provider never passes tools, so there's nothing to auto-call, but
+  the SDK enables automatic function calling by default regardless and
+  logs about it on every single request. Off, explicitly
+  (`automatic_function_calling=AutomaticFunctionCallingConfig(disable=True)`),
+  rather than relying on the accident that it has nothing to do.
 - **Truncation is treated as a distinct failure, not a successful parse of a
   short document.** Every optional-field schema will validate happily
   against a response that stopped mid-object, so `finish_reason` is checked
@@ -262,36 +324,51 @@ concrete providers, `GroqProvider` and `ModelScopeProvider`, selected by
   is rejected outright rather than returned as a partial success.
   `max_tokens` is set explicitly on every completion (`LLM_MAX_OUTPUT_TOKENS`,
   default 8192) rather than left to a provider default. Truncation is never
-  retried — the limit is already explicit, so resending the identical
+  retried. The limit is already explicit, so resending the identical
   request just spends the same tokens to hit the same ceiling.
-- **The retry line is drawn on error class, not on "did it work."**
-  Connection failures, timeouts, 429s, and 5xx are retried with tenacity's
-  exponential backoff; authentication failures, malformed requests, and
-  truncation are not. A bad *sample* (unparseable output, a response missing
-  a required field) is still retried, since the next sample may simply be
-  fine.
+- **The retry line is drawn on error class, not on whether the call
+  worked.** Connection failures, timeouts, 429s, and 5xx are retried;
+  authentication failures, malformed requests, and truncation are not. A
+  bad *sample* (unparseable output, a response missing a required field) is
+  still retried, since the next sample may simply be fine. The wait between
+  retries prefers the real number over a guess: a 429 usually says exactly
+  how long to wait (the Retry-After header), and that's used directly
+  instead of tenacity's fixed doubling pattern, capped at 8 seconds either
+  way since this call is blocking a live request. Every other kind of
+  failure falls back to the doubling pattern, since there's no such number
+  to read for those.
 - An error taxonomy (`LLMAuthenticationError`, `LLMRateLimitError`,
   `LLMTimeoutError`, `LLMIncompleteResponseError`, `LLMInvalidResponseError`,
   all subclasses of `LLMError`) means callers that already handle `LLMError`
-  are unaffected by a new, more specific error being added.
+  are unaffected by a new, more specific error being added. Every new
+  provider maps its own SDK's exceptions onto this same taxonomy instead of
+  letting a provider-specific exception reach a caller.
 - **ModelScope runs with reasoning off** (`enable_thinking: false`).
   Extraction is copy-and-normalize; there is nothing to reason about, and a
-  measured comparison on the same resume showed identical output either way
-  — 349 output tokens and 8.1s with thinking off, versus 1,985 tokens and
-  35.2s with it on. The bigger issue than cost: reasoning shares the
-  `max_tokens` budget with the actual JSON, so a long resume with thinking on
-  can spend the whole budget "thinking" and truncate mid-object, which is
-  exactly the truncation failure mode above.
-- **ModelScope's free tier is a real, hard ceiling**: 2,000 requests/day per
-  account, ≤500/day per model, no published RPM/TPM, no per-token pricing —
-  the thing most likely to force a provider re-evaluation before anything
-  else does.
+  measured comparison on the same resume showed identical output either
+  way: 349 output tokens and 8.1s with thinking off, versus 1,985 tokens
+  and 35.2s with it on. The bigger issue than cost is that reasoning shares
+  the `max_tokens` budget with the actual JSON, so a long resume with
+  thinking on can spend the whole budget "thinking" and truncate
+  mid-object, which is exactly the truncation failure mode above. This
+  setting is ModelScope/Qwen-specific; `OpenAIProvider` has no equivalent
+  toggle, since its default model is not a reasoning model. Gemini's default
+  model (`gemini-2.5-flash`) does have a thinking toggle of its own
+  (`thinking_config.thinking_budget`), same risk in principle, but it is
+  left untouched for now rather than assumed safe to disable: not every
+  Gemini model supports turning it off (Pro doesn't), so this needs
+  checking per model before copying ModelScope's answer, not guessed at.
+- **ModelScope's free tier is a real, hard ceiling.** 2,000 requests per
+  day per account, 500 or fewer per day per model, no published RPM/TPM, no
+  per-token pricing. This is the thing most likely to force a provider
+  re-evaluation before anything else does.
 - Every call logs provider, model, schema, `finish_reason`, latency, and
-  token counts to `app.llm.usage` — no prompt content, no resume text.
+  token counts to `app.llm.usage`, never prompt content or resume text.
 - **Parsing runs synchronously inside the request, deliberately, for now.**
   Moving it onto arq becomes worth doing once any of: p95 latency
-  consistently exceeds ~20–30 seconds, re-parsing from the Profile page is
-  introduced, or arq/Redis are already running for research anyway (§2).
+  consistently exceeds about 20 to 30 seconds, re-parsing from the Profile
+  page is introduced, or arq/Redis are already running for research anyway
+  (§2).
 
 ### Company research and the dossier
 
@@ -929,6 +1006,17 @@ Not started, and not to be added until the feature that needs it exists:
 - **Rate limiting on auth endpoints.** `login`, `forgot-password`, and
   `resend-verification` are all unthrottled today — a free email-sending and
   password-guessing surface.
+- **A shared circuit breaker for LLM calls** (§3, The LLM provider layer).
+  Considered while fixing a real bug where OpenAI's SDK was quietly retrying
+  on its own underneath tenacity's retry. A circuit breaker solves a
+  different problem than that fix did, though: many separate requests
+  hitting an already down or rate-limited provider at the same time, each
+  paying the full retry cost alone instead of the app noticing and failing
+  the rest of them fast. At today's traffic, that situation basically
+  doesn't happen, one person's own retry already covers it, so there is no
+  real problem yet for a breaker to solve. Worth building once resume
+  uploads or another LLM call actually see meaningful concurrent traffic
+  during a provider outage or rate-limit ceiling, not before.
 - **Stripe/billing, self-hosted infrastructure of any kind** (database,
   Redis, object storage) — all decided against or deferred, see §2.
 
@@ -942,10 +1030,27 @@ Not started, and not to be added until the feature that needs it exists:
   outreach graph.
 - **Which LLM provider runs the reasoning-heavy nodes** (research synthesis,
   outreach drafting). Extraction picked Groq for speed and cost; nothing has
-  been evaluated for output quality on synthesis or drafting work specifically.
-  OpenAI and Anthropic are the obvious candidates. Both go behind the same
-  `BaseLLMProvider`, so this is a provider-implementation question, not an
-  architectural one.
+  been evaluated for output quality on synthesis or drafting work
+  specifically. OpenAI, Gemini, and Claude all now exist behind
+  `BaseLLMProvider` (added for issue #33) and are real candidates to
+  evaluate. Whichever provider ends up running these nodes, it goes behind
+  the same interface either way, so this stays a provider-implementation
+  question, not an architectural one.
+- **Whether OpenAI's strict `json_schema` mode, Gemini's `response_schema`
+  mode, or Claude's `output_config` json_schema mode is safe to use for
+  extraction.** OpenAI and Gemini currently use the same
+  `json_object`-equivalent mode as Groq and ModelScope, since ModelScope's
+  own strict mode measurably dropped fields (§3, The LLM provider layer);
+  Claude has no such loose mode to begin with, it relies on plain prompting
+  either way. That specific regression has not been reproduced or ruled out
+  on any of the other providers' models, since each is a separate,
+  first-party implementation. Worth a real side-by-side test on each before
+  switching any of them.
+- **Whether Gemini's thinking budget should be disabled for extraction**,
+  the same way ModelScope's reasoning already is (§3). Not done yet since
+  not every Gemini model allows turning it off, needs checking against
+  whichever model is actually configured, not assumed safe across all of
+  them.
 - The onboarding question set itself, and what becomes a profile field
   versus what only ever feeds the resume parse.
 - Whether resume re-parsing without re-upload is wanted, and if so, what
@@ -954,6 +1059,154 @@ Not started, and not to be added until the feature that needs it exists:
 - Deployment target specifics: which DigitalOcean tier for the managed
   database and Redis, whether the FastAPI app and the arq worker deploy as
   one image with two entrypoints or two separate images.
+
+---
+
+## 6. Research-flow improvement plan (agreed 2026-09-01)
+
+A full review of `POST /api/companies/research`'s pipeline end to end — every
+HTTP/Olostep/LLM call it makes, in what order, and why. Captured here so the
+next session has the whole plan, not just whichever pieces got built first.
+
+**1. Caching layer.** Move `db/cache.py` off its in-process dict onto Redis
+(already a dependency via arq — no new infra). Domain-only key, unchanged
+from today (a scraped fact is the same regardless of which user asked).
+Dossiers serialize as JSON; native Redis TTL replaces the hand-rolled
+`time.monotonic()` check; TTL splits by result type (full duration for a
+complete dossier, shorter for a partial one). Falls through to "just fetch"
+if Redis is unreachable — a cache is a performance optimization, not a
+correctness dependency. No background job involved on its own. A
+singleflight lock against duplicate concurrent requests for the same
+uncached domain was considered and deferred — see item 9 below, which
+replaces it with a better mechanism.
+
+**2. Homepage fetch (`services/homepage.py`).** Add an Olostep fallback when
+plain-HTTP content comes back suspiciously thin (a JS-rendered SPA shell
+produces near-zero `word_count` today, with nothing flagging it). Clean
+`body_text` extraction to prefer `<main>`/`<article>` and drop
+`<nav>`/`<footer>`/`<header>` noise before it reaches synthesis. Minor:
+case/whitespace-insensitive heading dedup, broaden the LinkedIn regex to
+catch `/showcase/` pages. Add a `low_content` flag to `HomepageResult`.
+
+**3. News fetch (`services/news.py`).** Confirmed non-decorative — it's the
+direct input to `why_reach_out_now`/`biggest_challenge` in synthesis, i.e.
+the outreach-personalization hook. Gap: it filters for "mentions the
+company," not "is good outreach material" — a lawsuit or layoff story
+passes the same filter as a funding round. Plan: keyword-based topic
+tagging (funding, hiring/growth, product, M&A vs. generic) to prioritize
+good-hook categories; deprioritize/exclude negative-signal stories from
+outreach material; tighten recency weighting for outreach relevance.
+Keyword-based chosen over an LLM classification pass — synthesis already
+makes this judgment once, and headlines are short/formulaic enough that
+keywords cover the common cases without adding a new provider dependency
+to a tool that doesn't need one today.
+
+**4. Hiring (`services/hiring.py`, `services/sources/`).** Parallelize
+`CareersPage.scan()`'s path loop (currently sequential across up to 5
+paths). Skip the two Olostep Indeed/LinkedIn-Jobs presence searches once an
+ATS board has already answered definitively — same cost-discipline
+precedent as the earlier Glassdoor-probe removal. Add SmartRecruiters,
+Workable, and Recruitee to the ATS registry, in that order — each has a
+public JSON API with a guessable slug and canonical per-role URLs, the same
+shape Greenhouse/Lever/Ashby already use, so they slot into the existing
+`ats` tier cleanly. Workday and BambooHR deliberately not added — neither
+has a uniform public API/canonical-URL contract to fit that tier; they'll
+keep falling to the careers-page fallback. A per-domain circuit breaker
+(stop trying further paths once one probe against a domain has already
+failed) was considered and deferred pending evidence it's worth the
+complexity.
+
+**5. Pipeline sequencing (`services/research.py`).** Confirmed only Stage 1
+(`homepage`/`news`/`hiring`) is genuinely concurrent — every conditional
+step after it runs in a strict sequential chain even where the real data
+dependency doesn't require it. LinkedIn fetch only needs
+`homepage_result.linkedin_url`; people lookup only needs the domain plus an
+optional hint. Plan: let both start as soon as their own real dependency is
+ready instead of waiting for the whole Stage 1 group to close. Resolution
+for the conflict with item 6: use a cheap early proxy (e.g. `hiring
+.open_roles` count) for a size signal rather than reordering people lookup
+to run after synthesis — `PEOPLE_TIMEOUT` is 35s, the single largest budget
+in the pipeline, so keeping its early start intact matters more than the
+extra precision synthesis's LLM-derived `company_size` would add.
+
+**6. People lookup (`services/people.py`).** Gaps found: `PersonRole` has
+no category between "executive" (CEO/CTO/VP/Head-of-X) and generic
+"employee," so an Engineering Manager or Team Lead — the right contact at a
+larger company where a founder is unreachable — is indistinguishable from a
+random IC; there's no signal for "genuinely reachable" (has an email or a
+resolvable LinkedIn URL) separate from "was named on a page"; and no
+company-size signal exists at the point people are selected (resolved by
+item 5's proxy). Plan: expand the role taxonomy to capture
+manager/lead-level titles, add a reachability field, and use the size proxy
+to weight which categories matter for a given company. A targeted
+per-person search (`"{company} {title} {name} LinkedIn"`) once a name is
+known but unlinked was raised as a later enhancement, additive to the
+above, not a blocker — its cost scales with team size (one search per
+unlinked person) rather than the fixed two searches per company Tier 2
+uses today.
+
+Also: **widen the automatic contact-enrichment pass**
+(`connectors/enrichment.enrich_missing_contacts`). It exists today and
+already does a proper Apollo→Hunter waterfall (`_PRIORITY = ("apollo",
+"hunter")`, tries only connected providers, degrades cleanly on a
+revoked/unreachable one) — but it only fills a missing **email**. Filling a
+missing **LinkedIn URL** automatically too, the way the on-demand
+"Find contact info" button (`people_records.enrich_person`) already does
+per person, closes the gap where reachability is only complete if a user
+remembers to click a button. Stays parallel across people (`asyncio
+.gather`), stays sequential within one person's own Apollo→Hunter fallback
+(deliberate — avoids spending a Hunter credit once Apollo already
+answered). The manual button stays as a retry path, not replaced.
+
+**7. LLM behavior (`core/llm/`).** Set an explicit low temperature (e.g.
+0.1-0.2) on every `generate_structured` call — every use in this pipeline
+is literal extraction or classification, never open-ended generation, so
+low variance is the right default; today it runs on each provider's
+unexamined default. `json_object` mode (not strict `json_schema`) stays
+as-is — already a measured, documented trade-off: strict mode dropped
+skills/education/projects entirely on a real resume against Qwen
+(`modelscope_provider.py`'s own comment, 292 output tokens vs. 1550).
+
+**8. Prompts — done.** All 10 prompts rewritten and applied: the shared
+system prompt (kept identical across both provider files), homepage
+translation, careers-page role extraction, team-page people extraction,
+LinkedIn-profile people extraction, company synthesis, resume parsing,
+outreach (initial + follow-up — email body shortened from 100-150 to 60-90
+words initial, 40-90 to 25-50 words follow-up, with an explicit
+opening-line priority order: `why_reach_out_now` → `biggest_challenge` →
+a tech_stack/role detail → any single concrete fact as a last resort), and
+both match-pipeline prompts (search-query generation, candidate-posting
+extraction). Every prompt in the set carries an explicit no-invention rule.
+
+**9. Background jobs / queues for research and outreach.** Raised as an
+infra concern: concurrent users all researching at once compete for the
+same shared httpx connection pool (`max_connections=20`) and the same LLM
+provider's rate limit, since `POST /api/companies/research` and outreach
+drafting both still run inline in the request (the exact gap §4 already
+names). arq + Redis are already running and already carry the
+company-match pipeline (`app/jobs/worker.py`, currently just
+`match_companies`) — this extends that, it isn't new infrastructure.
+Plan: the research endpoint creates a `research_runs` row and enqueues a
+job instead of blocking, a status endpoint lets the caller poll, and the
+job itself wraps the existing `run_research()`/`save_research_result()`
+unchanged, now also writing to `pipeline_runs`/`pipeline_steps` the way the
+match pipeline already does (closing the exact gap §4 calls out: step-level
+failure visibility exists for match runs and not research runs). arq's
+per-worker concurrency cap is the actual lever on "everyone researching at
+once" — it decouples how many users click "research" from how many
+pipelines actually run concurrently, protecting the connection pool and
+the LLM/Olostep rate limits from a burst. The frontend is already shaped
+for this: `lib/research-runs.tsx` already tracks each call as a
+`ResearchRun` surviving navigation, specifically because a run can take
+30s+; today it implements that with one long held request, and moving to
+enqueue-then-poll only changes `startResearch`'s internals, not the
+`ResearchRun` interface or `DashboardHeader`'s pending-count pill. This
+also gives the cache-stampede problem (item 1) a better home than a
+standalone lock: the enqueue step can check for an already-running job on
+the same domain and attach the caller to it instead of starting a
+duplicate. Same treatment applies to outreach drafting, per §4. Larger in
+scope than every other item above combined — its own phase, not a quick
+addition.
 - Whether the company report page should surface the richer per-role detail
   (`role_postings` — a link, location, department, not just a title) that
   hiring-source verification already computes on every run but nothing in
