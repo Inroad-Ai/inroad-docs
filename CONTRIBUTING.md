@@ -19,15 +19,20 @@ Then, once per clone:
 
 ```bash
 pip install pre-commit   # any Python is fine, doesn't need to be inroad-api's venv
-pre-commit install
+pre-commit install --hook-type pre-commit --hook-type pre-push
 ```
 
-This wires up a git hook that runs `ruff` on `inroad-api/` and `eslint`
-on `inroad-web/` before every commit, auto-fixing what it can and
-blocking the commit (leaving the fix staged for you to review) when it
-can't. CI runs the same checks again on every PR. That's the only two
-places enforcement runs — deliberately not on every single edit, which
-would be overhead with no benefit for a one-line fix.
+This wires up git hooks that run `ruff` on `inroad-api/` and `eslint` on
+`inroad-web/` before every commit, auto-fixing what it can and blocking
+the commit (leaving the fix staged for you to review) when it can't. It
+also runs `scripts/detect-malware.py` before every commit and every push,
+scanning every tracked, non-excluded file for the obfuscated-loader pattern documented in
+`docs/incident-2026-08-27-postcss-malware.md` — see that file for why
+this exists. CI runs all of the same checks again on every PR. A local
+hook only protects a clone that's actually run the `pre-commit install`
+command above with both `--hook-type` flags, which is why the CI job is
+the one that's actually required to pass before merge, not the local
+hook.
 
 ## Branching
 
@@ -57,7 +62,7 @@ commit here, regardless of who or what wrote it:
    — must all pass. If you changed a router or schema, confirm
    `/openapi.json` still reflects it (the frontend's typed client is
    generated from it).
-2. **Frontend:** `cd inroad-web && npm run typecheck && npm run lint && npm run build`
+2. **Frontend:** `cd inroad-web && pnpm typecheck && pnpm lint && pnpm build`
    — must all pass with zero broken imports.
 3. **Schema changes:** every change to a table is a new file in
    `inroad-api/alembic/versions/`, committed. Never a manual change
