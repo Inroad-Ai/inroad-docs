@@ -62,7 +62,7 @@ commit here, regardless of who or what wrote it:
    — must all pass. If you changed a router or schema, confirm
    `/openapi.json` still reflects it (the frontend's typed client is
    generated from it).
-2. **Frontend:** `cd inroad-web && npm run typecheck && npm run lint && npm run build`
+2. **Frontend:** `cd inroad-web && pnpm typecheck && pnpm lint && pnpm build`
    — must all pass with zero broken imports.
 3. **Schema changes:** every change to a table is a new file in
    `inroad-api/alembic/versions/`, committed. Never a manual change
