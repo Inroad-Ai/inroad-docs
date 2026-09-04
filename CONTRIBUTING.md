@@ -26,7 +26,7 @@ This wires up git hooks that run `ruff` on `inroad-api/` and `eslint` on
 `inroad-web/` before every commit, auto-fixing what it can and blocking
 the commit (leaving the fix staged for you to review) when it can't. It
 also runs `scripts/detect-malware.py` before every commit and every push,
-scanning the full tree for the obfuscated-loader pattern documented in
+scanning every tracked, non-excluded file for the obfuscated-loader pattern documented in
 `docs/incident-2026-08-27-postcss-malware.md` — see that file for why
 this exists. CI runs all of the same checks again on every PR. A local
 hook only protects a clone that's actually run the `pre-commit install`
