@@ -95,9 +95,9 @@ uvicorn app.main:app --reload --port 8000
 
 # 3. Frontend (separate shell)
 cd inroad-web
-npm install
+pnpm install
 cp .env.example .env.local
-npm run dev
+pnpm dev
 ```
 
 Backend: <http://127.0.0.1:8000> (docs at `/docs`). Frontend: 
