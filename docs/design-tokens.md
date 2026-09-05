@@ -74,25 +74,27 @@ amber / teal / success / error / warning table. Nothing introduces a new hue.
 
 ## 2. Type
 
-Plus Jakarta Sans for headings, nav, buttons, and eyebrow/badge labels — a rounded
-geometric sans that carries the SaaS-product feel. Inter for body copy —
-paragraphs of research findings, outreach drafts, and form helper text, kept
-readable at small sizes over long reading sessions.
+DM Sans is the product typeface for navigation, controls, labels, research
+findings, outreach drafts, and form helper text. It is compact and highly
+readable without feeling clinical. DM Serif Display is reserved for marketing
+headlines; it adds a human, editorial point of view to the job-search story
+without leaking into dense dashboard UI.
 
 | Token | Size | Line-height | Font | Typical use |
 |---|---|---|---|---|
-| `--text-xs` | 0.75rem / 12px | 1.4 | Plus Jakarta Sans | Eyebrows, timestamps, status labels |
-| `--text-sm` | 0.875rem / 14px | 1.5 | Plus Jakarta Sans (UI) / Inter (body) | Nav links, button labels, form labels / small body copy |
-| `--text-base` | 1rem / 16px | 1.6 | Inter | Default body copy |
-| `--text-lg` | 1.125rem / 18px | 1.6 | Inter | Lead paragraphs, card summaries |
-| `--text-xl` | 1.375rem / 22px | 1.3 | Plus Jakarta Sans | H4, small section headings |
-| `--text-2xl` | 1.75rem / 28px | 1.25 | Plus Jakarta Sans | H3, card titles |
-| `--text-3xl` | 2.25rem / 36px | 1.15 | Plus Jakarta Sans | H2, section headings |
-| `--text-4xl` | 3rem / 48px | 1.1 | Plus Jakarta Sans | H1, section-level hero |
-| `--text-5xl` | 3.5rem / 56px | 1.05 | Plus Jakarta Sans | Marketing hero headline |
+| `--text-xs` | 0.75rem / 12px | 1.4 | DM Sans | Eyebrows, timestamps, status labels |
+| `--text-sm` | 0.875rem / 14px | 1.5 | DM Sans | Nav links, button labels, form labels, small body copy |
+| `--text-base` | 1rem / 16px | 1.6 | DM Sans | Default body copy |
+| `--text-lg` | 1.125rem / 18px | 1.6 | DM Sans | Lead paragraphs, card summaries |
+| `--text-xl` | 1.375rem / 22px | 1.3 | DM Sans | H4, small section headings |
+| `--text-2xl` | 1.75rem / 28px | 1.25 | DM Sans / DM Serif Display | Product cards / marketing H3 |
+| `--text-3xl` | 2.25rem / 36px | 1.15 | DM Serif Display | Marketing H2 |
+| `--text-4xl` | 3rem / 48px | 1.1 | DM Serif Display | Marketing H1 |
+| `--text-5xl` | 3.5rem / 56px | 1.05 | DM Serif Display | Large marketing headline |
+| `--text-hero` | 52px–76px | 1.02 | DM Serif Display | Landing-page hero only |
 
 Body text (`text-base`, `text-lg`) gets a taller line-height (1.6) because
-Inter is carrying paragraphs. Headings get tighter line-heights because
+DM Sans is carrying paragraphs. Headings get tighter line-heights because
 they're short — a loose line-height on a one-line heading just looks like a
 mistake.
 
@@ -189,3 +191,25 @@ mistake, a slightly muddy edge instead of a clean drop.
 |---|---|---|
 | `--shadow-card` | `0 1px 2px rgba(43,33,29,0.04), 0 8px 24px -8px rgba(43,33,29,0.1)` | Everyday card elevation. |
 | `--shadow-overlay` | `0 1px 2px rgba(43,33,29,0.12), 0 8px 20px -6px rgba(43,33,29,0.16), 0 24px 48px -12px rgba(43,33,29,0.12)` | Modals, dropdowns, anything floating above the page. |
+
+## 6. Motion
+
+Motion is part of the design system, not a decorative layer added after a
+screen is complete. Use it to explain hierarchy, show a product process, or
+confirm an interaction. Do not make every section use the same fade-up.
+
+| Token | Value | Use |
+|---|---|---|
+| `--motion-duration-fast` | 160ms | Button, icon, and small hover feedback. |
+| `--motion-duration-base` | 360ms | Accordion and ordinary state changes. |
+| `--motion-duration-slow` | 640ms | Section-level product storytelling. |
+| `--motion-ease-emphasized` | `cubic-bezier(0.16, 1, 0.3, 1)` | Landing-page entrances and product motion. |
+| `--motion-ease-standard` | `cubic-bezier(0.22, 1, 0.36, 1)` | Neutral state changes. |
+
+Use the shared values in `inroad-web/lib/landing-motion.ts` for Framer Motion
+components. That module also centralizes viewport defaults and reduced-motion
+handling. A component may use a unique sequence — for example, bars filling,
+cards assembling, or an accordion opening — but should not invent a new easing
+curve or timing scale. Every motion implementation must work when the visitor
+has enabled `prefers-reduced-motion`: essential content is immediately visible
+and interactive, with decorative movement removed.
