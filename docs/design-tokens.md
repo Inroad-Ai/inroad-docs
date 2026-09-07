@@ -74,29 +74,37 @@ amber / teal / success / error / warning table. Nothing introduces a new hue.
 
 ## 2. Type
 
-DM Sans is the product typeface for navigation, controls, labels, research
-findings, outreach drafts, and form helper text. It is compact and highly
-readable without feeling clinical. DM Serif Display is reserved for marketing
-headlines; it adds a human, editorial point of view to the job-search story
-without leaking into dense dashboard UI.
+The native system UI face (San Francisco on macOS, Segoe UI on Windows, the
+platform default elsewhere) is the typeface everywhere — navigation,
+controls, labels, research findings, outreach drafts, form helper text, and
+every marketing heading including the landing-page hero. `--font-display`
+and `--font-body` resolve to the same stack; the split exists so a future
+change to one doesn't require touching the other, not because they differ
+today. There is no separate marketing/editorial typeface — a prior draft of
+this doc described one (DM Sans / DM Serif Display) that was never actually
+loaded in `app/layout.tsx`, so it never shipped.
 
-| Token | Size | Line-height | Font | Typical use |
-|---|---|---|---|---|
-| `--text-xs` | 0.75rem / 12px | 1.4 | DM Sans | Eyebrows, timestamps, status labels |
-| `--text-sm` | 0.875rem / 14px | 1.5 | DM Sans | Nav links, button labels, form labels, small body copy |
-| `--text-base` | 1rem / 16px | 1.6 | DM Sans | Default body copy |
-| `--text-lg` | 1.125rem / 18px | 1.6 | DM Sans | Lead paragraphs, card summaries |
-| `--text-xl` | 1.375rem / 22px | 1.3 | DM Sans | H4, small section headings |
-| `--text-2xl` | 1.75rem / 28px | 1.25 | DM Sans / DM Serif Display | Product cards / marketing H3 |
-| `--text-3xl` | 2.25rem / 36px | 1.15 | DM Serif Display | Marketing H2 |
-| `--text-4xl` | 3rem / 48px | 1.1 | DM Serif Display | Marketing H1 |
-| `--text-5xl` | 3.5rem / 56px | 1.05 | DM Serif Display | Large marketing headline |
-| `--text-hero` | 52px–76px | 1.02 | DM Serif Display | Landing-page hero only |
+| Token | Size | Line-height | Typical use |
+|---|---|---|---|
+| `--text-xs` | 0.75rem / 12px | 1.4 | Eyebrows, timestamps, status labels |
+| `--text-sm` | 0.875rem / 14px | 1.5 | Nav links, button labels, form labels, small body copy |
+| `--text-base` | 1rem / 16px | 1.6 | Default body copy |
+| `--text-lg` | 1.125rem / 18px | 1.6 | Lead paragraphs, card summaries |
+| `--text-xl` | 1.375rem / 22px | 1.3 | H4, small section headings |
+| `--text-2xl` | 1.75rem / 28px | 1.25 | Product cards, marketing H3 |
+| `--text-3xl` | 2.25rem / 36px | 1.15 | Marketing H2 |
+| `--text-4xl` | 3rem / 48px | 1.1 | Marketing H1 |
+| `--text-5xl` | 3.5rem / 56px | 1.05 | Large marketing headline |
+| `--text-hero` | 52px–76px | 1.02 | Landing-page hero only |
 
 Body text (`text-base`, `text-lg`) gets a taller line-height (1.6) because
-DM Sans is carrying paragraphs. Headings get tighter line-heights because
-they're short — a loose line-height on a one-line heading just looks like a
-mistake.
+the system face is carrying paragraphs. Headings get tighter line-heights
+because they're short — a loose line-height on a one-line heading just looks
+like a mistake.
+
+If the product ever wants a distinct marketing typeface again, add it as a
+real `next/font/google` import in `app/layout.tsx` first, then document it
+here — not the other way around.
 
 ### Font weight tokens
 
