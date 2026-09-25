@@ -1,48 +1,52 @@
 # Contributing
 
-This repo is private, invite-only. This doc is the human-readable version
-of how a change gets made here; [`CLAUDE.md`](CLAUDE.md) and
-[`docs/code-standards.md`](docs/code-standards.md) are the enforceable
-rules and go into more depth on architecture and code-level standards.
-Read those before your first PR, not just this file.
+These repos are private, invite-only: [`inroad-api`](https://github.com/Inroad-Ai/inroad-api),
+[`inroad-web`](https://github.com/Inroad-Ai/inroad-web), and this one,
+[`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs). This doc is the
+human-readable version of how a change gets made across them;
+[`CLAUDE.md`](CLAUDE.md) and [`docs/code-standards.md`](docs/code-standards.md)
+are the enforceable rules and go into more depth on architecture and
+code-level standards. Read those before your first PR, not just this file.
 
 ## Setup
 
-See the [Quickstart in the README](README.md#quickstart). You need Python
-3.11+, Node 18.17+, and a running Postgres (the repo's
-`docker-compose.yml` gives you one). The backend test suite also creates
-its own `inroad_test` database alongside whatever `DATABASE_URL` points
-at, migrated with the same Alembic revisions as dev — you don't need to
-create it by hand.
+See the [Quickstart in the README](README.md#quickstart). Clone all three
+repos as siblings. You need Python 3.11+, Node 18.17+, and a running
+Postgres and Redis (this repo's `docker-compose.yml` gives you both). The
+backend test suite also creates its own `inroad_test` database alongside
+whatever `DATABASE_URL` points at, migrated with the same Alembic
+revisions as dev — you don't need to create it by hand.
 
-Then, once per clone:
+Then, once per clone of `inroad-api` and `inroad-web` (each has its own
+copy of the hook config, since each repo is linted independently):
 
 ```bash
 pip install pre-commit   # any Python is fine, doesn't need to be inroad-api's venv
 pre-commit install --hook-type pre-commit --hook-type pre-push
 ```
 
-This wires up git hooks that run `ruff` on `inroad-api/` and `eslint` on
-`inroad-web/` before every commit, auto-fixing what it can and blocking
-the commit (leaving the fix staged for you to review) when it can't. It
-also runs `scripts/detect-malware.py` before every commit and every push,
-scanning every tracked, non-excluded file for the obfuscated-loader pattern documented in
-`docs/incident-2026-08-27-postcss-malware.md` — see that file for why
-this exists. CI runs all of the same checks again on every PR. A local
-hook only protects a clone that's actually run the `pre-commit install`
-command above with both `--hook-type` flags, which is why the CI job is
-the one that's actually required to pass before merge, not the local
-hook.
+In `inroad-api` this runs `ruff`; in `inroad-web` it runs `eslint`; both
+run `scripts/detect-malware.py` before every commit and every push,
+scanning every tracked, non-excluded file for the obfuscated-loader
+pattern documented in `docs/incident-2026-08-27-postcss-malware.md` in
+this repo — see that file for why this exists. Each repo's CI runs all of
+the same checks again on every PR. A local hook only protects a clone
+that's actually run the `pre-commit install` command above with both
+`--hook-type` flags, which is why the CI job is the one that's actually
+required to pass before merge, not the local hook.
 
 ## Branching
 
-One branch per piece of work, off `main`:
+One branch per piece of work, off `main`, in whichever repo the work
+belongs to:
 
 - `feat/<short-description>` for new functionality
 - `fix/<short-description>` for bug fixes
 
 Don't start a second piece of work on a branch that already has an open
-PR for something else.
+PR for something else. A change that spans `inroad-api` and `inroad-web`
+(a new endpoint plus the UI that calls it) is two PRs, one per repo; land
+the API side first so the generated client has something to point at.
 
 ## Commits
 
@@ -58,26 +62,29 @@ commit here, regardless of who or what wrote it:
 
 ## Before opening a PR
 
-1. **Backend:** `cd inroad-api && ruff check . && ruff format --check . && pytest`
+1. **Backend (in `inroad-api`):** `ruff check . && ruff format --check . && pytest`
    — must all pass. If you changed a router or schema, confirm
    `/openapi.json` still reflects it (the frontend's typed client is
    generated from it).
-2. **Frontend:** `cd inroad-web && pnpm typecheck && pnpm lint && pnpm build`
-   — must all pass with zero broken imports.
+2. **Frontend (in `inroad-web`):** `pnpm typecheck && pnpm lint && pnpm build`
+   — must all pass with zero broken imports. If the backend's
+   `/openapi.json` changed, regenerate the typed client
+   (`pnpm generate-api-client` or equivalent) and commit the result before
+   opening the PR.
 3. **Schema changes:** every change to a table is a new file in
-   `inroad-api/alembic/versions/`, committed. Never a manual change
+   `inroad-api`'s `alembic/versions/`, committed. Never a manual change
    against the database.
 4. **Secrets:** confirm `.env` isn't staged (`git status`) and nothing in
    the diff is a real key or token.
 5. **No debug output:** no leftover `print()` / `console.log()`.
 6. **Docs:** if the change is an architectural decision (new table, new
    API shape, a library that wasn't already listed in
-   `docs/project-overview.md`), update `project-overview.md` in the same
-   PR. An undocumented decision didn't happen as far as the next person
-   working in this repo is concerned.
+   `docs/project-overview.md`), update `project-overview.md` in this repo
+   in the same session. An undocumented decision didn't happen as far as
+   the next person working on any of the three repos is concerned.
 
-CI runs the backend suite and the frontend build/lint/typecheck on every
-PR and has to be green before merge.
+Each repo's own CI runs its own suite (backend tests, or frontend
+build/lint/typecheck) on every PR and has to be green before merge.
 
 ## Ambiguity
 
