@@ -45,9 +45,12 @@ Inroad/
 │   ├── product-identity.md   voice/positioning
 │   ├── assets/                logo used in README.md
 │   └── system-walkthrough.md this file
-├── inroad-api/               FastAPI backend
-└── inroad-web/               Next.js 14 App Router frontend
 ```
+
+`inroad-api/` (FastAPI backend) and `inroad-web/` (Next.js 14 App Router
+frontend) are separate sibling repos under the `Inroad-Ai` org, cloned next
+to this one for local dev. Folder paths below are relative to those repos,
+not this one.
 
 ### Backend layers (`inroad-api/app/`)
 

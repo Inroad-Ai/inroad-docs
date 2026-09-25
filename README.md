@@ -9,9 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Abdul-Moiz31/Inroad/actions/workflows/ci.yml">
-    <img src="https://github.com/Abdul-Moiz31/Inroad/actions/workflows/ci.yml/badge.svg" alt="CI status" />
-  </a>
   <img src="https://img.shields.io/badge/status-private-lightgrey" alt="Private repository" />
 </p>
 
@@ -21,12 +18,13 @@ Build your profile once. Inroad matches you to companies that actually fit,
 researches each one in depth, and drafts outreach grounded in that
 research, not a template with the company name swapped in.
 
-Two apps, one repo:
+Three repos, under the [Inroad-Ai](https://github.com/Inroad-Ai) org:
 
-| Folder | What it is |
+| Repo | What it is |
 | --- | --- |
-| [`inroad-api/`](inroad-api) | FastAPI backend: auth, profiles, company research, the outreach pipeline |
-| [`inroad-web/`](inroad-web) | Next.js frontend (App Router) |
+| [`inroad-api`](https://github.com/Inroad-Ai/inroad-api) | FastAPI backend: auth, profiles, company research, the outreach pipeline |
+| [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) | Next.js frontend (App Router) |
+| [`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) | This repo: rules, architecture docs, and local full-stack setup |
 
 ## Tech stack
 
@@ -51,7 +49,7 @@ Two apps, one repo:
 | LLM access | `BaseLLMProvider` interface (ModelScope, Groq) | One call path for every model provider |
 | Email | Gmail API (OAuth, `gmail.send`) | Verification, reset, and outreach email, no SMTP |
 | Frontend | Next.js 14 (App Router) + TypeScript | UI, typed API client generated from `/openapi.json` |
-| Styling | Tailwind CSS + a token file | `inroad-web/styles/tokens.css` is the only source of raw values |
+| Styling | Tailwind CSS + a token file | `styles/tokens.css` in `inroad-web` is the only source of raw values |
 | Local infra | Docker Compose (Postgres) | No self-hosted infra beyond local dev |
 
 Decided and in scope, not yet built: arq + Redis for background jobs,
@@ -71,22 +69,32 @@ Before touching code, read these in order:
 3. [`docs/project-overview.md`](docs/project-overview.md) — the running
    history of every architectural decision, phase by phase. This is the
    project's memory across sessions, not a one-time planning doc.
-4. [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to set up both apps locally
-   and how a change gets from a branch to `main`.
+4. [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to set up all three repos
+   locally and how a change gets from a branch to `main`.
 
-> The per-app `README.md` files in `inroad-api/` and `inroad-web/` predate
+> The per-repo `README.md` files in `inroad-api` and `inroad-web` predate
 > the database, auth, and pipeline work described in `project-overview.md`
 > and are known to be stale. Trust `project-overview.md` over them until
 > they're rewritten.
 
 ## Quickstart
 
+Clone all three repos as siblings:
+
 ```bash
-# 1. Database
-docker compose up -d postgres
+git clone git@github.com:Inroad-Ai/inroad-docs.git
+git clone git@github.com:Inroad-Ai/inroad-api.git
+git clone git@github.com:Inroad-Ai/inroad-web.git
+```
+
+Then, from `inroad-docs`:
+
+```bash
+# 1. Database + Redis
+docker compose up -d
 
 # 2. Backend
-cd inroad-api
+cd ../inroad-api
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env        # fill in DATABASE_URL, JWT_SECRET, FERNET_KEY at minimum
@@ -94,7 +102,7 @@ alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 
 # 3. Frontend (separate shell)
-cd inroad-web
+cd ../inroad-web
 pnpm install
 cp .env.example .env.local
 pnpm dev
@@ -105,6 +113,6 @@ Backend: <http://127.0.0.1:8000> (docs at `/docs`). Frontend:
 
 ## Contributing
 
-This repo is private and invite-only. See [`CONTRIBUTING.md`](CONTRIBUTING.md)
+These repos are private and invite-only. See [`CONTRIBUTING.md`](CONTRIBUTING.md)
 for dev setup, branch and commit conventions, and the checklist to run
 before opening a PR.

@@ -10,10 +10,16 @@ rules.
 Inroad. A platform for people job hunting who have decided the job board is a
 dead end: build a profile once, and the platform finds companies that fit,
 researches each one properly, and drafts outreach that sounds like a real
-person did the homework. Two folders, one repo:
+person did the homework. Three repos, under the `Inroad-Ai` GitHub org:
 
-- `inroad-api/` — FastAPI backend
-- `inroad-web/` — Next.js frontend (App Router)
+- `inroad-api` — FastAPI backend
+- `inroad-web` — Next.js frontend (App Router)
+- `inroad-docs` — this repo: rules, architecture docs, local full-stack setup
+
+This repo holds no application code. Its job is to be the shared source of
+truth the other two repos' own `CLAUDE.md` copies point back to, and the
+place local full-stack dev (`docker-compose.yml`, both apps cloned as
+siblings) is wired up from.
 
 Reference `docs/project-overview.md` for the full architecture rationale,
 including why each piece of the stack was chosen over its alternatives. This
@@ -35,30 +41,32 @@ Don't start a second piece of work before the current one is committed and
 passing its tests.
 
 `project-overview.md` is the project's memory across sessions, not a
-one-time planning doc. If a session makes a real architectural decision, adds
-a table, changes an API shape, picks a library that wasn't already listed,
-that gets written back into `project-overview.md` before the session ends.
-An undocumented decision did not happen as far as the next session is
-concerned. Don't let the document drift stale while the code moves on.
+one-time planning doc. If a session in `inroad-api` or `inroad-web` makes a
+real architectural decision, adds a table, changes an API shape, picks a
+library that wasn't already listed, that gets written back into this repo's
+`project-overview.md` before the session ends. An undocumented decision did
+not happen as far as the next session is concerned. Don't let the document
+drift stale while the code moves on.
 
 If a plan for the current session would contradict something already
 decided in `project-overview.md`, stop and say so explicitly instead of
 quietly building the new thing. Reversing a prior decision is fine, doing it
 silently is not.
 
-## Folder reference
+## Repo reference
 
-| Folder | Purpose | Notes |
+| Repo | Purpose | Notes |
 |---|---|---|
-| `inroad-api/` | FastAPI backend | Four-layer structure applies here, see Architecture rules below |
-| `inroad-web/` | Next.js frontend | Two-tier component structure applies here |
-| `inroad-api/alembic/versions/` | All schema changes, as files | Never edit schema directly against the database, and `Base.metadata.create_all` is never called anywhere, migrations are the only path |
-| `docs/` | Project overview, code standards, design tokens, any other reference material | Read before writing code that touches architecture or design |
-| `CLAUDE.md` | This file | Repo root only, applies to both apps |
+| `inroad-api` | FastAPI backend | Six-layer structure applies, see Architecture rules below |
+| `inroad-web` | Next.js frontend | Two-tier component structure applies |
+| `inroad-docs` (this repo) | Rules, docs, local compose setup | No application code lives here |
+| `inroad-api`'s `alembic/versions/` | All schema changes, as files | Never edit schema directly against the database, and `Base.metadata.create_all` is never called anywhere, migrations are the only path |
+| `docs/` (this repo) | Project overview, code standards, design tokens, any other reference material | Read before writing code that touches architecture or design |
+| `CLAUDE.md` | This file | Canonical copy lives here; `inroad-api` and `inroad-web` each carry their own repo-scoped copy that must stay consistent with this one |
 
 ## Architecture rules, non-negotiable
 
-**Backend, six-layer split (`inroad-api/app/`):**
+**Backend, six-layer split (`inroad-api`'s `app/`):**
 - `routers/` — HTTP only. Parse request, call a service, return response. No
   business logic. No direct DB calls. No long-running work happens inside a
   request, a route that kicks off a research or outreach run creates a job
@@ -80,7 +88,7 @@ If you're unsure which layer something belongs in: does it know about HTTP?
 routers/. Does it know about SQL? db/. Does it define a graph or a node?
 pipelines/. Otherwise, services/.
 
-**Frontend, two-tier components (`inroad-web/components/`):**
+**Frontend, two-tier components (`inroad-web`'s `components/`):**
 - `ui/` — design-system primitives only (Button, Input, Card, etc). The only
   components allowed to reference raw design tokens directly.
 - `composed/` — feature components, built entirely out of ui/ primitives.
@@ -89,7 +97,7 @@ pipelines/. Otherwise, services/.
 
 ## Design tokens
 
-`inroad-web/styles/tokens.css` is the single source of truth for color,
+`styles/tokens.css` in `inroad-web` is the single source of truth for color,
 type, and spacing. Never write a raw hex value, arbitrary pixel value, or
 inline font declaration anywhere else in the codebase. If a needed token
 doesn't exist yet, add it to tokens.css first, then use it, don't work
@@ -98,10 +106,10 @@ around it with a one-off value.
 ## Database rules
 
 - PostgreSQL only, accessed through SQLAlchemy 2.0 async plus asyncpg.
-- Every schema change is a migration file in `inroad-api/alembic/versions/`,
-  committed to git. Never a manual change against the database, and
-  `Base.metadata.create_all` is never called anywhere, migrations are the
-  only path from empty schema to current schema.
+- Every schema change is a migration file in `inroad-api`'s
+  `alembic/versions/`, committed to git. Never a manual change against the
+  database, and `Base.metadata.create_all` is never called anywhere,
+  migrations are the only path from empty schema to current schema.
 - Every table holding user data has a non-nullable `user_id` column from its
   first migration, not added later.
 - There is no Row Level Security backstop in this architecture. The
@@ -147,10 +155,11 @@ around it with a one-off value.
 ## API client
 
 The frontend calls the backend exclusively through the generated typed
-client in `inroad-web/lib/api-client/`. Never hand-write a `fetch()` call to
-the backend. If the client is out of date after a backend change, regenerate
-it (`pnpm generate-api-client` or equivalent), don't work around a stale
-client with a manual fetch call.
+client in `inroad-web`'s `lib/api-client/`. Never hand-write a `fetch()`
+call to the backend. If the client is out of date after a backend change,
+regenerate it (`pnpm generate-api-client` or equivalent) against the
+`inroad-api` repo's `/openapi.json`, don't work around a stale client with
+a manual fetch call.
 
 ## Naming conventions
 
@@ -176,15 +185,16 @@ alongside `BaseLLMProvider`, self-hosted infrastructure of any kind
 (database, Redis, object storage), multi-mailbox or shared email-sending
 infrastructure beyond a single user's own Gmail OAuth connection, a tracing
 stack beyond structured logging plus the `pipeline_runs` / `pipeline_steps`
-tables. Don't add infrastructure ahead of the feature that needs it.
+tables, splitting `inroad-web`'s marketing route group into its own repo.
+Don't add infrastructure ahead of the feature that needs it.
 
 ## Ambiguity
 
 If a requirement is genuinely unclear, or a decision would lock in something
-structural (a new top-level folder, a new dependency, a new external
-service), ask before proceeding rather than guessing. Small implementation
-details don't need to be asked about, pick the reasonable default and note
-the assumption.
+structural (a new top-level folder, a new repo, a new dependency, a new
+external service), ask before proceeding rather than guessing. Small
+implementation details don't need to be asked about, pick the reasonable
+default and note the assumption.
 
 ## Testing
 
@@ -194,27 +204,28 @@ real network and never a manual live-API script run by hand. A test file
 that only works when run manually against a live API key is not part of the
 suite.
 
-If you changed backend code, confirm `/openapi.json` still reflects reality,
-it's what the frontend's typed client is generated from. If you changed
-frontend code, confirm `next build` succeeds with zero broken imports before
-committing.
+If you changed backend code (in `inroad-api`), confirm `/openapi.json` still
+reflects reality, it's what the frontend's typed client is generated from.
+If you changed frontend code (in `inroad-web`), confirm `next build`
+succeeds with zero broken imports before committing.
 
 ## What's tracked vs local only
 
-Tracked in git, every one of these must exist in the repo:
-- All source code in `inroad-api/app/` and `inroad-web/app/`, `components/`,
-  `lib/`, `styles/`
-- `inroad-api/alembic/versions/` (every migration file, always)
-- `docs/`
-- `.env.example` in both apps (the template, with placeholder values, never
-  real secrets)
-- `Dockerfile`, `docker-compose.yml`, `requirements.txt`, `package.json`,
-  `pnpm-lock.yaml`, `pnpm-workspace.yaml`, config files (`tailwind.config.ts`,
-  `next.config.js`, `pytest.ini`, `alembic.ini`, etc)
-- `CLAUDE.md`, `README.md`
+Tracked in git, every one of these must exist in the right repo:
+- All source code in `inroad-api`'s `app/`, and `inroad-web`'s `app/`,
+  `components/`, `lib/`, `styles/`
+- `inroad-api`'s `alembic/versions/` (every migration file, always)
+- This repo's `docs/`
+- `.env.example` in both `inroad-api` and `inroad-web` (the template, with
+  placeholder values, never real secrets)
+- `Dockerfile` (in `inroad-api`), `docker-compose.yml` (in this repo),
+  `requirements.txt`, `package.json`, `pnpm-lock.yaml`, config files
+  (`tailwind.config.ts`, `next.config.js`, `pytest.ini`, `alembic.ini`, etc)
+  in their respective repos
+- `CLAUDE.md`, `README.md` in every repo
 
-Never tracked, local only, confirm these are in `.gitignore` in both apps
-before the first commit:
+Never tracked, local only, confirm these are in `.gitignore` in both
+`inroad-api` and `inroad-web` before the first commit:
 - `.env` (the real one, with real values, actual secrets)
 - `.venv/`, `__pycache__/`, `.pytest_cache/` (inroad-api)
 - `node_modules/`, `.next/` (inroad-web)
@@ -224,17 +235,20 @@ before the first commit:
   backend schema changes, don't let a stale generated client sit in git
   while the source of truth has moved on
 
-Before the first commit in this repo, run `git status` and confirm nothing
-in the "never tracked" list above shows up as staged. If `.env` ever gets
-accidentally committed, that's not something to fix with a follow-up commit,
-the secret is already in git history at that point, flag it immediately
-rather than quietly patching forward.
+Before the first commit in any of the three repos, run `git status` and
+confirm nothing in the "never tracked" list above shows up as staged. If
+`.env` ever gets accidentally committed, that's not something to fix with a
+follow-up commit, the secret is already in git history at that point, flag
+it immediately rather than quietly patching forward.
 
 ## Git workflow
 
 Commit after every completed fix or change, not in one large batch at the
 end of a session. Each commit should represent one logical, working change;
 the repo should be in a working state at every commit, not just at the end.
+A change that spans `inroad-api` and `inroad-web` (a new endpoint plus the
+UI that calls it) is a commit in each repo, not one commit pretending to
+span both.
 
 Before every commit:
 1. Run the relevant test/build check (see Testing above).
