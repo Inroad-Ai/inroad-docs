@@ -12,13 +12,14 @@ code-level standards. Read those before your first PR, not just this file.
 
 See the [Quickstart in the README](README.md#quickstart). Clone all three
 repos as siblings. You need Python 3.11+, Node 18.17+, and a running
-Postgres and Redis (this repo's `docker-compose.yml` gives you both). The
-backend test suite also creates its own `inroad_test` database alongside
-whatever `DATABASE_URL` points at, migrated with the same Alembic
-revisions as dev — you don't need to create it by hand.
+Postgres and Redis (`inroad-api`'s `docker-compose.yml` gives you both).
+The backend test suite also creates its own `inroad_test` database
+alongside whatever `DATABASE_URL` points at, migrated with the same
+Alembic revisions as dev — you don't need to create it by hand.
 
 Then, once per clone of `inroad-api` and `inroad-web` (each has its own
-copy of the hook config, since each repo is linted independently):
+copy of the hook config and its own copy of the malware scanner, since
+each repo is linted and scanned independently):
 
 ```bash
 pip install pre-commit   # any Python is fine, doesn't need to be inroad-api's venv
@@ -26,14 +27,18 @@ pre-commit install --hook-type pre-commit --hook-type pre-push
 ```
 
 In `inroad-api` this runs `ruff`; in `inroad-web` it runs `eslint`; both
-run `scripts/detect-malware.py` before every commit and every push,
-scanning every tracked, non-excluded file for the obfuscated-loader
-pattern documented in `docs/incident-2026-08-27-postcss-malware.md` in
-this repo — see that file for why this exists. Each repo's CI runs all of
-the same checks again on every PR. A local hook only protects a clone
-that's actually run the `pre-commit install` command above with both
-`--hook-type` flags, which is why the CI job is the one that's actually
-required to pass before merge, not the local hook.
+also run their own `scripts/detect-malware.py` before every commit and
+every push, scanning every tracked, non-excluded file for the
+obfuscated-loader pattern that caused a real incident (see each repo's own
+history for background). Each repo's CI runs all of the same checks again
+on every PR, plus a gitleaks scan for committed secrets. A local hook only
+protects a clone that's actually run the `pre-commit install` command
+above with both `--hook-type` flags, which is why the CI job is the one
+that's actually required to pass before merge, not the local hook.
+
+`inroad-docs` has no application code and no repo-specific tooling of its
+own (no CI, no pre-commit hooks, no compose file) — it only holds the
+architecture docs, rules, and this file.
 
 ## Branching
 

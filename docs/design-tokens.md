@@ -221,3 +221,23 @@ cards assembling, or an accordion opening — but should not invent a new easing
 curve or timing scale. Every motion implementation must work when the visitor
 has enabled `prefers-reduced-motion`: essential content is immediately visible
 and interactive, with decorative movement removed.
+
+## 7. Icons
+
+`inroad-web/components/ui/Icons.tsx` holds a small set of hand-drawn icons
+(chevrons, grid, search, and similar) built on a 16-unit grid with
+`currentColor` stroke, so an icon always matches the color of the row it
+sits in. These predate `lucide-react` being added to the project and are not
+being migrated — they work, and re-drawing working icons has no payoff.
+
+For any new icon, use [`lucide-react`](https://lucide.dev) instead of
+hand-drawing another custom SVG. It is already a dependency of
+`inroad-web`. Set `strokeWidth={1.5}` and size via `className="h-4 w-4"` (or
+whatever the surrounding row uses) to keep new icons visually consistent
+with the existing hand-drawn set; Lucide's default stroke (2) and grid (24)
+read slightly heavier than `Icons.tsx`'s icons if left unset side by side
+with them.
+
+Don't add a new hand-drawn icon to `Icons.tsx` unless Lucide's set doesn't
+have a reasonable match, that's the one case where hand-drawing is still the
+right call.
