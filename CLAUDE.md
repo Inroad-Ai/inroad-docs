@@ -220,10 +220,10 @@ Tracked in git, every one of these must exist in the right repo:
 - This repo's `docs/`
 - `.env.example` in both `inroad-api` and `inroad-web` (the template, with
   placeholder values, never real secrets)
-- `Dockerfile` and `docker-compose.yml` (both in `inroad-api`),
-  `requirements.txt`, `package.json`, `pnpm-lock.yaml`, config files
-  (`tailwind.config.ts`, `next.config.js`, `pytest.ini`, `alembic.ini`, etc)
-  in their respective repos
+- `Dockerfile` and `docker-compose.yml` (both in `inroad-api`), `inroad-api`'s
+  `pyproject.toml` and `uv.lock`, `package.json`, `pnpm-lock.yaml`, config
+  files (`tailwind.config.ts`, `next.config.js`, `pytest.ini`,
+  `alembic.ini`, etc) in their respective repos
 - `CLAUDE.md`, `README.md` in every repo
 
 Never tracked, local only, confirm these are in `.gitignore` in both

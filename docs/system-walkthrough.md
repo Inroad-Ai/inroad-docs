@@ -846,9 +846,9 @@ docker compose up -d
 cd inroad-api
 cp .env.example .env          # fill DATABASE_URL, JWT_SECRET, FERNET_KEY,
                               # MODELSCOPE_API_KEY, OLOSTEP_API_KEY
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/alembic upgrade head
-.venv/bin/uvicorn app.main:app --reload
+uv sync
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload
 
 # Frontend
 cd ../inroad-web
