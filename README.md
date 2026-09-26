@@ -94,11 +94,10 @@ Then, from `inroad-api`:
 docker compose up -d
 
 # 2. Backend
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+uv sync                     # creates .venv and installs from uv.lock
 cp .env.example .env        # fill in DATABASE_URL, JWT_SECRET, FERNET_KEY at minimum
-alembic upgrade head
-uvicorn app.main:app --reload --port 8000
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8000
 
 # 3. Frontend (separate shell)
 cd ../inroad-web
