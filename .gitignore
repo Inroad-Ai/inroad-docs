@@ -1,8 +1,4 @@
-.DS_Store
+node_modules
 .env
 .env.local
 .vscode/
-.idea/
-node_modules
-__pycache__/
-*.pyc

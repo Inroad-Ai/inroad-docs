@@ -24,7 +24,7 @@ Three repos, under the [Inroad-Ai](https://github.com/Inroad-Ai) org:
 | --- | --- |
 | [`inroad-api`](https://github.com/Inroad-Ai/inroad-api) | FastAPI backend: auth, profiles, company research, the outreach pipeline |
 | [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) | Next.js frontend (App Router) |
-| [`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) | This repo: rules, architecture docs, and local full-stack setup |
+| [`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) | This repo: rules and architecture docs, no code or tooling of its own |
 
 ## Tech stack
 
@@ -87,14 +87,13 @@ git clone git@github.com:Inroad-Ai/inroad-api.git
 git clone git@github.com:Inroad-Ai/inroad-web.git
 ```
 
-Then, from `inroad-docs`:
+Then, from `inroad-api`:
 
 ```bash
 # 1. Database + Redis
 docker compose up -d
 
 # 2. Backend
-cd ../inroad-api
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env        # fill in DATABASE_URL, JWT_SECRET, FERNET_KEY at minimum
