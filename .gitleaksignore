@@ -1,0 +1,5 @@
+# Known-fake value: the FERNET_KEY the CI workflow used for tests before
+# the monorepo split (a real Fernet key, generated only for CI, never used
+# against real data). If gitleaks ever flags a real secret, fix the leak,
+# don't add it here.
+6f4a9a08aa2972218f9eef9a8b9e33021d7a3b87:.github/workflows/ci.yml:generic-api-key:31
