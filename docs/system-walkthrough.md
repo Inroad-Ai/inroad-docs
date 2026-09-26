@@ -711,9 +711,11 @@ and the backend's `code`.
 type-checking after regenerating, that's the signal a route's shape changed —
 fix the call site.
 
-`lib/types.ts` mirrors the backend schemas field for field, using `X | null`
+`lib/types/` mirrors the backend schemas field for field, using `X | null`
 rather than `X?` because the backend always serialises the key; a missing one
-is a bug.
+is a bug. Split by domain (`company.ts`, `person.ts`, `pipeline.ts`,
+`ui-state.ts`), re-exported from `index.ts` so existing code importing
+`@/lib/types` is unaffected.
 
 ### Research runs survive navigation
 
