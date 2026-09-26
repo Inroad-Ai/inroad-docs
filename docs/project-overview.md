@@ -99,7 +99,7 @@ not just in this document.
 | LLM orchestration | LangGraph | Vercel AI SDK / a hand-rolled loop | The research pipeline is not a linear chain — it needs loops (per-company, per-contact iteration) and a conditional quality-retry edge, which is what `StateGraph` is for over a plain function chain. **Built, for company matching only** (§3, Company matching): `app/pipelines/` holds the `StateGraph` and its four nodes, and every node logs to `pipeline_steps`. Company research by domain still runs as a plain `asyncio.TaskGroup` fan-out (§3) with no loops and no conditional retry edge, and outreach drafting is one plain call in a service — assembling context and making a single LLM call has no branch, loop, or retry edge for a `StateGraph` to model. |
 | LLM access | Single `BaseLLMProvider` interface, every provider behind it | Two parallel client implementations | One interface any caller uses, provider swappable from config, never two generations of client code sitting next to each other. **Built and in use** (§3): Groq, ModelScope, OpenAI, Gemini, and Claude are all real providers behind it, used for resume parsing and for company-dossier synthesis. Which provider should run the reasoning-heavy nodes (research synthesis, outreach drafting) has not been evaluated on output quality; all five go behind the same interface either way, so this is a provider-implementation question, not an architectural one. |
 | Retries | tenacity, on classified errors only | Retry everything | Exponential backoff on connection failures, timeouts, 429s and 5xx. Authentication failures, malformed requests, and truncated responses are not retried — the same request produces the same result. **Built.** |
-| Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Built, and carrying the company-match pipeline** (§3, Company matching): `arq>=0.26.0` and a `redis` service, with `app/jobs/worker.py` as the worker entrypoint. Company research by domain still runs synchronously inline inside `POST /api/companies/research` — 20 to 35 seconds observed on real domains — and outreach drafting joins it inline (§3, Outreach drafting); both are knowingly taken exceptions, and porting them onto the worker that now exists is §4's remaining item. There is still no scheduled/automatic scan: a match run is triggered by the user pressing Job Run, not by cron. |
+| Background jobs / scheduling | arq + Redis | Celery | The whole app is asyncio-native; Celery's sync/thread execution model with async bolted on is a real source of deadlocks bridging async Olostep/LLM clients into it. arq is asyncio-native by design and handles cron-style scheduling natively. **Built, and carrying both the company-match and company-research pipelines** (§3, Company matching): `arq>=0.26.0` and a `redis` service, with `app/jobs/worker.py` registering `match_companies` and `research_company`. `POST /api/companies/research` moved off the request path 2026-09-26 (`app/jobs/research_company.py`) — it now creates the company and a `pipeline_runs` row, enqueues, and returns immediately, same shape as the match endpoint; the frontend polls `GET /api/companies/research/{run_id}`. Outreach drafting still runs inline in a service call (§3, Outreach drafting) and remains a knowingly taken exception. There is still no scheduled/automatic scan: a match run is triggered by the user pressing Job Run, not by cron. The worker itself is not containerized or deployed anywhere yet — it runs manually (`arq app.jobs.worker.WorkerSettings`) alongside the API in local dev; see §5, Deployment target specifics. |
 | Web data | Olostep | Building and maintaining scrapers directly | Single vendor for search, generic scraping, and LinkedIn profile and company parsing, avoiding in-house LinkedIn anti-bot handling. **Built and live**, confirmed against the real API, not built from guessed docs. |
 | Resume parsing | pdfplumber + python-docx, in process | Apache Tika | PDF and DOCX cover the overwhelming majority of resumes; Tika is a full JVM container for format diversity this product doesn't need yet. **Built.** |
 | Email sending | Gmail API via OAuth, `gmail.send` scope | SMTP with Gmail app passwords | App passwords are a credential Google has been steadily restricting and Workspace admins frequently disable outright, failing silently when it breaks. OAuth with a scoped, revocable permission is the supported path. **Both Gmail paths below are built.** The dedicated sender handles auth email; a user's own connection handles outreach, writing a draft into their Drafts folder or sending it outright from their own mailbox (§3, Gmail connection, drafts, and sending). The scope is `gmail.compose`, which covers both — `gmail.send` cannot create a draft at all, so the narrower-sounding scope would have ruled out the drafting half. |
@@ -435,13 +435,18 @@ discovery yet, see §4) and runs in two stages inside
   request. Translation, LinkedIn, people-finding and synthesis all run after
   that block under their own budgets, which is why an observed end-to-end
   run exceeds 20 seconds without anything having timed out.
-- **`POST /api/companies/research` runs the pipeline and saves in the same
-  request** — there is no separate preview step. It runs entirely
-  synchronously and the caller waits the full 20–35 seconds; there is no
-  polling and no SSE. Moving this off the request path onto arq/LangGraph is
-  the single largest known gap in this architecture (§2, §4) — the trigger
-  is real p95 latency data landing in the 20–30 second band, which manual
-  sampling on live domains is already brushing.
+- **`POST /api/companies/research` moved off the request path 2026-09-26**
+  (`app/jobs/research_company.py`). It creates the company row and a
+  `pipeline_runs` row (`kind="company_research"`), enqueues an arq job, and
+  returns immediately with the run and the company id — there is still no
+  separate preview step, entering a domain is still what puts it in the
+  caller's companies list, but the 20-35 second pipeline itself now runs in
+  the worker, not the request. `GET /api/companies/research/{run_id}` is
+  polled for status, same shape and same client-side polling pattern as the
+  company-match run (§3, Company matching). This still runs as the plain
+  `asyncio.TaskGroup` fan-out described above, not a LangGraph graph — only
+  the trigger moved off the request path, the pipeline shape inside the job
+  did not change.
 - **A cached dossier is reused at the source level, not all-or-nothing.**
   Re-running research on the same domain checks the cached `errors` map per
   source (`homepage`, `news`, `hiring`) before the fetch stage even builds:
@@ -974,15 +979,12 @@ Not started, and not to be added until the feature that needs it exists:
   names three channels, two are drafted), and no LinkedIn delivery at all —
   that draft is copy-paste by design, since LinkedIn has no DM API for
   this.
-- **Moving research-by-domain off the request path.** arq and LangGraph are
-  now real and carry the company-match pipeline (§3, Company matching), but
-  `POST /api/companies/research` and outreach drafting both still run inline
-  in the request. The infrastructure argument is settled; what is left is
-  porting these two paths onto it. Drafting is one round trip rather than a
-  fan-out, so it is the cheaper of the two to leave inline, but it is inline
-  against the rule either way. The people-finding step (§3) makes this more
-  pressing, not less — it's one more scrape-and-LLM hop on the same
-  synchronous request.
+- **Moving outreach drafting off the request path.** arq and LangGraph carry
+  both the company-match and, as of 2026-09-26, the company-research
+  pipelines (§3, Company matching; Company research and the dossier), but
+  outreach drafting still runs inline in the request. It is one round trip
+  rather than a fan-out, so it is the cheapest of the three to leave inline,
+  but it is inline against the rule either way.
 - **Lusha and ContactOut as further enrichment connectors.** Apollo and
   Hunter are built (§3, Enrichment connectors); a third/fourth provider
   slots into the same `connections` table and `enrichment.py` waterfall
@@ -1056,9 +1058,12 @@ Not started, and not to be added until the feature that needs it exists:
 - Whether resume re-parsing without re-upload is wanted, and if so, what
   retention window that implies — resume files are never persisted today, so
   re-parsing currently means re-uploading, full stop.
-- Deployment target specifics: which DigitalOcean tier for the managed
-  database and Redis, whether the FastAPI app and the arq worker deploy as
-  one image with two entrypoints or two separate images.
+- Deployment target specifics. Decided 2026-09-26: workers deploy on
+  Cloudflare, not DigitalOcean as this section previously said. Not being
+  built now, no Docker/deployment work for the worker until an actual
+  deployment task picks this up, so containerizing it (one image with two
+  entrypoints vs. two separate images) is a decision for that task, not
+  before.
 
 ---
 
@@ -1178,35 +1183,88 @@ a tech_stack/role detail → any single concrete fact as a last resort), and
 both match-pipeline prompts (search-query generation, candidate-posting
 extraction). Every prompt in the set carries an explicit no-invention rule.
 
-**9. Background jobs / queues for research and outreach.** Raised as an
-infra concern: concurrent users all researching at once compete for the
-same shared httpx connection pool (`max_connections=20`) and the same LLM
-provider's rate limit, since `POST /api/companies/research` and outreach
-drafting both still run inline in the request (the exact gap §4 already
-names). arq + Redis are already running and already carry the
-company-match pipeline (`app/jobs/worker.py`, currently just
-`match_companies`) — this extends that, it isn't new infrastructure.
-Plan: the research endpoint creates a `research_runs` row and enqueues a
-job instead of blocking, a status endpoint lets the caller poll, and the
-job itself wraps the existing `run_research()`/`save_research_result()`
-unchanged, now also writing to `pipeline_runs`/`pipeline_steps` the way the
-match pipeline already does (closing the exact gap §4 calls out: step-level
-failure visibility exists for match runs and not research runs). arq's
-per-worker concurrency cap is the actual lever on "everyone researching at
-once" — it decouples how many users click "research" from how many
-pipelines actually run concurrently, protecting the connection pool and
-the LLM/Olostep rate limits from a burst. The frontend is already shaped
-for this: `lib/research-runs.tsx` already tracks each call as a
-`ResearchRun` surviving navigation, specifically because a run can take
-30s+; today it implements that with one long held request, and moving to
-enqueue-then-poll only changes `startResearch`'s internals, not the
-`ResearchRun` interface or `DashboardHeader`'s pending-count pill. This
-also gives the cache-stampede problem (item 1) a better home than a
-standalone lock: the enqueue step can check for an already-running job on
-the same domain and attach the caller to it instead of starting a
-duplicate. Same treatment applies to outreach drafting, per §4. Larger in
-scope than every other item above combined — its own phase, not a quick
-addition.
+**9. Background jobs / queues for research — done for research, not yet for
+outreach.** `POST /api/companies/research` moved off the request path
+2026-09-26: it creates the company and a `pipeline_runs` row
+(`kind="company_research"`), enqueues `research_company`, and returns
+immediately; `GET /api/companies/research/{run_id}` is polled for status.
+The job wraps the existing `run_research()`/`save_research_result()`
+unchanged, and writes to `pipeline_runs`/`pipeline_steps` the way the match
+pipeline already does, closing the step-level-failure-visibility gap this
+item used to name. `lib/research-runs.tsx`'s `startResearch` now enqueues
+and polls instead of holding one long request open; the `ResearchRun`
+interface and `DashboardHeader`'s pending-count pill were unaffected, as
+predicted. arq's per-worker concurrency cap is the actual lever on
+"everyone researching at once" now that it applies here — it decouples how
+many users click "research" from how many pipelines actually run
+concurrently, protecting the shared httpx connection pool
+(`max_connections=20`) and the LLM/Olostep rate limits from a burst.
+
+Still open: outreach drafting still runs inline in the request (§4).
+`start_research_run` dedupes per (user_id, domain): a second submission of
+the same domain by the same caller while their own run is still
+pending/running reuses that run
+(`db/pipeline_step.py::find_active_run_for_company`, joined through the
+run's own `research` step rather than `pipeline_run.find_active_run`,
+since a plain (user_id, kind) match would collide two different domains'
+runs together for the same user — caught and fixed 2026-09-26, before it
+shipped to anyone). Dedup *across* users is handled one level down, at the
+work rather than the run, see item 10.
+
+**10. Shared research store across users — built 2026-09-26.** The public
+facts about a domain are the same no matter who asks, so re-scraping and
+re-synthesizing them per user was pure duplicated cost.
+`shared_research_sources` is keyed by domain alone (no `user_id` — a
+deliberate exception to the every-table-has-user_id rule, since it holds
+only public, non-user-derived data) and holds one current row per
+`(domain, source_type)` for `homepage`, `linkedin`, `hiring`, `news`, and
+the synthesized `profile`. It is a permanent, growing company knowledge
+base, not a cache that clears: rows are never deleted, only overwritten
+when refreshed.
+
+- **Freshness is per source, not per dossier.** `homepage`, `linkedin`, and
+  `profile` are reusable for `SHARED_SOURCE_SLOW_TTL_SECONDS` (7 days
+  default); `hiring` and `news` for `SHARED_SOURCE_FAST_TTL_SECONDS` (24
+  hours), since those are what make outreach timely. A stale row is simply
+  re-fetched and overwritten; the others are still reused.
+- **`profile` is only reused if none of its four inputs were re-fetched this
+  run** — `synthesize_profile` is a pure function of homepage/linkedin/
+  hiring/news, so a fresh hiring result makes the stored profile stale. In
+  practice the profile regenerates at the fast (24h) cadence for any domain
+  researched daily, which is at most one synthesis call per domain per day
+  shared across every user, rather than one per user per run.
+- **`people` is deliberately not shared**: the contact-enrichment step uses
+  the user's own connected Apollo/Hunter credentials, and sharing its output
+  would leak enrichment-derived contact data to users who never connected
+  that provider. Measured live on a repeat domain, it is now the entire cost
+  of a second user's run (~24s, Olostep + LLM), everything else served from
+  the store. The base discovery (team page, LinkedIn search, extraction)
+  does not use user credentials — splitting it from enrichment so only
+  enrichment stays per-user is the obvious next saving, not yet done.
+- **Mechanics.** `run_research` stays DB-free: the job
+  (`jobs/research_company.py`) reads fresh rows via
+  `services/shared_research.py::load_fresh_seed` and passes them as
+  `run_research(seed=...)`, which skips fetching seeded sources and skips
+  careers-page role extraction and apply-url verification on a seeded
+  hiring result (both re-scrape unconditionally otherwise). Afterwards
+  `store_fresh_results` writes back only what this run actually produced —
+  never a seeded value (that would reset its age) and never a failed source
+  (so the next run retries it). The job path runs with `use_cache=False`;
+  the in-process `db/cache.py` still serves the company-match pipeline's
+  `research_candidate` node, which does not use the shared store yet.
+- **Concurrency.** A Redis lock per domain (`research-lock:{domain}`, via
+  the worker's own arq Redis connection, no new infrastructure) means only
+  one job at a time fetches for a domain. A second user's job waits on it,
+  then finds everything fresh and fetches nothing shared. Every user still
+  gets their own `pipeline_runs` row that only they can poll — runs are not
+  shared across users, because run reads are authorized by `user_id`. The
+  lock expires after `RESEARCH_LOCK_TTL_SECONDS` (180s); a job still
+  waiting at that point proceeds on its own rather than failing, so a
+  crashed worker can't wedge a domain. Release is compare-and-delete on a
+  per-holder token, so an expired holder can't delete a newer holder's lock.
+- **Not surfaced in the UI.** Whether a result came from the shared store or
+  a fresh fetch is an implementation detail; the "Served from cache" /
+  "Fetched live" badges on the company report were removed along with this.
 - Whether the company report page should surface the richer per-role detail
   (`role_postings` — a link, location, department, not just a title) that
   hiring-source verification already computes on every run but nothing in
