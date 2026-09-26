@@ -16,10 +16,12 @@ person did the homework. Three repos, under the `Inroad-Ai` GitHub org:
 - `inroad-web` — Next.js frontend (App Router)
 - `inroad-docs` — this repo: rules, architecture docs, local full-stack setup
 
-This repo holds no application code. Its job is to be the shared source of
-truth the other two repos' own `CLAUDE.md` copies point back to, and the
-place local full-stack dev (`docker-compose.yml`, both apps cloned as
-siblings) is wired up from.
+This repo holds no application code, and no repo-specific tooling. Its job
+is to be the shared source of truth the other two repos' own `CLAUDE.md`
+copies point back to: architecture rationale, code standards, and process
+that applies across all three repos. Anything specific to one repo (CI,
+pre-commit hooks, `docker-compose.yml`, the malware scanner, PR templates)
+lives in that repo instead, not here.
 
 Reference `docs/project-overview.md` for the full architecture rationale,
 including why each piece of the stack was chosen over its alternatives. This
@@ -218,7 +220,7 @@ Tracked in git, every one of these must exist in the right repo:
 - This repo's `docs/`
 - `.env.example` in both `inroad-api` and `inroad-web` (the template, with
   placeholder values, never real secrets)
-- `Dockerfile` (in `inroad-api`), `docker-compose.yml` (in this repo),
+- `Dockerfile` and `docker-compose.yml` (both in `inroad-api`),
   `requirements.txt`, `package.json`, `pnpm-lock.yaml`, config files
   (`tailwind.config.ts`, `next.config.js`, `pytest.ini`, `alembic.ini`, etc)
   in their respective repos
