@@ -467,8 +467,10 @@ discovery yet, see §4) and runs in two stages inside
 - **The Research page reloads saved history from Postgres.**
   `GET /api/companies/research/history` returns the latest saved
   `research_runs` row per company for the signed-in user, ordered newest
-  first with offset and limit. The page loads 20 entries initially and 10
-  more per request. Retries replace the company's saved run and visible row;
+  first with offset and limit. Its optional domain search filters before
+  counting and paging; the page debounces input, loads 20 entries initially,
+  and loads 10 more per request. Retries replace the company's saved run and
+  visible row;
   older run records are removed. In-flight progress remains session-local
   and is not reconstructed after a refresh.
 - **`CompanyDetail` is read straight from the ORM row, not round-tripped
