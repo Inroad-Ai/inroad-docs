@@ -814,6 +814,40 @@ closed`, with `rejected` as the other terminal state).
   the current session's runs directly — which is why moving it onto Postgres
   isn't a priority independent of arq (§4, §5).
 
+### Overview action data
+
+Overview is an action-first dashboard. `GET /api/companies/overview` still
+returns the weekly company trend and stage counts, and now also reports the
+number of companies with `contacted_at`, the number of those currently in
+Responded or Interviewing, their percentage, and the number of draft rows
+currently marked sent. The percentage is deliberately labelled as a
+**current-stage rate**, not replies per email sent: a company in Closed no
+longer reveals whether it replied, and an edited sent draft clears `sent_at`.
+Neither value should be described as durable event history.
+
+`GET /api/companies/overview/actions` is independent of stats, so a failed
+action query cannot blank the metrics. It returns up to five rows per group,
+plus exact totals: contacted companies unchanged for five days, contacted
+people whose first contact was at least five days ago, researched companies
+from the latest completed match run, researched companies with a chosen
+contact and no recorded outreach, and people currently in Replied. The match
+group reads `save_matches` output through the latest user-owned completed
+run. These are server-filtered, user-scoped queries; fetching the oldest page
+of all companies and filtering in the browser would miss valid follow-ups.
+`GET /api/people/overview` provides independent stage and contacted counts.
+The company and people list endpoints accept the date and contact/source
+filters that Overview's See all links need, keeping their paginated totals
+exact. A Replied stage is not an unread marker; the UI must not claim to know
+whether a reply has already been reviewed.
+
+In the frontend, `useOverviewResource` loads stats, actions, and people
+independently, refreshes on focus, and keeps the last successful data visible
+while retrying. The first-run checklist derives state from the existing
+profile and connection hooks plus the stats response, without browser
+storage. `ui/StatTile`, `ui/ChartCard`, and `ui/PipelineBar` are presentational;
+chart colors and tooltip styles live in `lib/chart-theme.ts`, while the
+active-company stage definition lives in `lib/pipeline-metrics.ts`.
+
 ### Frontend structure
 
 Two-tier components: `ui/` primitives know nothing about the API or app
