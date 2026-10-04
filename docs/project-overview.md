@@ -464,6 +464,13 @@ discovery yet, see §4) and runs in two stages inside
   still working (and still saving) 30+ seconds later. `DashboardHeader`
   shows a small "Researching…" pill from any page while something is
   pending.
+- **The Research page reloads saved history from Postgres.**
+  `GET /api/companies/research/history` returns the latest saved
+  `research_runs` row per company for the signed-in user, ordered newest
+  first with offset and limit. The page loads 20 entries initially and 10
+  more per request. Retries replace the company's saved run and visible row;
+  older run records are removed. In-flight progress remains session-local
+  and is not reconstructed after a refresh.
 - **`CompanyDetail` is read straight from the ORM row, not round-tripped
   through a dict rebuild** — validating a model from `some_model.model_dump()`
   loses any field that only reads via a `validation_alias`, which is exactly
@@ -803,16 +810,13 @@ closed`, with `rejected` as the other terminal state).
   `components/ui/StatusBadge.tsx`. The first two share one Python constant;
   the frontend one is separate and has to be changed alongside them if the
   stage list ever changes.
-- Saving a company and recording the research run that produced it happen in
-  one transaction (`upsert_company` plus `insert_research_run`, committed
-  once) — a company can never exist in this schema without the run that
-  created it.
-- **Research history is per-user, in-process memory, not a table.** It's
-  correctly scoped per user (an earlier version of this leaked across users
-  and was fixed), but it's still wrong under more than one worker and still
-  empties on restart. The Research page no longer reads from it — it shows
-  the current session's runs directly — which is why moving it onto Postgres
-  isn't a priority independent of arq (§4, §5).
+- Saving a company and recording its latest research run happen in one
+  transaction (`upsert_company` plus `upsert_research_run`, committed once).
+  A unique `(user_id, company_id)` constraint keeps one saved run per
+  company; each retry replaces its dossier, outcome, and timestamp.
+- **Legacy research history is per-user, in-process memory.** It empties on
+  restart and is not used by the Research page. Saved history is read from
+  `research_runs` in Postgres through the user-scoped research history endpoint.
 
 ### Frontend structure
 
