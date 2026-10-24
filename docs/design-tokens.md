@@ -40,8 +40,10 @@ script sets nothing and `:root` gives night.
 Components read and change the theme only through `hooks/useTheme`
 (`preference`, `resolved`, `setPreference`). `ui/ThemeToggle` is the
 controlled Light/Dark/System segmented control (`value`, `onChange`,
-`compact`); `composed/dashboard/ThemeMenu` is the header's dropdown version.
-Both share `THEME_OPTIONS` from `ui/ThemeToggle`.
+`compact`); `composed/ThemeControl` wires it to `useTheme` and is the one
+every screen renders (landing nav and menu, auth, onboarding, Settings).
+`composed/dashboard/ThemeMenu` is the app header's dropdown version. Both
+share `THEME_OPTIONS` from `ui/ThemeToggle`.
 
 ## 2. Color
 
@@ -76,13 +78,26 @@ resolve to in both themes.
 | `--color-on-amber` | `#2B211D` | `#2B211D` | Text on amber; fixed so it never flips light. |
 | `--color-scrim` | `#080605` | `#6A605B` | Modal/drawer backdrop, used at 50%. |
 | `--color-chalk` | `#FFFFFF` | `#FFFFFF` | Fixed white: monogram letters and the tile behind company logos. |
+| `--color-hero-shade` | `#0E0C0B` | `#0E0C0B` | Fixed dark at the far corner of a company's tinted band (`ui/TintBand`), so chalk text on it clears AA in both themes. |
 | `--color-monogram-1…6` | fixed | fixed | Company monogram fills (teal, slate, violet, brick, umber, forest). Chalk on each clears AA. |
 | `--color-node` / `-node-fit` / `-node-core` | warm white / amber / cream | umber / deep amber / deep amber | `NodeField` canvas colours. |
 
-**Semantic aliases** still in use: `--color-text-primary` (ink),
-`--color-text-secondary` (ink-muted), `--color-error` (muted-rose),
-`--color-error-subtle`. Unused aliases (`bg`, `border`, `accent-*`) were
-removed.
+**Semantic aliases** still in use: `--color-error` (muted-rose) and
+`--color-error-subtle`. App code says `error` for error states; `muted-rose`
+is left to `ui/Badge`'s rose tone.
+
+**Translucent surfaces** carry their own alpha, like the glows, and are
+exposed as background colours only:
+
+| Token | Night | Daylight | Tailwind | Use |
+|---|---|---|---|---|
+| `--surface-lane` | warm white 2.8% | ink 3.5% | `bg-lane` | Pipeline and People board columns. |
+| `--surface-panel` | `surface` | `surface-raised` | `bg-panel` | The auth screens' node-field panel. |
+| `--surface-panel-chip` | `surface-raised` | `surface` | `bg-panel-chip` | The event chips on that panel. |
+
+The panel pair swaps by theme so the chips always sit one step lighter than
+the panel: raised chips on a dark card at night, white chips on a cream card
+by day.
 
 **Contrast.** Every text/background pair the UI uses clears WCAG AA (4.5:1)
 in both themes, including ink-faint on surface-raised (4.6 night, 4.6 day),
@@ -123,7 +138,14 @@ Card and modal titles use `tracking-heading` (`-0.025em`).
 | `--text-2xl` | 28px | 1.25 | Card and modal titles |
 | `--text-3xl` | 36px | 1.15 | Section headings |
 | `--text-4xl` | 48px | 1.1 | Page headings |
-| `--text-hero` | 42–86px | 0.98 | Landing hero only |
+| `--text-title` | 40–66px | 0.98 | Every page heading: dashboard pages, auth, onboarding |
+| `--text-section` | 38–72px | 0.98 | Landing section heads and big stats |
+| `--text-chapter` | 40–100px | 0.98 | Pinned story chapter titles |
+| `--text-chapter-xl` | 88–230px | 0.9 | The story's first chapter ("You.") |
+| `--text-hero` | 42–86px | 0.98 | Landing hero and final call to action |
+
+The display sizes are fluid `clamp()` values, kept apart from the fixed
+reading scale so product UI can't drift into them by accident.
 
 | Weight token | Value | Use |
 |---|---|---|
@@ -132,11 +154,29 @@ Card and modal titles use `tracking-heading` (`-0.025em`).
 | `--font-weight-sans-semibold` | 600 | Labels, headings, tabs, menu items. |
 | `--font-weight-sans-bold` | 700 | Buttons and badges. |
 
-## 4. Spacing
+## 4. Spacing and layout
 
 Tailwind's default 4px scale, inherited without an override. tokens.css
-keeps only `--space-2` and `--space-3`, the two values raw CSS in
-`globals.css` actually reads; add another here the day raw CSS needs it.
+adds only what the scale can't say:
+
+- `--space-page` (`px-page`): the side gutter of every page, header and
+  footer. 20px on a 360px phone, growing with the viewport to 40px.
+- Fixed sizes, each with a name: `--size-chart` (`h-chart`, Overview
+  charts), `--size-console` (`h-console`, the landing console),
+  `--size-wall` (`h-wall`, the testimonial wall), `--size-story-track`
+  (`h-story-track`, the pinned story's scroll length), `--size-bleed`
+  (`w-bleed`, glows wider than the viewport), `--size-bubble`,
+  `--size-drawer`, `--size-popover` (`max-w-*`).
+- Grid templates (`--grid-*`, Tailwind `grid-cols-*` / `grid-rows-story`):
+  `main-aside`, `footer`, `console`, `story`, `label-value(-wide)`,
+  `sources(-wide)`, `meter`, `checklist`.
+
+Components never write an arbitrary Tailwind value (`h-[..]`, `text-[..]`,
+`grid-cols-[..]`); if a layout needs a number, it gets a name here first.
+`globals.css` holds the few raw-CSS utilities with no Tailwind equivalent:
+`mask-fade-y` / `mask-fade-x` (edge fades on scrolling strips) and
+`scrollbar-none`. `tailwind.config.ts` adds one variant, `short:` (viewport
+height up to 760px), used by the pinned story.
 
 ## 5. Radius and elevation: the card system
 
@@ -145,14 +185,15 @@ separated from the page by layered shadow alone. Anything inside a card
 (a summary box, a list row, an option card) is a nested card: `surface-raised`
 fill, smaller radius, usually no shadow. Interactive cards lift 2px and take
 the hover shadow. `ui/Card` implements all three (`variant`: `default`,
-`nested`, `interactive`).
+`nested`, `interactive`). Card padding is `sm` 16px, `md` (default) 20px on
+phones and 24px from `sm` up, `lg` 24/32px; `composed/dashboard/DashboardPanel`
+(a titled card) uses the default, so every app card has the same inset.
 
 | Token | Value | Use |
 |---|---|---|
 | `--radius-sm` | 8px | Tags inside inputs. |
 | `--radius-nest` | 10px | Nested cards, inputs, menu items, monogram tiles. |
-| `--radius-card` | 14px | Cards, modals, menus, drawers. Tailwind `rounded-card`; `rounded-md` is the same radius. |
-| `--radius-lg` | 20px | Large legacy surfaces still on it. |
+| `--radius-card` | 14px | Cards, modals, menus, drawers. Tailwind `rounded-card`. |
 | `--radius-full` | 999px | Buttons, badges, segmented controls, pills. |
 
 Shadows are pure black at night (higher alpha, because a dark card on a dark
@@ -187,7 +228,21 @@ into the page.
   pills on a tone's subtle fill; stage badges add a dot. Tones: neutral,
   teal, success, warning, rose, amber.
 - **Menus, modals, drawers**: solid `surface`, `rounded-card`,
-  `shadow-pop`, no border, a short pop-in.
+  `shadow-pop`, no border, a short pop-in. `ui/Menu`'s trigger has a `size`:
+  `sm` (32px, inside cards), `md` and `icon` (40px, the app header, matching
+  `IconButton`).
+- **Monograms**: `ui/Avatar` (a person's initials, round) and
+  `ui/CompanyLogo` (a logo on a chalk tile, or the domain's initial) share
+  one hash, `monogramFill` in `ui/monogram.ts`, so the same name or domain
+  gets the same colour everywhere, and one `size` scale: `xs` 24, `sm` 32,
+  `md` 40, `lg` 48, `xl` 64px. `ui/TintBand` is the company-coloured band
+  behind the dossier header and company cards, on the same hash.
+- **Progress**: `ui/ProgressBar` (`value` 0 to 1, a tone, `thick`, `pulse`)
+  is every bar in the app: profile strength, phase segments, the funnel.
+- **Messages**: `ui/Notice` is an inline message after an action (an error
+  is an alert, anything else a status; `boxed` tints it). A whole page with
+  nothing to show uses `composed/dashboard/PageNotice`. Inline links in
+  running text are `ui/TextLink`.
 
 ## 7. Motion
 
@@ -217,14 +272,17 @@ pauses off-screen and in hidden tabs, and caps the device pixel ratio at 2.
 
 ## 8. Icons
 
-`inroad-web/components/ui/Icons.tsx` holds a small set of hand-drawn icons
-on a 16-unit grid with `currentColor` stroke, so an icon always matches the
-row it sits in. They predate `lucide-react` and are not being migrated.
-
-For any new icon, use [`lucide-react`](https://lucide.dev) with
-`strokeWidth={1.5}` and size via `className="h-4 w-4"`, so it matches the
-hand-drawn set. Only hand-draw a new icon when Lucide has no reasonable
-match.
+Every icon is hand-drawn inline SVG in `inroad-web/components/ui/icons/`,
+imported from `@/components/ui/Icons`. There is no icon library dependency.
+Each icon is a component drawn on a 16- or 24-unit grid with a
+`currentColor` stroke, so it takes the colour of the text it sits in, and
+the stroke scales with the grid so both render the same 1.5px line at the
+default `h-4 w-4`. Pass `className` to size one differently (`h-3.5 w-3.5`
+in chips). App icons live in `app-icons.tsx`, the rest (spark, mail,
+LinkedIn, send, key, lock, list and the landing's line icons) in
+`line-icons.tsx`. A new icon goes in one of those two files, drawn to the
+same grid and stroke. The only other inline SVG is artwork, not icons: the
+logo, Google's mark, and the landing's fit ring, sparkline and demo cursor.
 
 The Inroad logo (`ui/Logo.tsx`, `app/icon.svg`) is unchanged artwork; the
 wordmark is DM Sans 600 with `tracking-heading`.
