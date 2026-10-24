@@ -6,6 +6,25 @@
 decision is accepted, fold it into `project-overview.md` per `CLAUDE.md`. This file is the plan,
 `project-overview.md` stays the record of what exists.
 
+> **Status note, 2026-10-24.** Part of the service split in §12–§13 now exists, locally only (nothing
+> deployed). Current state: `docs/architecture/system-architecture.md`; detail and open gaps:
+> `docs/architecture/sourcing-migration.md`.
+>
+> - **Exists:** `inroad-sourcing` (B) as its own repo, FastAPI + arq worker: company discovery
+>   (matching Stage A), crawling, Olostep gap-fill, LLM extraction with evidence (Gemini or Anthropic),
+>   ATS boards, public people, first-party signals, freshness reuse. It owns the `sourcing` Postgres
+>   schema with its own Alembic migrations, holds no user data, and is called only by `inroad-api`
+>   with short-lived Ed25519 service JWTs (`aud` = the callee, as §13.4 proposed). `inroad-api` runs
+>   research and matching as arq jobs that call sourcing; ranking (Stage B), enrichment and all user
+>   data stay in the API. The web talks only to the API.
+> - **Reserved, not built:** `inroad-intelligence` (the plan's `inroad-intel`, C). Nothing built for
+>   `inroad-engage`, the edge, desktop or extension either.
+> - **Differs from this plan:** separate repos, not the §13.2 monorepo; no `packages/` and no shared
+>   `BaseLLMProvider` package (D3 not done) — sourcing has its own budgeted extraction provider
+>   interface; no outbox/Redis Streams events, service calls are synchronous HTTP with polling; no
+>   object storage. Locally the two schemas live in separate databases in one Postgres container.
+> - The §1 baseline is as of 2026-09-24: company research no longer runs inline.
+
 ---
 
 ## Contents
@@ -699,7 +718,8 @@ flowchart LR
 4. **Contracts first.** OpenAPI for sync APIs (already how the web client is generated). JSON Schema
    for events in `packages/contracts/`. Breaking changes need a new version.
 5. **One LLM interface everywhere.** `BaseLLMProvider` moves into `packages/inroad-common/` (D3). No
-   service talks to a model SDK directly.
+   service talks to a model SDK directly. *(Status 2026-10-24: not done. `inroad-sourcing` has its own
+   extraction provider interface; see the status note at the top.)*
 6. **The existing layer rules apply inside every Python service** (`routers/ services/ pipelines/
    schemas/ db/ core/`) and the existing `user_id` rule applies to every user-data table in every
    schema.
@@ -722,6 +742,9 @@ Frontend (`inroad-web`) is shared: each owner ships the UI for their own feature
 `ui/` primitives and the generated client. One person reviews design each sprint, on rotation.
 
 ### 13.2 Repo layout (proposal, D2)
+
+*(Status 2026-10-24: not adopted. The services are separate sibling repos (`inroad-api`,
+`inroad-sourcing`, `inroad-web`, `inroad-docs`, reserved `inroad-intelligence`), no `packages/`.)*
 
 ```
 Inroad/

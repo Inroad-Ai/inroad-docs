@@ -10,18 +10,31 @@ rules.
 Inroad. A platform for people job hunting who have decided the job board is a
 dead end: build a profile once, and the platform finds companies that fit,
 researches each one properly, and drafts outreach that sounds like a real
-person did the homework. Three repos, under the `Inroad-Ai` GitHub org:
+person did the homework. Five repos, under the `Inroad-Ai` GitHub org:
 
-- `inroad-api` — FastAPI backend
-- `inroad-web` — Next.js frontend (App Router)
+- `inroad-api` — FastAPI backend plus its arq worker: users, auth, profile
+  and resume, personalized workflows (matching and ranking, saved companies,
+  outreach, Gmail, Apollo/Hunter enrichment). The only API the web calls.
+- `inroad-web` — Next.js frontend (App Router). Talks only to `inroad-api`.
+- `inroad-sourcing` — FastAPI service plus its arq worker that reads the
+  outside world: company discovery, crawling, Olostep, LLM extraction with
+  evidence, ATS job boards, public people, news and signals. Owns the
+  `sourcing` Postgres schema with its own Alembic migrations. Never holds
+  user data. Called only by `inroad-api`, with an Ed25519 service token.
+- `inroad-intelligence` — reserved for scoring and learning; nothing built.
 - `inroad-docs` — this repo: rules, architecture docs, local full-stack setup
 
-This repo holds no application code, and no repo-specific tooling. Its job
-is to be the shared source of truth the other two repos' own `CLAUDE.md`
-copies point back to: architecture rationale, code standards, and process
-that applies across all three repos. Anything specific to one repo (CI,
-pre-commit hooks, `docker-compose.yml`, the malware scanner, PR templates)
-lives in that repo instead, not here.
+This repo holds no application code. Its job is to be the shared source of
+truth the other repos' own `CLAUDE.md` copies point back to: architecture
+rationale, code standards, and process that applies across all of them.
+Anything specific to one repo (CI, pre-commit hooks, `docker-compose.yml`,
+the malware scanner, PR templates) lives in that repo instead, not here.
+
+`docs/architecture/system-architecture.md` is the current-state reference
+for how the services fit together: who owns what, how a request moves
+through them, where data lives, and the service-token boundary.
+`docs/architecture/sourcing-migration.md` has the migration detail, flags
+and open gaps.
 
 Reference `docs/project-overview.md` for the full architecture rationale,
 including why each piece of the stack was chosen over its alternatives. This
@@ -30,7 +43,7 @@ file is the enforceable rules version of that doc. If the two ever disagree,
 one is more convenient.
 
 `docs/code-standards.md` holds the code-level standards: KISS/DRY/YAGNI, one
-file one job, the five-layer backend split, pipeline node and arq job
+file one job, the six-layer backend split, pipeline node and arq job
 conventions, hooks and utils organization, naming, error handling, types,
 pagination, and the checklist to run before calling anything done. Read it
 before writing any code, not just at the start of the project, before every
@@ -43,10 +56,10 @@ Don't start a second piece of work before the current one is committed and
 passing its tests.
 
 `project-overview.md` is the project's memory across sessions, not a
-one-time planning doc. If a session in `inroad-api` or `inroad-web` makes a
-real architectural decision, adds a table, changes an API shape, picks a
-library that wasn't already listed, that gets written back into this repo's
-`project-overview.md` before the session ends. An undocumented decision did
+one-time planning doc. If a session in `inroad-api`, `inroad-web` or
+`inroad-sourcing` makes a real architectural decision, adds a table,
+changes an API shape, picks a library that wasn't already listed, that gets
+written back into this repo's `project-overview.md` before the session ends. An undocumented decision did
 not happen as far as the next session is concerned. Don't let the document
 drift stale while the code moves on.
 
@@ -59,12 +72,16 @@ silently is not.
 
 | Repo | Purpose | Notes |
 |---|---|---|
-| `inroad-api` | FastAPI backend | Six-layer structure applies, see Architecture rules below |
-| `inroad-web` | Next.js frontend | Two-tier component structure applies |
-| `inroad-docs` (this repo) | Rules, docs, local compose setup | No application code lives here |
-| `inroad-api`'s `alembic/versions/` | All schema changes, as files | Never edit schema directly against the database, and `Base.metadata.create_all` is never called anywhere, migrations are the only path |
+| `inroad-api` | FastAPI backend + arq worker, users and personalized workflows | Six-layer structure applies, see Architecture rules below. The only API the web calls |
+| `inroad-web` | Next.js frontend | Two-tier component structure applies. Talks only to `inroad-api` |
+| `inroad-sourcing` | FastAPI service + arq worker for public company data | Same layer split (`api/` in place of `routers/`), see its own `CLAUDE.md`. Owns the `sourcing` schema, holds no user data, called only by `inroad-api` with a service token |
+| `inroad-intelligence` | Reserved | Nothing built yet |
+| `inroad-docs` (this repo) | Rules, docs, local full-stack setup (`local/`) | No application code lives here |
+| `inroad-api`'s `alembic/versions/` | All `inroad-api` schema changes, as files | Never edit schema directly against the database, and `Base.metadata.create_all` is never called anywhere, migrations are the only path |
+| `inroad-sourcing`'s `alembic/versions/` | All `sourcing` schema changes, as files | Same rule. Its migrations touch only the `sourcing` schema, never another service's |
+| `docs/architecture/` (this repo) | `system-architecture.md` (current state), `sourcing-migration.md` (migration detail, flags, gaps) | Read before changing anything that crosses a service boundary |
 | `docs/` (this repo) | Project overview, code standards, design tokens, any other reference material | Read before writing code that touches architecture or design |
-| `CLAUDE.md` | This file | Canonical copy lives here; `inroad-api` and `inroad-web` each carry their own repo-scoped copy that must stay consistent with this one |
+| `CLAUDE.md` | This file | Canonical copy lives here; `inroad-api`, `inroad-web` and `inroad-sourcing` each carry their own repo-scoped copy that must stay consistent with this one |
 
 ## Architecture rules, non-negotiable
 
@@ -108,16 +125,22 @@ around it with a one-off value.
 ## Database rules
 
 - PostgreSQL only, accessed through SQLAlchemy 2.0 async plus asyncpg.
-- Every schema change is a migration file in `inroad-api`'s
-  `alembic/versions/`, committed to git. Never a manual change against the
-  database, and `Base.metadata.create_all` is never called anywhere,
+- Every schema change is a migration file in the owning repo's
+  `alembic/versions/` (`inroad-api` for its tables, `inroad-sourcing` for
+  the `sourcing` schema), committed to git. Never a manual change against
+  the database, and `Base.metadata.create_all` is never called anywhere,
   migrations are the only path from empty schema to current schema.
-- Every table holding user data has a non-nullable `user_id` column from its
-  first migration, not added later.
+- Each service reads and writes only its own tables. No cross-service
+  foreign keys, and no service reads another's tables for convenience;
+  data crosses a service boundary only through that service's API.
+- Every `inroad-api` table holding user data has a non-nullable `user_id`
+  column from its first migration, not added later. `sourcing` tables hold
+  public company data only and have no `user_id`: no resume, profile text,
+  saved companies or per-user enrichment ever goes there.
 - There is no Row Level Security backstop in this architecture. The
   database itself does not enforce who can read what, the service and db
-  layers do. That means every query in `db/` against a user-data table
-  filters by `user_id` explicitly, with no exceptions. A query missing that
+  layers do. That means every query in `inroad-api`'s `db/` against a
+  user-data table filters by `user_id` explicitly, with no exceptions. A query missing that
   filter is a security bug, not a style issue, treat it as one in review.
 - `research_runs`, `pipeline_runs`, and `pipeline_steps` exist from the
   first migration that needs a background job, not added after the fact.
@@ -129,15 +152,27 @@ around it with a one-off value.
 - The JWT signing secret and the Fernet encryption key are two independent
   secrets, generated separately. Never derive one from the other. A leak of
   one must not compromise the other.
+- The Ed25519 service-token signing key (`inroad-api` signs, `inroad-sourcing`
+  verifies) is a third independent secret. Only `inroad-api` holds the
+  private key; `inroad-sourcing` holds only public keys
+  (`SERVICE_AUTH_TRUSTED_ISSUERS`).
 - Real secrets live in `.env` only, never committed. See "What's tracked vs
   local only" below.
 
 ## LLM and pipeline rules
 
-- One interface, `BaseLLMProvider`, for all model calls. Any LangGraph node
-  that needs a model call goes through it. Never call the OpenAI or
-  Anthropic SDKs directly from a node or a service, that's how a codebase
-  ends up with two generations of client code doing the same job.
+- Within `inroad-api`, one interface, `BaseLLMProvider`, for all model
+  calls (resume parsing, outreach drafts, and the legacy research and
+  match-discovery paths). Any LangGraph node that needs a model call goes
+  through it. Never call the OpenAI or Anthropic SDKs directly from a node
+  or a service, that's how a codebase ends up with two generations of
+  client code doing the same job.
+- Research extraction LLM calls live in `inroad-sourcing`, behind its own
+  provider interface (`StructuredLLMProvider`, Gemini or Anthropic via
+  `LLM_PROVIDER`). Every billable request there, retries included, is
+  reserved against the run's `LLMCallBudget` before it is sent, with
+  per-request token caps. The sourcing-backed research path makes no model
+  call in `inroad-api`. See `docs/llm-providers-flow.md`.
 - Retries on LLM calls go through tenacity with exponential backoff, not a
   hand-rolled retry loop.
 - Long-running pipeline work (research, outreach drafting) runs as an arq
@@ -183,8 +218,9 @@ Still out of scope until a specific, evidenced reason says otherwise:
 step-level workflow durability tools (Inngest, Temporal, or a hand-rolled
 per-step retry system beyond what arq's job-level retry gives you), Apache
 Tika or any second resume-parsing path, a second LLM client implementation
-alongside `BaseLLMProvider`, self-hosted infrastructure of any kind
-(database, Redis, object storage), multi-mailbox or shared email-sending
+alongside `BaseLLMProvider` in `inroad-api` (sourcing's extraction
+providers are its own, see LLM and pipeline rules), self-hosted
+infrastructure of any kind (database, Redis, object storage), multi-mailbox or shared email-sending
 infrastructure beyond a single user's own Gmail OAuth connection, a tracing
 stack beyond structured logging plus the `pipeline_runs` / `pipeline_steps`
 tables, splitting `inroad-web`'s marketing route group into its own repo.
@@ -208,28 +244,32 @@ suite.
 
 If you changed backend code (in `inroad-api`), confirm `/openapi.json` still
 reflects reality, it's what the frontend's typed client is generated from.
+If you changed the sourcing research result (dossier v2), update the shared
+contract fixture in both `inroad-sourcing/tests/contract/` and
+`inroad-api/tests/contract/` together.
 If you changed frontend code (in `inroad-web`), confirm `next build`
 succeeds with zero broken imports before committing.
 
 ## What's tracked vs local only
 
 Tracked in git, every one of these must exist in the right repo:
-- All source code in `inroad-api`'s `app/`, and `inroad-web`'s `app/`,
-  `components/`, `lib/`, `styles/`
-- `inroad-api`'s `alembic/versions/` (every migration file, always)
-- This repo's `docs/`
-- `.env.example` in both `inroad-api` and `inroad-web` (the template, with
-  placeholder values, never real secrets)
-- `Dockerfile` and `docker-compose.yml` (both in `inroad-api`), `inroad-api`'s
-  `pyproject.toml` and `uv.lock`, `package.json`, `pnpm-lock.yaml`, config
+- All source code in `inroad-api`'s and `inroad-sourcing`'s `app/`, and
+  `inroad-web`'s `app/`, `components/`, `lib/`, `styles/`
+- `inroad-api`'s and `inroad-sourcing`'s `alembic/versions/` (every
+  migration file, always)
+- This repo's `docs/` and `local/`
+- `.env.example` in `inroad-api`, `inroad-sourcing` and `inroad-web` (the
+  template, with placeholder values, never real secrets)
+- `Dockerfile` and `docker-compose.yml` (in `inroad-api` and
+  `inroad-sourcing`), their `pyproject.toml` and `uv.lock`, `package.json`, `pnpm-lock.yaml`, config
   files (`tailwind.config.ts`, `next.config.js`, `pytest.ini`,
   `alembic.ini`, etc) in their respective repos
 - `CLAUDE.md`, `README.md` in every repo
 
-Never tracked, local only, confirm these are in `.gitignore` in both
-`inroad-api` and `inroad-web` before the first commit:
+Never tracked, local only, confirm these are in `.gitignore` in
+`inroad-api`, `inroad-sourcing` and `inroad-web` before the first commit:
 - `.env` (the real one, with real values, actual secrets)
-- `.venv/`, `__pycache__/`, `.pytest_cache/` (inroad-api)
+- `.venv/`, `__pycache__/`, `.pytest_cache/` (inroad-api, inroad-sourcing)
 - `node_modules/`, `.next/` (inroad-web)
 - Any generated file that gets rebuilt from source, `lib/api-client/`
   generated output can go either way, decide once and be consistent, but if
@@ -237,7 +277,7 @@ Never tracked, local only, confirm these are in `.gitignore` in both
   backend schema changes, don't let a stale generated client sit in git
   while the source of truth has moved on
 
-Before the first commit in any of the three repos, run `git status` and
+Before the first commit in any repo, run `git status` and
 confirm nothing in the "never tracked" list above shows up as staged. If
 `.env` ever gets accidentally committed, that's not something to fix with a
 follow-up commit, the secret is already in git history at that point, flag

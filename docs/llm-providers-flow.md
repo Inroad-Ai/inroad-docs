@@ -1,12 +1,69 @@
 # LLM providers, engineering flow
 
-Quick-reference for `app/core/llm/`. Every model call in the app goes
-through one interface, `BaseLLMProvider.generate_structured(prompt, schema)`,
-no matter which of the five providers is actually configured. This doc is
-the flow, not the full rationale, see `project-overview.md`'s "The LLM
-provider layer" section for the why behind each decision.
+Model calls happen in two services, each with its own provider interface and
+no runtime import between them. This doc is the flow, not the full
+rationale, see `project-overview.md`'s "The LLM provider layer" section for
+the why behind each decision, and `architecture/system-architecture.md` for
+where each service sits.
 
-## Design patterns actually in play
+## Where LLM calls happen
+
+| Service | Interface | Providers | Used for |
+|---|---|---|---|
+| `inroad-sourcing` | `StructuredLLMProvider` (`app/domain/llm.py`), implemented in `app/llm/` | Gemini, Anthropic | Research extraction: company profile, products, leadership, engineering, hiring, every fact backed by a quote verified against the page |
+| `inroad-api` | `BaseLLMProvider` (`app/core/llm/`) | ModelScope, Groq, OpenAI, Gemini, Claude | Resume parsing, outreach drafts, and the legacy research and match-discovery paths (`INROAD_RESEARCH_BACKEND=legacy`, `INROAD_MATCH_DISCOVERY_BACKEND=legacy`) only |
+
+On the default sourcing backends, `inroad-api` makes no model call for
+research or matching: it does not even build a provider for them
+(`get_research_llm_provider()` in `routers/companies.py`,
+`_provider_if_needed()` in `jobs/match_companies.py`). Matching Stage B
+ranking is deterministic, no LLM.
+
+## inroad-sourcing: research extraction
+
+- **Selection.** `LLM_PROVIDER=gemini|anthropic` (code default `anthropic`;
+  tests pin `anthropic` and blank both keys). Gemini needs `GEMINI_MODEL`
+  set (no default; use a model the key is confirmed to work with) and
+  optionally one thinking control, `GEMINI_THINKING_LEVEL` or
+  `GEMINI_THINKING_BUDGET`. Anthropic uses `ANTHROPIC_MODEL`. Only the
+  selected provider is built, so only its key is needed
+  (`_extraction_provider()` in `app/jobs/research_company.py`).
+- **Budget.** One `LLMCallBudget` per run, shared by every extraction task.
+  `reserve()` runs before every request, retries included, so every billable
+  request counts and a refused call is never sent. `max_calls` comes from
+  the run's `ResearchLimits` (default: every task the extraction policy could
+  make times its max attempts). Past the ceiling, calls fail with
+  `LLMBudgetExceededError`.
+- **Per-request token caps.** `LLM_MAX_OUTPUT_TOKENS` (default 4096) on
+  every request; Gemini counts thinking tokens against it.
+  `LLM_MAX_INPUT_TOKENS` (default 8192) is checked by the Gemini provider
+  before sending (`LLMInputTooLargeError`, never sent, never billed); the
+  Anthropic provider bounds input by extraction chunk size only. A Gemini
+  response whose reported counts exceed either cap stops the run's budget,
+  so the run makes no further calls.
+- **Retries.** tenacity is the only retry layer (SDK retries off), at most
+  `ExtractionPolicy.max_attempts` (3) per task. Truncation is never retried,
+  and neither is a Gemini blocked prompt or answer
+  (`LLMBlockedResponseError`).
+- **Prompt boundary.** `generate_structured(system_prompt=, source_data=,
+  schema=)`: untrusted page text goes only into the user turn, never the
+  system role.
+- **Accounting.** The run's stored `llm_calls` and token counts come from the
+  budget (every billed request), with `llm_retries`, `llm_tasks_succeeded`,
+  `llm_tasks_not_sent` and `usage_source=provider_budget`. See
+  `architecture/sourcing-migration.md` section 6.
+- Known gap: the budget is per claim attempt, not per run (section 13 of
+  `sourcing-migration.md`).
+
+## inroad-api: `BaseLLMProvider`
+
+Quick-reference for `inroad-api`'s `app/core/llm/`. Every model call in the
+API goes through one interface,
+`BaseLLMProvider.generate_structured(prompt, schema)`, no matter which of
+the five providers is configured (`LLM_PROVIDER`, default `modelscope`).
+The rest of this doc covers this interface.
+
+### Design patterns actually in play
 
 - **Strategy.** `BaseLLMProvider` is the interface, each of the five
   providers is an interchangeable implementation, and `get_llm_provider()`
@@ -25,7 +82,7 @@ provider layer" section for the why behind each decision.
   doesn't apply, mentioned only because it's a natural pattern to ask
   about for a retry-heavy system, this one just isn't shaped like that.
 
-## Files
+### Files
 
 | File | Role |
 |---|---|
@@ -38,7 +95,7 @@ provider layer" section for the why behind each decision.
 | `gemini_provider.py` | `GeminiProvider(BaseLLMProvider)`, standalone |
 | `claude_provider.py` | `ClaudeProvider(BaseLLMProvider)`, standalone |
 
-## The request/response/retry flow (all five providers, same shape)
+### The request/response/retry flow (all five providers, same shape)
 
 ```mermaid
 flowchart TD
@@ -69,7 +126,7 @@ value (a 429 usually does), wait exactly that long, capped at 8 seconds
 since this blocks a live request. Otherwise exponential backoff (~0.5s,
 ~1s, ~2s...).
 
-## Transient vs non-retryable, at a glance
+### Transient vs non-retryable, at a glance
 
 | Category | Examples | Retried? | Ends up as |
 |---|---|---|---|
@@ -84,7 +141,7 @@ since this blocks a live request. Otherwise exponential backoff (~0.5s,
 
 Max attempts: 3 total per call, everywhere.
 
-## The provider split, and why
+### The provider split, and why
 
 ```mermaid
 flowchart LR
@@ -114,7 +171,7 @@ to Groq/OpenAI's, but that's not a split `ChatCompletionProvider` was built
 to express, and only one provider needed it, not the three repeats the
 project's own standards call for before generalizing something.
 
-## Gotchas worth remembering
+### Gotchas worth remembering
 
 - **Hidden double-retry.** The Groq, ModelScope, OpenAI, and Anthropic SDKs
   retry internally by default, invisibly, underneath the tenacity

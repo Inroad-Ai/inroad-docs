@@ -55,10 +55,16 @@ sentence without using "and," split it.
 
 ## 2. Stay inside your layer
 
-Backend, six layers: `routers/` calls `services/`, `services/` calls
-`db/`, `pipelines/` holds the LangGraph graphs and nodes, `schemas/`
-defines shape, `core/` holds config, auth, logging, and the shared
-`BaseLLMProvider`.
+Backend (`inroad-api`), six layers: `routers/` calls `services/`,
+`services/` calls `db/`, `pipelines/` holds the LangGraph graphs and nodes,
+`schemas/` defines shape, `core/` holds config, auth, logging, and the
+shared `BaseLLMProvider`.
+
+`inroad-sourcing` uses the same split with `api/` for HTTP and no
+`pipelines/`: `api/` calls `services/`, which orchestrate pure components
+(`discovery/`, `crawl/`, `extraction/`, `ats/`, `signals/`); outbound site
+traffic goes only through `net/` (`SafeFetcher`), and SQL only through
+`db/`. Its own `CLAUDE.md` has the detail.
 
 - A router never talks to the database directly, and never awaits a
   pipeline run inline, it creates a job and returns.
@@ -120,8 +126,8 @@ trust git.
 
 Same for unused imports, unused variables, unused function parameters.
 If the linter flags it, fix it, don't suppress the warning. Backend:
-`ruff` (`inroad-api/pyproject.toml`). Frontend: `eslint`
-(`inroad-web/.eslintrc.json`). Both run automatically on commit
+`ruff` (`inroad-api/pyproject.toml`, `inroad-sourcing/pyproject.toml`).
+Frontend: `eslint` (`inroad-web/.eslintrc.json`). Both run automatically on commit
 (`.pre-commit-config.yaml`) and in CI, so a suppressed warning doesn't
 just annoy a reviewer, it fails the build.
 
@@ -135,8 +141,9 @@ Good: `MAX_RETRIES = 3` then `if retries > MAX_RETRIES`
 This applies to stage names, status strings, timeout values, model names,
 job queue names, anything that shows up more than once or would be
 unclear to someone reading it cold. Model names and provider identifiers
-belong in config, resolved through `BaseLLMProvider`, never a string
-literal typed into a node.
+belong in config, resolved through `BaseLLMProvider` (in `inroad-sourcing`,
+through its settings and extraction provider), never a string literal typed
+into a node.
 
 ## 7. Types are not optional
 
@@ -179,8 +186,9 @@ node with a parameter, not two.
 
 This applies especially hard to: API calls (use the generated typed
 client, always, never a second hand-written fetch), LLM calls (always
-through `BaseLLMProvider`, never a direct SDK call from inside a node or
-service, that's how a codebase ends up with two generations of client
+through `BaseLLMProvider` in `inroad-api`, or `inroad-sourcing`'s
+`StructuredLLMProvider` for research extraction, never a direct SDK call
+from inside a node or service, that's how a codebase ends up with two generations of client
 code doing the same job), styling (use existing tokens and components
 from `ui/`, don't hardcode a color or spacing value that already has a
 token), and state management patterns (match how the rest of the app
@@ -188,6 +196,10 @@ already handles loading/error/empty states, don't invent a new pattern
 per page).
 
 ## 10. Every user-data query is scoped by user_id, explicitly, every time
+
+This is `inroad-api`'s rule. `inroad-sourcing`'s tables hold public
+company data only and have no `user_id`; user data never goes there, and
+no table in either service has a foreign key into the other's.
 
 This architecture has no Row Level Security backstop. There is no
 database-level enforcement of who can read what row, Postgres will
@@ -254,7 +266,8 @@ Run through this, out loud, before reporting anything as finished:
 - Did I paginate anything that returns a list?
 - Are there any commented-out blocks or unused imports left behind?
 - Did I use the typed client for every API call, no raw fetch calls, and
-  `BaseLLMProvider` for every model call, no direct SDK calls?
+  `BaseLLMProvider` (or, in `inroad-sourcing`, `StructuredLLMProvider`) for
+  every model call, no direct SDK calls?
 - Does every new function, node, and component have real types, no
   `any`, no untyped dict, no bare state object passed between graph
   nodes?
