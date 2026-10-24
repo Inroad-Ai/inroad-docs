@@ -841,6 +841,15 @@ only way the frontend calls the backend — no hand-written `fetch()` calls.
 - Design tokens are declared once in `inroad-web/styles/tokens.css` and
   nowhere else — no component hardcodes a hex value, a pixel value, or a
   font declaration (`CLAUDE.md`, "Design tokens").
+- **The design system is Cinema** (`docs/design-tokens.md`): night-first
+  with a full daylight theme, soft-elevated cards (solid fill, no border,
+  layered shadow, 14px cards and 10px nested), DM Sans and DM Mono via
+  `next/font`. The theme applies on every route group: an inline script in
+  the root layout sets `data-theme` before first paint and
+  `composed/ThemeSync` keeps it current; the default for a user who never
+  chose is Dark. `ui/Card`, `ui/Eyebrow`, `ui/ThemeToggle` and
+  `ui/NodeField` (the canvas behind the story, auth and onboarding launch)
+  are the primitives Cinema added.
 - **The sidebar (`components/composed/dashboard/Sidebar.tsx`) is an icon
   rail with a hover/click flyout**, not an inline-nested list. A `NavGroup`
   entry (currently just "Pipeline", holding links to the Companies and
