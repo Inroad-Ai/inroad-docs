@@ -3,9 +3,16 @@
 What exists today, end to end, and how each piece actually works. This is a
 description of the code as it stands, not a plan. `project-overview.md` is
 the architectural memory and rationale; `code-standards.md` is the rules.
-This file is the map.
+This file is the map. `architecture/system-architecture.md` is the
+current-state reference with the diagrams (services, stores, sequence
+diagrams for research and matching, security boundaries); this walkthrough
+links to it rather than repeating them.
 
-Accurate as of `main`.
+Research, matching and the service split (§1-§4, §7, §13, §14, §17, §18)
+were updated 2026-10-24 to the local working trees after the move of public
+company research to `inroad-sourcing`. Other sections (auth, onboarding,
+companies, data model, LLM layer, testing) predate that and may lag the
+code in detail; `project-overview.md` wins where they disagree.
 
 ---
 
@@ -13,16 +20,18 @@ Accurate as of `main`.
 
 You are job hunting and have decided the job board is a dead end. You build a
 profile once. The platform finds companies that fit, researches each one
-properly (homepage, news, LinkedIn, who they're hiring), and eventually
-drafts outreach that reads like a person did the homework.
+properly (the company's own site, hiring boards, people, news), and drafts
+outreach that reads like a person did the homework.
 
-Built today: accounts, onboarding driven by a resume parse, the company
-research pipeline, and a saved companies pipeline with stages. Roles a
-research run finds are listed on the company's own dossier.
+Built today: accounts, onboarding driven by a resume parse, company research
+by domain (done by `inroad-sourcing`, saved per user by `inroad-api`),
+on-demand matching (Job Run), a saved companies pipeline with stages,
+contacts with their own stage, Apollo/Hunter enrichment on the user's own
+keys, and outreach drafts that can be written into or sent from the user's
+own Gmail.
 
-Not built yet: matching/discovery (pgvector), outreach drafting (LangGraph),
-outreach sending (Gmail OAuth per user), background jobs (arq/Redis).
-Research currently runs inline inside the HTTP request.
+Not built yet: scheduled matching, pgvector matching, Twitter DMs, a full
+record of sent mail. See `project-overview.md` §4.
 
 ---
 
@@ -47,23 +56,45 @@ Inroad/
 │   └── system-walkthrough.md this file
 ```
 
-`inroad-api/` (FastAPI backend) and `inroad-web/` (Next.js 14 App Router
-frontend) are separate sibling repos under the `Inroad-Ai` org, cloned next
-to this one for local dev. Folder paths below are relative to those repos,
-not this one.
+`inroad-api/` (FastAPI backend plus its arq worker), `inroad-web/` (Next.js
+14 App Router frontend) and `inroad-sourcing/` (FastAPI service plus its arq
+worker for public company data) are separate sibling repos under the
+`Inroad-Ai` org, cloned next to this one for local dev. `inroad-intelligence`
+is reserved and empty. Folder paths below are relative to those repos, not
+this one.
+
+Who talks to whom: the browser calls only `inroad-api`; `inroad-api` (its
+routers and its worker) calls `inroad-sourcing` with a service token;
+`inroad-sourcing` is the only service that crawls company sites and calls
+Olostep and the extraction LLM for research. Diagram:
+`architecture/system-architecture.md` §2.
 
 ### Backend layers (`inroad-api/app/`)
 
 | Layer | Rule | Contents |
 |---|---|---|
-| `routers/` | HTTP only. Parse, call a service, return. | auth, companies, profile, research, resume, health |
-| `services/` | Business logic, doesn't know FastAPI exists | research, companies, hiring, homepage, news, linkedin, synthesis, auth, auth_email, email, google_oauth, profile, resume_parse, olostep_client, `sources/` |
-| `schemas/` | Pydantic in/out models, one per boundary | auth, company, dossier, health, profile, resume |
-| `db/` | The only layer that touches Postgres | users, auth_tokens, profiles, companies, research_run, session, plus in-memory cache/history |
-| `models/` | SQLAlchemy 2.0 ORM tables | user, refresh_token, auth_token, profile, company, research_run |
-| `core/` | config, settings, logging, auth verify, security, errors, `llm/` | |
-| `utils/` | pure helpers | domain, http_client, resume_text |
-| `pipelines/`, `jobs/` | **exist as empty placeholders** — LangGraph and arq work hasn't started (§17) | |
+| `routers/` | HTTP only. Parse, call a service, return. | auth, companies, connections, health, outreach, people, profile, research, resume, settings |
+| `services/` | Business logic, doesn't know FastAPI exists | Sourcing path: `research_jobs` (the arq research job and progress log), `sourcing_research` (submit, wait, map dossier v2), `sourcing_client`, `match_discovery` (Stage A request, Stage B ranking). Per-user: companies, people_records, profile, resume_parse, outreach, outreach_gmail, auth, auth_email, email, google_oauth, settings, `connectors/` (Apollo, Hunter, Gmail, enrichment waterfall). Legacy research only: research, homepage, news, hiring, linkedin, people, synthesis, olostep_client, `sources/` |
+| `pipelines/` | LangGraph match graph | company_match_graph, build_search_queries, discover_candidates, research_candidate, save_matches, step_logging |
+| `jobs/` | arq | worker (`match_companies`, `complete_company_research`), match_companies |
+| `schemas/` | Pydantic in/out models, one per boundary | auth, company, connection, dossier, health, match, outreach, people, pipeline, profile, resume, settings, sourcing |
+| `db/` | The only layer that touches Postgres | users, auth_tokens, profiles, companies, people, connections, outreach, pipeline_run, pipeline_step, research_run, settings, session, plus in-memory cache/history (legacy research only) |
+| `models/` | SQLAlchemy 2.0 ORM tables | user, refresh_token, auth_token, profile, company, person, connection, outreach_draft, pipeline_run, pipeline_step, research_run, user_settings |
+| `core/` | config, settings, logging, auth verify, security, crypto, errors, arq_pool, service_tokens, `llm/` | |
+| `utils/` | pure helpers | domain, email_html, http_client, resume_text, safe_transport |
+
+### Sourcing layers (`inroad-sourcing/app/`)
+
+`api/` (HTTP: company_research, company_discovery, company_people,
+company_signals, health) → `services/` (orchestration: research_run,
+website_discovery, website_crawl, source_augmentation, extraction,
+research_dossier, job_ingestion, company_discovery, people and signal
+services) → pure components (`discovery/`, `crawl/`, `extraction/`, `ats/`,
+`signals/`, `people/`) → `net/` (`SafeFetcher`, the only outbound HTTP for
+site traffic) and `db/` (the only SQL, schema `sourcing`). `jobs/` holds
+the worker: `research_company`, `discover_companies`,
+`collect_company_people`, `collect_company_signals`, plus recovery crons.
+Details: `architecture/system-architecture.md` §7.
 
 ### Frontend tiers (`inroad-web/`)
 
@@ -86,9 +117,14 @@ PyJWT + bcrypt, tenacity, openai SDK (pointed at ModelScope) and groq.
 CSS custom properties, `openapi-fetch` + `openapi-typescript`, `jose` for
 Edge-runtime JWT verification, `recharts` for the Overview charts.
 
-**Infra:** Postgres 15 (docker-compose locally). Olostep as the rendering /
-search proxy for sources that block plain HTTP. Gmail API for transactional
-mail. No Redis, no worker, no object storage yet.
+**Infra:** Postgres 15 (one API database, one sourcing database with schema
+`sourcing`). Redis for both arq queues, the API's research progress logs,
+sourcing's per-caller quotas and provider caches. Two worker processes
+(api-worker, sourcing-worker). Olostep (called from sourcing) for gap-fill
+and discovery search. Gemini or Anthropic (from sourcing) for extraction.
+Gmail API for transactional mail and for a user's own drafts and sends. No
+object storage. Process and store diagram:
+`architecture/system-architecture.md` §3.
 
 **Enforcement:** `ruff` (lint + format, `inroad-api/pyproject.toml`) and
 `eslint` (`inroad-web/.eslintrc.json`), both run in a git pre-commit hook
@@ -115,8 +151,13 @@ flowchart TD
     G -->|yes| I[/overview/]
     H --> J[PUT /api/profile] --> I
     I --> K[/research — type a domain/]
-    K --> L[POST /api/companies/research]
-    L --> M[Dossier built, company upserted, run logged]
+    K --> L[POST /api/companies/research/stream]
+    L --> W[API worker job complete_company_research]
+    W --> S[inroad-sourcing research run, dossier v2, people, signals]
+    S --> M[Mapped, enriched with the user's keys, company upserted, run logged]
+    I --> J2[/research: Job Run/]
+    J2 --> MR[POST /api/companies/match: sourcing discovery, API ranking, research top N]
+    MR --> M
     M --> N[/companies, /companies/id, /companies/pipeline/]
 ```
 
@@ -133,10 +174,15 @@ Concretely:
 4. **Onboarding** — resume upload is step 2 of 11, deliberately before the
    identity questions, so every later screen is a correction rather than
    typing from nothing. One `PUT /api/profile` at the end.
-5. **Research** — type a domain on `/research`. One request runs the whole
-   pipeline and saves the result. The run is tracked in a React context so it
-   survives navigating away.
-6. **Companies** — table, per-company report page, and a Kanban pipeline board
+5. **Research** — type a domain on `/research`. The browser opens a progress
+   stream on the API; the API worker does the research through
+   `inroad-sourcing` and saves the result (§7). The run is tracked in a React
+   context so it survives navigating away, and the stream is re-opened if the
+   connection drops.
+6. **Matching**: Job Run on `/research` starts a match run: sourcing finds
+   candidate companies from a minimized request, the API ranks them against
+   the full profile and researches the top ones (§7, Matching).
+7. **Companies** — table, per-company report page, and a Kanban pipeline board
    with six stages. Open roles the research run found are listed on the
    company's own report page.
 
@@ -303,22 +349,194 @@ data must omit those fields rather than send empty values.
 
 ## 7. The research pipeline — the core of the system
 
-One endpoint does everything: `POST /api/companies/research?domain=…`.
 There is no preview step; entering a domain is what puts a company in your
-list. It runs **inline in the request** (typically 20-35s) — moving it onto
-arq is a known future step.
+list. By default (`INROAD_RESEARCH_BACKEND=sourcing`,
+`INROAD_RESEARCH_ORCHESTRATION=job`) a request moves through five
+processes: web → api → api-worker → sourcing-api → sourcing-worker, and the
+result comes back the same way. The sequence diagram is
+`architecture/system-architecture.md` §8; the steps below follow it.
+
+### 1. Web: start and follow the stream
+
+`lib/research-runs.tsx::startResearch(domain)` calls
+`streamResearchCompanyDomain` in `lib/api-client/client.ts`, which opens
+`POST /api/companies/research/stream?domain=…[&refresh=true]` with the user's
+access token and reads server-sent events. `phase` events set the run's
+phase; `source` events set per-source status for `homepage`, `hiring`,
+`news`, `people` (`done`, `failed`, `not_collected`); `complete` carries the
+saved company id; `error` ends the run. If the response carried
+`X-Inroad-Research-Resumable: 1` and the connection drops, the provider
+waits 3 s and re-opens the same stream (up to 6 attempts in total). A stream
+without that header is never re-opened.
+
+### 2. API: enqueue and replay
 
 ```
 normalize_domain("https://WWW.Stripe.com/pricing?x=1") → "stripe.com"
    ↓ 422 if not a usable domain
+research_jobs.start(redis, user_id, domain, refresh)
+   ↓ request_id = company-research:{domain}:{YYYYMMDDHH}   (refresh: …:refresh:{YYYYMMDDHH}{minute//10})
+   ↓ enqueue complete_company_research, job id research:{user}:{domain}:{request_id}
+research_jobs.follow(redis, ticket)
+   ↓ replays inroad:research:events:{user}:{domain}:{request_id} from index 0
+SSE to the browser, keep-alive every 10 s
+```
+
+The router does no research. arq's job id makes the enqueue idempotent: a
+second stream for the same user, domain and request id attaches to the
+existing job instead of starting one, and if a job for this domain is still
+queued or running it is reused even across an hour boundary. Because the
+log is replayed from the start, a reconnect, or a different API process
+after a restart, shows the whole run again and then waits for new events.
+`GET /api/companies/research/status?domain=` returns the user's latest state
+(`queued`, `running`, `complete`, `failed`, sourcing run id, company id) from
+`inroad:research:state:{user}:{domain}`. Both keys expire after 2 hours.
+
+### 3. API worker: `complete_company_research`
+
+`services/research_jobs.py`. One job per (user, domain, request id):
+
+1. Emits `gathering`, then calls `research_via_sourcing` with the job's
+   request id. The sourcing run id is written to the state hash as soon as
+   sourcing returns it.
+2. `SourcingClient.submit_research` → `POST /v1/company-research`
+   `{domain, request_id, max_age_seconds}` with a service JWT (scope
+   `research:collect`). `max_age_seconds` is 86400, or 0 on refresh.
+3. If submit hands back a run that has already failed with a retryable
+   code, it is re-offered once (`POST /{id}/retry`). The worker then polls
+   `GET /{id}` until the run is terminal. A run that ends failed raises, and
+   the job ends with `error`.
+4. `GET /{id}/dossier` (v2), mapped by `dossier_from_v2` (step 5 below).
+   `homepage` and `hiring` source events are emitted from the mapped
+   dossier.
+5. Signals (`/v1/company-signals/runs`) and people
+   (`/v1/company-people/runs`) runs start in parallel, each waited on up to
+   180 s. Either one failing marks only that source; a collector that is
+   turned off (503 with a `*_disabled` code) or a company that opted out of
+   people listing is `not_collected`. `news` and `people` source events
+   follow.
+6. Emits `creating_brief`, resolves the user's Apollo/Hunter credentials,
+   applies the enrichment overlay to people missing contact details
+   (`apply_caller_enrichment`), emits `saving`, and calls
+   `companies.save_research_result` (Persistence, below).
+7. Writes `complete` with the company id to the state hash and the log. Any
+   exception writes `failed` and an `error` event; so does a cancellation
+   (arq's `job_timeout`, or a worker shutdown), so the stream always ends.
+
+`job_timeout` is the sum of the discovery wait, the research wait, the
+collection wait and 300 s for the save, because arq's 300 s default is
+shorter than one research wait.
+
+### 4. Sourcing: the research run
+
+`POST /v1/company-research` is idempotent per (caller, request id). Under a
+per-(caller, domain) lock it returns a completed run newer than
+`max_age_seconds`, or one already in flight, with `reused: true`; otherwise
+it creates a `pending` run and enqueues `research_company(run_id)` on the
+sourcing queue. The sourcing worker claims it (attempt + 1, 2-minute lease,
+30 s heartbeat) and runs: website discovery (homepage, robots.txt, sitemaps)
+→ controlled crawl of the official host → gap planner and Olostep gap-fill
+(at most 4 calls, only when `OLOSTEP_COLLECTION_ENABLED`) → LLM extraction
+(every fact needs a quote verified against the page) alongside ATS
+ingestion for boards the site links to (only when `JOB_INGESTION_ENABLED`)
+→ one fenced completion transaction. A worker that lost its lease writes
+nothing; recovery crons re-offer expired runs (at most 3 claims). Pipeline
+and run-lifecycle diagrams: `architecture/system-architecture.md` §7.
+
+### 5. Dossier mapping (`services/sourcing_research.py::dossier_from_v2`)
+
+Dossier v2 is mapped onto the `CompanyDossier` the product already stores,
+so the report and the database did not change shape (new fields are
+optional):
+
+| Dossier v2 | `CompanyDossier` |
+|---|---|
+| `overview[]`, `engineering[]` facts | `profile.what_it_does` (`company_description`), `problem_solved` (`business_model`), `introduction` (`mission`), `tech_stack` (`technology`); every fact with its evidence in `facts[]` |
+| `products[]`, `leadership[]` | `products[]`, `leadership[]` (first evidence quote and URL) |
+| `hiring.openings[]` | `hiring.role_postings[]` with `availability`; `sample_roles` from current openings |
+| `hiring.boards`, `open_postings`, `openings_truncated` | `hiring.source`, `careers_url`, `open_roles` (the board's count when truncated) |
+| `documents[]` | `sources[]` (no page text); a missing home document is `errors["homepage"]` |
+| `coverage{}` | `coverage{}` per category, with `fresh_until` |
+| `partial_failures[]`, `usage[]` | `partial_failures[]`, `provider_usage[]` |
+
+Nothing is synthesized: narrative fields only restate an evidenced fact,
+and `why_reach_out_now`, `biggest_challenge`, `company_size` and `funding`
+stay empty on this path. `is_hiring` is `true` with a current opening,
+read from hiring statements when there are only statements, and `null`
+(unknown, with a `not_collected["hiring"]` reason) when there is neither,
+never `false` by default. `research_backend="sourcing"` and
+`sourcing_run_id` are kept on the dossier.
+
+### 6. What the report shows
+
+`/companies/[id]` reads `GET /api/companies/{id}` (the saved row plus
+`latest_research`, the newest stored dossier). Sections in order:
+`IdentityHeader`, `ProfileSection`, `ProductsLeadershipSection`,
+`HiringSection` (postings with `availability` of `not_seen_in_latest_scan`
+are marked), `PeopleSection`, `ResearchCoverageSection` (per category:
+"Not researched", not found, verified, uncertain, collection failed),
+`SourcedFactsSection` (facts with their quotes, plus company news and
+signals), `LatestResearchSection` (with `NotCollectedNotice` and
+`PartialRunNotice`), `NotesSection`, `ResearchHistorySection`. Missing data
+reads as unknown, never as a negative fact. Every scraped link goes through
+`lib/safe-href.ts` (http and https only).
+
+### Matching
+
+`POST /api/companies/match` creates a `pipeline_runs` row and enqueues
+`match_companies` on the API worker; the page polls
+`GET /api/companies/match/{run_id}`. Diagram:
+`architecture/system-architecture.md` §9.
+
+- `build_search_queries` is a no-op on the sourcing backend.
+- `discover_candidates` builds the minimized request
+  (`match_discovery.discovery_request`: at most 4 roles, 6 generic skills,
+  city, remote flag, `request_id=match:{pipeline_run_id}`), submits
+  `POST /v1/company-discovery`, and waits. Sourcing's `discover_companies`
+  job runs ATS-restricted Olostep searches per role, parses and resolves
+  hits to domains, dedupes, and returns candidates with evidence and
+  confidence. Stage A is off by default (`COMPANY_DISCOVERY_ENABLED`).
+- Still in `discover_candidates`, the API drops companies the user has
+  already saved (never sent to sourcing) and ranks the rest with
+  `match_discovery.rank` (Stage B: role-title overlap, skill mentions,
+  resolution confidence; no LLM call).
+- `research_candidate` fans out one sourcing research per ranked candidate
+  (the same shared, fresh-reusing run research-by-domain uses). One failing
+  candidate is dropped; a systemic failure (sourcing not configured, auth
+  refused) fails the run.
+- `save_matches` upserts the companies with `matched_role_*`; every node
+  logs to `pipeline_steps`.
+
+With `INROAD_MATCH_DISCOVERY_BACKEND=legacy` the old path runs instead (LLM
+query building, API Olostep search, LLM posting extraction, API name
+resolution, `run_research` per candidate).
+
+### Other entry points
+
+- `POST /api/companies/research?domain=…` (no stream) still exists. On the
+  sourcing backend it runs the same `research_via_sourcing` inline in the
+  request, applies the overlay and saves; it returns `CompanyOut`. The web
+  does not use it.
+- With `INROAD_RESEARCH_ORCHESTRATION` not `job`, the stream runs the
+  sourcing research as a background task inside the API process; it is not
+  resumable.
+
+### Legacy in-API research (`INROAD_RESEARCH_BACKEND=legacy`)
+
+The rest of this section, up to Persistence, and all of §8 and §11, describe
+the old path. It is still in the code and still tested, but it is not the
+default and there is no automatic fallback to it. On this backend the
+stream runs `run_research` as a background task in the API process (it
+keeps saving if the browser disconnects, but dies with the process, and
+the stream is never resumable), and the non-stream route runs it inline.
+
+```
 run_research(domain, user_id, provider)
    ↓
 save_research_result(db, user_id, dossier)     one transaction
-   ↓
-CompanyOut
 ```
 
-### `run_research`, step by step
+### `run_research`, step by step (legacy)
 
 **0. Cache.** `db/cache.py` is a process-local TTL cache (`CACHE_TTL_SECONDS`,
 default 3600, `time.monotonic` so a wall-clock jump can't break it). A
@@ -404,7 +622,7 @@ to a per-user in-memory ring (`HISTORY_LIMIT`, 20) that backs
 
 ### Persistence (`companies.save_research_result`)
 
-One transaction, one commit:
+Shared by both backends. One transaction, one commit:
 
 1. `upsert_company` on `(user_id, domain)` — writes homepage/hiring/profile
    fields, including `sample_roles`, the list of open roles shown on the
@@ -413,11 +631,18 @@ One transaction, one commit:
    is set by hand because `onupdate=now()` never fires on the `DO UPDATE` arm
    of an upsert, and `populate_existing` is required or `RETURNING` hands back
    the identity map's stale instance.
-2. `insert_research_run` — the whole dossier as JSONB, for audit.
+2. `upsert_people`: the dossier's people (on the sourcing path, sourcing's
+   public people plus the user's own enrichment overlay), keyed so a person
+   found again updates their row and keeps their stage.
+3. `insert_research_run` — the whole dossier as JSONB, for audit.
 
 ---
 
 ## 8. Job sources subsystem (`services/sources/`)
+
+Legacy research path only. On the default path, hiring comes from
+sourcing's dossier (career pages, hiring statements and ATS boards the site
+links to, with per-opening `availability`; §7.5).
 
 The design question this answers: *what roles is this company advertising, and
 where does each one apply?* Sources differ in what they can answer with, so
@@ -487,9 +712,9 @@ The test is "was it already set", never "what was the previous stage".
 **Pages:**
 - `/companies` — table, search on domain, stage filter, six sort orders,
   paginated.
-- `/companies/[id]` — the report, split one file per section:
-  `IdentityHeader`, `ProfileSection`, `HiringSection`, `LatestResearchSection`,
-  `NotesSection`, `ResearchHistorySection`, plus `PartialRunNotice`.
+- `/companies/[id]` — the report, split one file per section under
+  `components/composed/dashboard/company-report/`; the section list and
+  what each reads is in §7.6.
 - `/companies/pipeline` — Kanban board, one column per stage, each column
   paging independently at 20 (some stages will hold hundreds).
 - `/overview` — `GET /api/companies/overview` returns totals by stage, a
@@ -561,6 +786,8 @@ exception to this rule now that `jobs` is gone.
 ---
 
 ## 11. Apply-URL verification
+
+Legacy research path only (see §8).
 
 `services/sources/verify.py`, `tests/test_verify.py`, plus supporting edits to
 `dossier.py`, `research.py`, `registry.py`.
@@ -665,11 +892,25 @@ call that needed a model, not app startup.
 | POST | `/api/resume/parse` | ✓ | parse only, persists nothing |
 | GET | `/api/companies` | ✓ | search / stage / sort / paginate |
 | GET | `/api/companies/overview` | ✓ | dashboard aggregates |
-| POST | `/api/companies/research` | ✓ | run the pipeline **and** save |
+| POST | `/api/companies/research/stream` | ✓ | enqueue the research job and stream its progress (SSE); resumable on the job path |
+| GET | `/api/companies/research/status` | ✓ | caller's latest research state for a domain |
+| POST | `/api/companies/research` | ✓ | research inline **and** save (not used by the web) |
+| POST | `/api/companies/match` | ✓ | start a match run (201, run id) |
+| GET | `/api/companies/match/{run_id}` | ✓ | match run status and results |
 | GET | `/api/companies/{id}` | ✓ | row + dossier + run history |
 | PATCH | `/api/companies/{id}` | ✓ | notes only |
 | PATCH | `/api/companies/{id}/stage` | ✓ | stage (+ stamps `contacted_at`) |
-| GET | `/api/research/history` | ✓ | in-memory recent runs, per user |
+| PATCH | `/api/companies/{id}/primary-contact` | ✓ | pick the outreach contact |
+| GET | `/api/research/history` | ✓ | in-memory recent runs, per user; filled only by the legacy research path |
+
+People, outreach, connections and settings routes (`/api/people`,
+`/api/people/{id}/outreach`, `/api/connections`, `/api/settings`) are
+summarized in `architecture/system-architecture.md` §6.
+
+The API is the only public surface. `inroad-sourcing`'s `/v1/*` routes
+(company-research, company-discovery, company-people, company-signals) take
+only service tokens and are called only by `inroad-api`; table in
+`architecture/system-architecture.md` §7.
 
 There is **no profile-by-id route, on purpose**: the token decides whose
 profile this is, never a path parameter.
@@ -720,11 +961,16 @@ is a bug. Split by domain (`company.ts`, `person.ts`, `pipeline.ts`,
 ### Research runs survive navigation
 
 `lib/research-runs.tsx` is a context provider mounted in the dashboard shell.
-`startResearch(domain)` fires the request and tracks it there rather than in
-the calling component's state, so it keeps updating after that component
-unmounts. The backend runs to completion regardless of navigation (20-35s+);
-the frontend used to throw away all trace of a run the moment the page that
-started it unmounted. Capped at 20 tracked runs.
+`startResearch(domain)` opens the progress stream and tracks it there rather
+than in the calling component's state, so it keeps updating after that
+component unmounts. The research itself runs in the API worker and sourcing,
+so it completes regardless of navigation; a dropped stream on the job path
+is re-opened and replays the progress log (§7.1, §7.2). Capped at 20 tracked
+runs.
+
+`lib/api-client/schema.d.ts` does not yet include the optional fields added
+for the sourcing path or `/research/status`; regenerate it from
+`/openapi.json`.
 
 ### Design tokens
 
@@ -754,7 +1000,14 @@ Both resolve `.env` from the file's own location, not the working directory, so
 it loads the same whether uvicorn starts from `inroad-api/` or the repo root.
 Nothing else in the codebase reads `os.environ` directly.
 
-Timeout tiers, and why there are four:
+Settings that pick the research and matching path (api defaults:
+`INROAD_RESEARCH_BACKEND=sourcing`, `INROAD_MATCH_DISCOVERY_BACKEND=sourcing`,
+`INROAD_RESEARCH_ORCHESTRATION=job`, `INROAD_RESEARCH_MAX_AGE_SECONDS=86400`,
+plus `INROAD_SOURCING_BASE_URL` and the service key settings, empty meaning
+sourcing is not configured) and the sourcing collector flags (all off by
+default) are listed in `architecture/system-architecture.md` §11.
+
+Timeout tiers for the legacy research path, and why there are four:
 
 | Setting | Default | Why |
 |---|---|---|
@@ -814,17 +1067,20 @@ secret is staged, and no stray `print()` / `console.log()`.
 
 Decided and in scope, not yet written:
 
-- **arq + Redis.** Research runs inline in the HTTP request today. The rule
-  says long-running pipeline work never runs inside a request — this is the
-  clearest outstanding violation, and moving `POST /api/companies/research`
-  to a job that returns immediately is the natural next structural step.
-- **LangGraph pipelines.** `app/pipelines/` doesn't exist. Research is
-  hand-orchestrated `asyncio` today; outreach drafting hasn't started.
-- **`pipeline_runs` / `pipeline_steps` tables.** `research_runs` exists;
-  these two don't, and their column-level schema is still an open question.
-- **pgvector matching / company discovery.** Nothing built.
-- **Outreach drafting and sending.** Gmail OAuth exists only for the
-  transactional sender account, not per-user.
+- **Outreach drafting off the request path.** arq carries matching and the
+  default research path; outreach drafting, the legacy research path and
+  the non-stream `POST /api/companies/research` still run in the request.
+- **Run records for research-by-domain.** Match runs write
+  `pipeline_runs`/`pipeline_steps`; the research job writes only
+  `research_runs` and its short-lived Redis state and log. Step detail for
+  research lives in the sourcing run.
+- **Scheduled and pgvector matching.** On-demand matching is built
+  (§7, Matching); nothing schedules it and ranking is a deterministic score.
+- **Live validation of the sourcing paths.** Gemini-backed extraction with
+  the new usage accounting, live Olostep discovery and ATS ingestion are
+  not yet run or enabled. Open gaps: `architecture/sourcing-migration.md`
+  §13.
+- **Twitter DMs and a full sent-mail record.**
 - **Career-arc parsing.** The onboarding screen exists, the parsing is
   disabled.
 
@@ -837,6 +1093,24 @@ stack beyond structured logging plus the run tables.
 ---
 
 ## 18. Running it locally
+
+The full stack (web, api, api-worker, sourcing-api, sourcing-worker against
+loopback Postgres and Redis) starts with one script:
+
+```bash
+inroad-docs/local/inroad-local.sh up acceptance --fresh --mock-olostep --fixture-extraction
+node inroad-docs/local/acceptance.mjs          # 19 browser checks
+inroad-docs/local/inroad-local.sh down acceptance
+```
+
+`--mock-olostep` and `--fixture-extraction` keep it free of paid calls
+(fixture values are tagged `[fixture]`). Profiles, ports and backend test
+commands: `architecture/sourcing-migration.md` §12. Without the sourcing
+processes running, research on the default backend fails; it does not fall
+back to the legacy path.
+
+The older per-repo steps below predate the sourcing service and both
+workers, and start only the API and web. They are kept for reference:
 
 ```bash
 # Postgres

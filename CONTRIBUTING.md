@@ -1,21 +1,28 @@
 # Contributing
 
 These repos are private, invite-only: [`inroad-api`](https://github.com/Inroad-Ai/inroad-api),
-[`inroad-web`](https://github.com/Inroad-Ai/inroad-web), and this one,
-[`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs). This doc is the
-human-readable version of how a change gets made across them;
+[`inroad-web`](https://github.com/Inroad-Ai/inroad-web),
+[`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing), and this one,
+[`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) (`inroad-intelligence`
+is reserved, nothing built). How they fit together is in
+[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md).
+This doc is the human-readable version of how a change gets made across
+them;
 [`CLAUDE.md`](CLAUDE.md) and [`docs/code-standards.md`](docs/code-standards.md)
 are the enforceable rules and go into more depth on architecture and
 code-level standards. Read those before your first PR, not just this file.
 
 ## Setup
 
-See the [Quickstart in the README](README.md#quickstart). Clone all three
-repos as siblings. You need Python 3.11+, Node 18.17+, and a running
-Postgres and Redis (`inroad-api`'s `docker-compose.yml` gives you both).
-The backend test suite also creates its own `inroad_test` database
-alongside whatever `DATABASE_URL` points at, migrated with the same
-Alembic revisions as dev — you don't need to create it by hand.
+See the [Quickstart in the README](README.md#quickstart). Clone the repos
+as siblings. You need Python 3.11+, Node 18.17+, and a running Postgres
+and Redis (`inroad-sourcing`'s `docker-compose.yml`, which the full local
+stack in `local/` uses, or `inroad-api`'s, gives you both). Each backend's
+test suite creates its own database (`inroad_test` for `inroad-api`,
+`inroad_sourcing_test` for `inroad-sourcing`) alongside whatever
+`DATABASE_URL` points at, migrated with that repo's Alembic revisions — you
+don't need to create it by hand (see
+`docs/architecture/sourcing-migration.md` section 12 for the commands).
 
 Then, once per clone of `inroad-api` and `inroad-web` (each has its own
 copy of the hook config and its own copy of the malware scanner, since
@@ -36,9 +43,9 @@ protects a clone that's actually run the `pre-commit install` command
 above with both `--hook-type` flags, which is why the CI job is the one
 that's actually required to pass before merge, not the local hook.
 
-`inroad-docs` has no application code and no repo-specific tooling of its
-own (no CI, no pre-commit hooks, no compose file) — it only holds the
-architecture docs, rules, and this file.
+`inroad-docs` has no application code — it holds the architecture docs,
+rules, this file, the local full-stack scripts in `local/`, and its own
+malware scan (CI job plus `scripts/install-malware-hooks.sh`).
 
 ## Branching
 
@@ -51,7 +58,16 @@ belongs to:
 Don't start a second piece of work on a branch that already has an open
 PR for something else. A change that spans `inroad-api` and `inroad-web`
 (a new endpoint plus the UI that calls it) is two PRs, one per repo; land
-the API side first so the generated client has something to point at.
+the API side first so the generated client has something to point at. The
+same goes for `inroad-sourcing` and `inroad-api`: land the sourcing side
+first, and change the shared dossier contract fixture (`tests/contract/` in
+both repos) together.
+
+Where a change goes: anything that reads the outside world (crawling,
+Olostep, extraction, ATS, public people, signals) belongs in
+`inroad-sourcing`; anything per user (profile, ranking, saved companies,
+enrichment, outreach) belongs in `inroad-api`; the web only calls
+`inroad-api`.
 
 ## Commits
 
@@ -71,24 +87,27 @@ commit here, regardless of who or what wrote it:
    — must all pass. If you changed a router or schema, confirm
    `/openapi.json` still reflects it (the frontend's typed client is
    generated from it).
-2. **Frontend (in `inroad-web`):** `pnpm typecheck && pnpm lint && pnpm build`
+2. **Sourcing (in `inroad-sourcing`):** `ruff check . && ruff format --check . && mypy app && pytest`
+   — must all pass (its CI runs the same).
+3. **Frontend (in `inroad-web`):** `pnpm typecheck && pnpm lint && pnpm build`
    — must all pass with zero broken imports. If the backend's
    `/openapi.json` changed, regenerate the typed client
    (`pnpm generate-api-client` or equivalent) and commit the result before
    opening the PR.
-3. **Schema changes:** every change to a table is a new file in
-   `inroad-api`'s `alembic/versions/`, committed. Never a manual change
-   against the database.
-4. **Secrets:** confirm `.env` isn't staged (`git status`) and nothing in
+4. **Schema changes:** every change to a table is a new file in the
+   owning repo's `alembic/versions/` (`inroad-api`, or `inroad-sourcing`
+   for the `sourcing` schema), committed. Never a manual change against
+   the database, and never a foreign key into another service's tables.
+5. **Secrets:** confirm `.env` isn't staged (`git status`) and nothing in
    the diff is a real key or token.
-5. **No debug output:** no leftover `print()` / `console.log()`.
-6. **Docs:** if the change is an architectural decision (new table, new
+6. **No debug output:** no leftover `print()` / `console.log()`.
+7. **Docs:** if the change is an architectural decision (new table, new
    API shape, a library that wasn't already listed in
    `docs/project-overview.md`), update `project-overview.md` in this repo
    in the same session. An undocumented decision didn't happen as far as
-   the next person working on any of the three repos is concerned.
+   the next person working on any of the repos is concerned.
 
-Each repo's own CI runs its own suite (backend tests, or frontend
+Each repo's own CI runs its own suite (backend lint and tests, or frontend
 build/lint/typecheck) on every PR and has to be green before merge.
 
 ## Ambiguity

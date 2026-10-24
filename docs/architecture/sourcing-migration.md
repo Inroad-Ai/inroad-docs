@@ -1,0 +1,264 @@
+# Sourcing migration: public company intelligence in inroad-sourcing
+
+Status as of 2026-10-24. Local only: nothing here is deployed or enabled in
+staging or production. The current-state overview with diagrams is
+`system-architecture.md` in this folder. Read with `docs/proposals/
+integration-foundation-2026-10-22.md` (sections 9 and 10 cover the A-03 service
+auth and the first Olostep work this builds on).
+
+## 1. Target architecture
+
+- **inroad-sourcing** owns public company discovery, collection, extraction,
+  evidence and freshness. It never holds user data: no `user_id`, no resume, no
+  personal criteria beyond a minimized discovery request.
+- **inroad-api** owns users, auth, personalized workflows (matching decisions,
+  ranking, narratives, outreach), Apollo/Hunter enrichment, CRM, and the only
+  API the frontend talks to.
+- **inroad-web** talks only to inroad-api.
+- **inroad-intelligence** is reserved; nothing was built there.
+
+## 2. Ownership matrix
+
+| Capability | Owner | State |
+|---|---|---|
+| Public company discovery (matching Stage A) | sourcing | Migrated: `/v1/company-discovery`, off by default |
+| Domain identification and resolution | sourcing | Migrated (discovery) |
+| Olostep public web search | sourcing | Migrated for discovery and gap-filling; API copy legacy-only |
+| Website crawling and rendering | sourcing | Already in sourcing |
+| Public company facts, products, engineering | sourcing | Already in sourcing; now exposed (dossier v2) |
+| Evidence and citations | sourcing | Already in sourcing; exposed per item |
+| Public leadership and employees | sourcing | Leaders from extraction in dossier; people runs integrated |
+| Public LinkedIn research | sourcing | Not migrated: legacy API only (see 12) |
+| Hiring and ATS ingestion | sourcing | Integrated: openings in dossier; ingestion still off by default |
+| News and signals | sourcing | Integrated (first-party provider; GDELT off) |
+| Research caching and freshness | sourcing | Migrated: `max_age_seconds` reuse |
+| Auth, profile, resume | api | Unchanged |
+| Personalized matching and ranking (Stage B) | api | `services/match_discovery.rank` |
+| Apollo and Hunter enrichment | api | Unchanged (per-user overlay, never cached in sourcing) |
+| Saved companies, pipeline, notes, outreach, Gmail | api | Unchanged |
+| Frontend contract | api | Preserved; optional fields added |
+
+## 3. Research data flow
+
+1. Browser `POST /api/companies/research/stream?domain=…[&refresh=true]`.
+2. API (`INROAD_RESEARCH_ORCHESTRATION=job`) enqueues
+   `complete_company_research` on its own arq queue, job id
+   `research:{user}:{domain}:{request_id}`, and streams a replay of the job's
+   per-user Redis event log (`inroad:research:events:…`). Header
+   `X-Inroad-Research-Resumable: 1` tells the browser it may re-open the stream.
+3. API worker → sourcing `POST /v1/company-research` with
+   `request_id=company-research:{domain}:{YYYYMMDDHH}` and
+   `max_age_seconds=INROAD_RESEARCH_MAX_AGE_SECONDS` (86400). Sourcing returns
+   a fresh or in-flight run of the same caller for the domain (`reused: true`)
+   or creates one. Forced refresh: request id `…:refresh:{YYYYMMDDHH}{minute//10}`
+   and `max_age_seconds=0` (an in-flight run is still reused).
+4. Sourcing worker: discovery → crawl → Olostep gap-fill (budgeted) →
+   extraction (Gemini/Anthropic, budgeted) ∥ ATS ingestion → one fenced
+   completion transaction.
+5. API worker polls, reads `GET /v1/company-research/{id}/dossier` (v2; on 404
+   only, the facts-only `/results`), runs the signals and people collections,
+   applies the user's Apollo/Hunter overlay, saves the company for that user,
+   appends `complete`.
+6. A browser whose stream dropped (API restart, network) re-opens it; the API
+   replays the log from the start. `GET /api/companies/research/status?domain=`
+   returns the user's latest state (queued/running/complete/failed, sourcing
+   run id, company id).
+
+## 4. Job matching data flow
+
+Stage A (sourcing, `INROAD_MATCH_DISCOVERY_BACKEND=sourcing`):
+`discover_candidates` builds a `SourcingDiscoveryRequest` from the profile:
+≤4 target roles, ≤6 generic skill terms, the city part of the location and a
+remote flag. Anything email-, URL-, profile-link- or phone-shaped is dropped
+(sourcing refuses it again); resume text, work history, summary, name and the
+user's saved companies never leave the API, which filters saved companies out
+of the result itself. Sourcing's `discover_companies` job builds one ATS-restricted
+query per role, parses hits (ATS board URLs, LinkedIn/Indeed title patterns,
+first-party careers paths), resolves domains (hit host > known board from
+`domain_job_boards` > name search with a name/domain match check), dedupes,
+and returns candidates with evidence, confidence and rejection counts.
+
+Stage B (API): `match_discovery.rank` scores role-title overlap, skill
+mentions in the listing, and resolution confidence; the top
+`MATCH_DEFAULT_COMPANY_COUNT` are researched (`research_via_sourcing`, shared
+and fresh-reusing) and saved with `matched_role_*`. No LLM call on this path.
+
+Legacy (`INROAD_MATCH_DISCOVERY_BACKEND=legacy`): LLM query building, API
+Olostep search, LLM posting extraction, API Olostep name resolution. Kept until
+sourcing discovery has a live validation.
+
+## 5. Olostep ownership
+
+| Call | Where | When |
+|---|---|---|
+| Gap-fill search/scrape (official sites) | sourcing `services/source_augmentation.py` | research runs, `OLOSTEP_COLLECTION_ENABLED` or runner budget, ≤4/run |
+| Discovery web search + name resolution | sourcing `services/company_discovery.py` | `COMPANY_DISCOVERY_ENABLED`, ≤8/run, 20 runs/h/caller |
+| Hiring board probes (Indeed/Glassdoor/LinkedIn Jobs) | api `services/hiring.py` | legacy research only |
+| LinkedIn company page | api `services/linkedin.py` | legacy research only |
+| Team page / LinkedIn people search | api `services/people.py` | legacy research only |
+| Careers page scrape | api `services/sources/careers_page.py` | legacy research only |
+| Match search and resolution | api `pipelines/discover_candidates.py` | legacy match discovery only |
+
+Separate policies: discovery searches the open web but never fetches a hit;
+official-site research keeps strict domain containment (`HostContainedTransport`,
+scope policy); people and signals keep their own first-party rules.
+Discovery results are cached in Redis (`sourcing:discovery:*`, queries 6 h,
+resolutions 7 d); gap-fill results 24 h. Cache hits cost no budget.
+
+## 6. Gemini configuration and accounting
+
+- `LLM_PROVIDER=gemini`, `GEMINI_MODEL=gemini-3.5-flash-lite`,
+  `GEMINI_THINKING_LEVEL=minimal` in inroad-sourcing's local `.env`. The code
+  default remains `anthropic`. Tests pin `anthropic` and blank both keys.
+- Budget: `LLMCallBudget` per run (max calls, retries included, reserved before
+  sending), per-request input cap (`LLM_MAX_INPUT_TOKENS`), output cap.
+- Accounting fix: the stored `extraction_summary.stats` used to be rebuilt
+  from each task's final reply, so retries, truncated/invalid billed replies
+  and budget refusals were lost (the 2026-10-23 run stored `llm_calls=6`,
+  `llm_retries=0` for 7 requests). The budget is now threaded into extraction:
+  `llm_calls` = billable requests, `llm_retries`, tokens = every reply,
+  `llm_tasks_succeeded`, `llm_tasks_not_sent`, `usage_source=provider_budget`.
+  Summaries written before the fix still load.
+- No Gemini call was made for this work; validation is mocked.
+
+## 7. People, ATS, news
+
+- Leaders named on team/leadership pages come from extraction (`leadership`
+  in the dossier, `verification: named_on_company_site`). People runs
+  (`/v1/company-people`) and signal runs (`/v1/company-signals`) are separate
+  sourcing runs the API already calls; their coverage is stated alongside.
+  No private contact data enters shared research; Apollo/Hunter stays per user.
+- ATS: openings are read from `job_postings` for the boards the domain's own
+  site links to. Each opening has `availability`:
+  `listed_in_latest_complete_scan` | `listed_in_latest_scan` |
+  `not_seen_in_latest_scan`. Closed postings are history and never returned.
+  `JOB_INGESTION_ENABLED` is still off by default; the provider capability
+  flags (job closing) are unverified and stay off.
+- News: first-party signals only (GDELT disabled). A news item never becomes a
+  "why now" claim: `why_reach_out_now` stays empty on the sourcing path.
+
+## 8. Internal result contract (dossier v2)
+
+`GET /v1/company-research/{run_id}/dossier`, scope `research:read`, owner only
+(404 for another caller), 409 until completed. `/results` is unchanged for
+existing clients. Fields: `schema_version` (2), `run_id`, `domain`, `status`,
+`requested_at`, `researched_at`, `company_name`, `homepage_url`, `overview[]`,
+`products[]`, `leadership[]`, `engineering[]`, `hiring{statements, careers_pages,
+boards, openings, open_postings, closed_postings, openings_truncated}`,
+`documents[]` (no page text), `coverage{category: {status, reason, items,
+fresh_until}}`, `partial_failures[]` (generic messages only), `usage[]`.
+
+Coverage states: `not_researched` (no page for the category, the collector
+is off, or the company is suppressed), `not_found` (pages read, nothing
+stated), `found_verified`, `found_uncertain` (conflicting values),
+`collection_failed` (a provider failure, or the extraction deadline cut the
+category's extractor off). None of them is a claim about the company.
+
+The API keeps each opening's `availability` on `RolePosting`, uses the
+board's `open_postings` as `open_roles` when openings are truncated, and
+progress events use `done`, `failed` or `not_collected` per source. A 503
+whose code says a collector is turned off is `not_collected`, not retried.
+
+Contract tests: the same fixture lives in
+`inroad-sourcing/tests/contract/research_dossier_v2.json` and
+`inroad-api/tests/contract/`; sourcing checks its schema round-trips it, the
+API checks it parses and maps it, and sourcing checks the two copies match.
+
+## 9. Feature flags
+
+| Flag | Service | Default | Local stack |
+|---|---|---|---|
+| `INROAD_RESEARCH_BACKEND` | api | `sourcing` | `sourcing` |
+| `INROAD_MATCH_DISCOVERY_BACKEND` | api | `sourcing` | `sourcing` |
+| `INROAD_RESEARCH_ORCHESTRATION` | api | `job` | `job` |
+| `INROAD_RESEARCH_MAX_AGE_SECONDS` | api | 86400 | default |
+| `COMPANY_DISCOVERY_ENABLED` | sourcing | false | true only with `--mock-olostep` |
+| `OLOSTEP_COLLECTION_ENABLED` | sourcing | false | per `.env` (true locally) |
+| `JOB_INGESTION_ENABLED` | sourcing | false | false |
+| `SIGNAL_*`, `PEOPLE_*` | sourcing | false | first-party on |
+
+No backend falls back to another. A disabled sourcing discovery fails the match
+run with `collection_disabled`; it never runs the API's Olostep path.
+
+## 10. Budgets
+
+Research run: Olostep ≤4 calls, LLM ≤`max_calls` (runner) with input/output
+caps, crawl ≤ policy pages/requests. Discovery run: ≤8 Olostep calls (≤4 query
+searches), 90 s deadline. Per caller: research 30 runs/h, discovery 20 runs/h
+(Redis fixed windows). Per user request: one research job per
+(user, domain, hour) and per (user, domain, 10-minute refresh window); one
+discovery run per match run (`request_id=match:{pipeline_run_id}`).
+
+## 11. Cache and freshness
+
+One authoritative public cache: sourcing's completed runs, reused by
+`max_age_seconds` under a per-(caller, domain) advisory lock so concurrent
+requests share one run. Category freshness (dossier `fresh_until`): overview,
+products, leadership 7 d; engineering 14 d; hiring and openings 1 d (the reuse
+window). The API's in-memory `cache` is used only by the legacy path; the
+sourcing path does not use it. User data (Apollo/Hunter overlay, saved
+companies, progress logs) never enters sourcing: discovery requests carry no
+`exclude_domains`; the API drops the user's saved companies from the result.
+
+## 12. Local startup, tests, shutdown
+
+```
+inroad-docs/local/inroad-local.sh up acceptance --fresh --mock-olostep --fixture-extraction
+node inroad-docs/local/acceptance.mjs          # 19 browser checks
+inroad-docs/local/inroad-local.sh down acceptance
+```
+
+Services: sourcing API (8001), sourcing worker, inroad-api (8000), inroad-api
+worker (research jobs + matching), web (3000). `--fixture-extraction` is a
+no-model extraction that tags every value `[fixture]`; never real findings.
+The acceptance run seeds a `[fixture]` Greenhouse board for example.com.
+
+Tests (each against its own disposable DB / Redis DB):
+
+```
+cd inroad-sourcing && SOURCING_TEST_DB_NAME=inroad_sourcing_p4_test \
+  REDIS_URL=redis://localhost:6379/14 .venv/bin/pytest \
+  --ignore=tests/test_migration_schema.py --ignore=tests/test_people_migration.py \
+  --ignore=tests/test_people_roles.py --ignore=tests/test_research_run_migrations.py \
+  --ignore=tests/test_signal_migration.py
+cd inroad-api && REDIS_URL=redis://localhost:6379/7 .venv/bin/pytest
+cd inroad-web && pnpm typecheck && pnpm lint && pnpm build
+```
+
+Both suites refuse any public DNS lookup and blank every provider key, so a
+missing mock fails instead of billing.
+
+## 13. Remaining gaps
+
+Found in the 2026-10-24 final review, not yet fixed:
+
+- Research and discovery budgets (LLM, Olostep) are per claim attempt, not
+  per run: a run re-claimed after a lost lease or a `/retry` gets a fresh
+  budget (up to `MAX_ATTEMPTS` x the ceiling), and a failed attempt's usage is
+  only logged, not persisted. The live runner is safe (`max_tries=1`).
+- ATS boards made of expression-of-interest / talent-pool postings (gitlab.com's
+  `gitlabcrm` Greenhouse board: 21 of 22) count as open roles, so the report
+  says "hiring, 22 open roles". Needs a precision rule before matching uses it.
+- Board discovery reads `<a>` links in home/careers HTML only. Sites whose
+  apex redirects to another host (gitlab.com -> about.gitlab.com) or that load
+  roles from a JS payload yield no board.
+- Olostep gap-fill failures show only in `usage`, not `partial_failures`.
+- `/v1/company-discovery`: reusing a `request_id` with other criteria returns
+  the first run (research answers 409); `GET` has no per-caller read quota.
+- A failed API research job stays the answer for its request-id bucket (1 h,
+  10 min with refresh) until arq's result expires.
+- The discovery criteria filter refuses emails, URLs, profile links and phone
+  numbers, but cannot recognise a bare personal name in a role or skill.
+
+- Live validation of sourcing discovery (Olostep) and of a Gemini-backed run
+  with the new accounting: needs spending approval.
+- ATS ingestion enablement and provider capability verification.
+- LinkedIn company pages and Indeed/Glassdoor presence probes exist only in
+  the legacy API path; not migrated (provider terms, no first-party evidence).
+- API research history (`/api/research/history`, in-memory) is filled only by
+  the legacy path.
+- Index on `sourcing.research_runs (caller_service, domain, created_at)` for
+  reuse lookups before production volume.
+- The web's generated API client (`schema.d.ts`) does not yet include the new
+  optional fields or `/research/status`; regenerate from `/openapi.json`.
+- Legacy code removal: only after a separately approved cutover.

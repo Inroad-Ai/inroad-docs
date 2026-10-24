@@ -18,13 +18,27 @@ Build your profile once. Inroad matches you to companies that actually fit,
 researches each one in depth, and drafts outreach grounded in that
 research, not a template with the company name swapped in.
 
-Three repos, under the [Inroad-Ai](https://github.com/Inroad-Ai) org:
+Five repos, under the [Inroad-Ai](https://github.com/Inroad-Ai) org:
 
 | Repo | What it is |
 | --- | --- |
-| [`inroad-api`](https://github.com/Inroad-Ai/inroad-api) | FastAPI backend: auth, profiles, company research, the outreach pipeline |
-| [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) | Next.js frontend (App Router) |
-| [`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) | This repo: rules and architecture docs, no code or tooling of its own |
+| [`inroad-api`](https://github.com/Inroad-Ai/inroad-api) | FastAPI backend + arq worker (port 8000): users, auth, profile and resume, personalized matching and ranking, saved companies, outreach and Gmail, Apollo/Hunter enrichment. The only API the web calls |
+| [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) | Next.js frontend, App Router (port 3000). Talks only to `inroad-api` |
+| [`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing) | FastAPI service + arq worker (port 8001) that reads the outside world: company discovery, crawling, Olostep, LLM extraction with evidence, ATS boards, public people, news and signals. Owns the `sourcing` Postgres schema; never holds user data |
+| `inroad-intelligence` | Reserved for scoring and learning; nothing built yet |
+| [`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) | This repo: rules, architecture docs, and the local full-stack scripts in `local/`. No application code |
+
+How they fit: the browser talks only to `inroad-api`. When a user researches a
+company or runs matching, the API worker calls `inroad-sourcing` with a
+short-lived Ed25519 service token, sending only a domain or a minimized
+discovery request (roles, generic skills, city, remote flag). Sourcing returns
+public company data with evidence (dossier v2, discovery candidates, people,
+signals); the API ranks it, adds the user's own enrichment, and saves it per
+user. Each service has its own tables and migrations, with no cross-service
+foreign keys. Full picture, with diagrams:
+[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md).
+Migration detail, feature flags and open gaps:
+[`docs/architecture/sourcing-migration.md`](docs/architecture/sourcing-migration.md).
 
 ## Tech stack
 
@@ -43,19 +57,21 @@ Three repos, under the [Inroad-Ai](https://github.com/Inroad-Ai) org:
 
 | Layer | Choice | Role |
 | --- | --- | --- |
-| Backend | FastAPI (Python, async) | HTTP API, four-layer split (see `CLAUDE.md`) |
-| Database | PostgreSQL + SQLAlchemy 2.0 async + asyncpg + Alembic | All persistence, migrations only, no `create_all` |
+| Backend | FastAPI (Python, async) | `inroad-api` and `inroad-sourcing`, layered split (see `CLAUDE.md`) |
+| Database | PostgreSQL + SQLAlchemy 2.0 async + asyncpg + Alembic | All persistence, migrations only, no `create_all`; sourcing in its own `sourcing` schema |
+| Background jobs | arq + Redis | API worker (research, matching), sourcing worker (research runs, discovery, people, signals) |
+| Service auth | Ed25519 service JWTs | `inroad-api` signs, `inroad-sourcing` verifies |
 | Auth | JWT (HS256) + bcrypt | Native auth, alongside Google OAuth |
-| LLM access | `BaseLLMProvider` interface (ModelScope, Groq) | One call path for every model provider |
+| LLM access | `inroad-api`: `BaseLLMProvider` (ModelScope, Groq, OpenAI, Gemini, Claude). `inroad-sourcing`: its own budgeted extraction providers (Gemini, Anthropic) | See [`docs/llm-providers-flow.md`](docs/llm-providers-flow.md) |
 | Email | Gmail API (OAuth, `gmail.send`) | Verification, reset, and outreach email, no SMTP |
 | Frontend | Next.js 14 (App Router) + TypeScript | UI, typed API client generated from `/openapi.json` |
 | Styling | Tailwind CSS + a token file | `styles/tokens.css` in `inroad-web` is the only source of raw values |
-| Local infra | Docker Compose (Postgres) | No self-hosted infra beyond local dev |
+| Local infra | Docker Compose (Postgres, Redis) | No self-hosted infra beyond local dev |
 
-Decided and in scope, not yet built: arq + Redis for background jobs,
-LangGraph for pipeline orchestration, pgvector for matching, Fernet field
-encryption. See [`docs/project-overview.md`](docs/project-overview.md) for
-the current phase and why each piece was chosen over its alternatives.
+Built: arq + Redis background jobs, the LangGraph match graph, Fernet
+encryption of connection credentials. Decided, not yet built: pgvector for
+matching. See [`docs/project-overview.md`](docs/project-overview.md) for
+the history and why each piece was chosen over its alternatives.
 
 ## Start here
 
@@ -63,13 +79,15 @@ Before touching code, read these in order:
 
 1. [`CLAUDE.md`](CLAUDE.md) — the enforceable rules: architecture layers,
    database rules, migrations, secrets, git workflow.
-2. [`docs/code-standards.md`](docs/code-standards.md) — code-level
+2. [`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)
+   — how the services fit together today.
+3. [`docs/code-standards.md`](docs/code-standards.md) — code-level
    standards (KISS/DRY/YAGNI, layer boundaries, naming, error handling,
    the pre-done checklist).
-3. [`docs/project-overview.md`](docs/project-overview.md) — the running
+4. [`docs/project-overview.md`](docs/project-overview.md) — the running
    history of every architectural decision, phase by phase. This is the
    project's memory across sessions, not a one-time planning doc.
-4. [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to set up all three repos
+5. [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to set up the repos
    locally and how a change gets from a branch to `main`.
 
 > The per-repo `README.md` files in `inroad-api` and `inroad-web` predate
@@ -79,15 +97,51 @@ Before touching code, read these in order:
 
 ## Quickstart
 
-Clone all three repos as siblings:
+Clone the repos as siblings:
 
 ```bash
 git clone git@github.com:Inroad-Ai/inroad-docs.git
 git clone git@github.com:Inroad-Ai/inroad-api.git
+git clone git@github.com:Inroad-Ai/inroad-sourcing.git
 git clone git@github.com:Inroad-Ai/inroad-web.git
 ```
 
-Then, from `inroad-api`:
+### Full local stack (recommended)
+
+From `inroad-docs`, `local/inroad-local.sh` runs all five processes (sourcing API on 8001,
+sourcing worker, `inroad-api` on 8000, API worker, web on 3000) against
+loopback Postgres and Redis, with its own databases, Redis DBs and queues per
+profile, and runs both services' migrations. It reuses `inroad-sourcing`'s
+compose containers (`docker compose up -d` there once), each Python repo's
+`.venv` (`uv sync`), `inroad-web`'s `node_modules`, and the repos' own `.env`
+files.
+
+```bash
+local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
+local/inroad-local.sh status [dev|acceptance]
+local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker> [dev|acceptance]
+local/inroad-local.sh down [dev|acceptance]
+```
+
+Browser acceptance (19 checks, no paid providers):
+
+```bash
+local/inroad-local.sh up acceptance --fresh --mock-olostep --fixture-extraction
+node local/acceptance.mjs
+local/inroad-local.sh down acceptance
+```
+
+`--fresh` recreates only the acceptance profile's own databases and Redis
+DBs. `--fixture-extraction` is a no-model extraction that tags every value
+`[fixture]`. See
+[`sourcing-migration.md`](docs/architecture/sourcing-migration.md) section 12
+for the backend test commands.
+
+### `inroad-api` and `inroad-web` only
+
+From `inroad-api` (research and matching default to the sourcing backend, so
+without a running, configured `inroad-sourcing` they fail rather than fall
+back):
 
 ```bash
 # 1. Database + Redis
@@ -98,6 +152,7 @@ uv sync                     # creates .venv and installs from uv.lock
 cp .env.example .env        # fill in DATABASE_URL, JWT_SECRET, FERNET_KEY at minimum
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload --port 8000
+uv run arq app.jobs.worker.WorkerSettings   # API worker (separate shell): research and matching jobs
 
 # 3. Frontend (separate shell)
 cd ../inroad-web
