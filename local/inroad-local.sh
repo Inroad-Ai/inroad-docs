@@ -1,0 +1,262 @@
+#!/usr/bin/env bash
+# Inroad on localhost: Postgres + Redis (inroad-sourcing's compose containers,
+# loopback only), inroad-sourcing API + its local worker, inroad-api with the
+# sourcing research backend, and inroad-web.
+#
+#   local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
+#   local/inroad-local.sh down [dev|acceptance]
+#   local/inroad-local.sh status [dev|acceptance]
+#   local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker> [dev|acceptance]
+#   local/inroad-local.sh up acceptance --fresh   (recreates ONLY the acceptance
+#     profile's own databases and Redis DBs, so a test run starts clean)
+#
+# Each profile has its own databases, Redis DBs and queues, created on first
+# use; nothing else is touched. Extraction is stubbed (no LLM calls) unless
+# --gemini (real, budgeted calls) or --fixture-extraction is given. Olostep
+# is used only if OLOSTEP_COLLECTION_ENABLED=true in inroad-sourcing/.env, or
+# mocked with --mock-olostep. Secrets stay in the repos' .env files: URLs are
+# derived from them and exported, never printed or passed on a command line.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+API="$ROOT/inroad-api"
+SRC="$ROOT/inroad-sourcing"
+WEB="$ROOT/inroad-web"
+CMD="${1:-}"
+SERVICE=""
+if [[ "$CMD" =~ ^(restart|stop|start)$ ]]; then SERVICE="${2:-}"; shift || true; fi
+PROFILE="${2:-dev}"
+[[ "$PROFILE" == --* ]] && PROFILE=dev
+MOCK_OLOSTEP=0
+FRESH=0
+GEMINI=0
+FIXTURE=0
+for arg in "$@"; do
+  [[ "$arg" == "--fixture-extraction" ]] && FIXTURE=1
+  [[ "$arg" == "--mock-olostep" ]] && MOCK_OLOSTEP=1
+  [[ "$arg" == "--fresh" ]] && FRESH=1
+  [[ "$arg" == "--gemini" ]] && GEMINI=1
+done
+
+# Company signals (company pages only: no GDELT, no unsafe discovery fallback)
+# and people, for this profile's sourcing processes only - never in .env, so
+# tests and other processes keep every collector off. inroad-api is the only
+# caller. PEOPLE_SUPPRESSION_KEYS comes from inroad-sourcing/.env.
+COLLECTORS=(
+  ENV=development
+  SIGNAL_COLLECTION_ENABLED=true SIGNAL_PROVIDER_FIRST_PARTY_ENABLED=true
+  SIGNAL_PROVIDER_GDELT_ENABLED=false SIGNAL_DISCOVERY_FALLBACK_ENABLED=false
+  'SIGNAL_COLLECT_CALLERS=["inroad-api"]' 'SIGNAL_READ_CALLERS=["inroad-api"]'
+  PEOPLE_COLLECTION_ENABLED=true PEOPLE_PROVIDER_FIRST_PARTY_ENABLED=true PEOPLE_READ_ENABLED=true
+  'PEOPLE_COLLECT_CALLERS=["inroad-api"]' 'PEOPLE_READ_CALLERS=["inroad-api"]'
+  PEOPLE_QUOTA_RUN_REQUESTS_PER_HOUR=60
+)
+
+case "$PROFILE" in
+  dev)
+    API_DB=inroad_api_dev; API_REDIS=2; API_QUEUE=arq:queue-dev
+    SRC_DB=inroad_sourcing_dev; SRC_REDIS=3; SRC_QUEUE=arq:sourcing-dev ;;
+  acceptance)
+    API_DB=inroad_api_acceptance; API_REDIS=12; API_QUEUE=arq:queue-acceptance
+    SRC_DB=inroad_sourcing_acceptance; SRC_REDIS=13; SRC_QUEUE=arq:sourcing-acceptance ;;
+  validation)
+    API_DB=inroad_api_validation; API_REDIS=10; API_QUEUE=arq:queue-validation
+    SRC_DB=inroad_sourcing_validation; SRC_REDIS=11; SRC_QUEUE=arq:sourcing-validation ;;
+  *) echo "unknown profile: $PROFILE" >&2; exit 2 ;;
+esac
+
+STATE="$HOME/.inroad-local/$PROFILE"
+mkdir -p "$STATE"
+chmod 700 "$HOME/.inroad-local" "$STATE"
+
+# Company discovery (job matching) only against the mocked Olostep: live
+# discovery has not been approved. The dev worker refuses the flag otherwise.
+if [[ "$MOCK_OLOSTEP" == 1 || -f "$STATE/mock-olostep" ]]; then
+  COLLECTORS+=(COMPANY_DISCOVERY_ENABLED=true)
+fi
+
+db_url() {  # db_url <repo> <expected base db> <target db>
+  (cd "$1" && .venv/bin/python -c "
+from app.core.settings import settings as s
+base, _, name = s.database_url.rpartition('/')
+assert name == '$2', 'unexpected DATABASE_URL in .env'
+print(f'{base}/$3')")
+}
+
+listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1; }
+
+wait_http() {  # wait_http <url> <seconds>
+  for _ in $(seq 1 "$2"); do
+    curl -fs -o /dev/null "$1" && return 0
+    sleep 1
+  done
+  return 1
+}
+
+start() {  # start <name> <dir> <command...>  (env already exported)
+  local name="$1" dir="$2"; shift 2
+  # exec: the recorded pid is the service itself, and no wrapper shell keeps
+  # this script's stdout open.
+  (cd "$dir" && exec nohup "$@" >"$STATE/$name.log" 2>&1 </dev/null) &
+  echo $! >"$STATE/$name.pid"
+}
+
+urls() {
+  SRC_URL="$(db_url "$SRC" inroad "$SRC_DB")"
+  API_URL="$(db_url "$API" inroad_api "$API_DB")"
+}
+
+# Explicit, never inherited from .env: sourcing for research and matching
+# discovery, research completed by the API worker. Legacy is opt-in only.
+API_FLAGS=(INROAD_RESEARCH_BACKEND=sourcing INROAD_MATCH_DISCOVERY_BACKEND=sourcing
+  INROAD_RESEARCH_ORCHESTRATION=job)
+
+start_service() {  # each service gets exactly its own environment
+  case "$1" in
+    sourcing-api)
+      DATABASE_URL="$SRC_URL" REDIS_URL="redis://localhost:6379/$SRC_REDIS" ARQ_QUEUE_NAME="$SRC_QUEUE" \
+        start sourcing-api "$SRC" env "${COLLECTORS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8001 \
+          --timeout-graceful-shutdown 3 ;;
+    sourcing-worker)
+      local args=(--profile "$PROFILE")
+      [[ "$MOCK_OLOSTEP" == 1 || -f "$STATE/mock-olostep" ]] && args+=(--mock-olostep)
+      [[ "$MOCK_OLOSTEP" == 1 ]] && touch "$STATE/mock-olostep"
+      [[ "$GEMINI" == 1 || -f "$STATE/gemini" ]] && args+=(--extraction gemini --max-llm-calls 40)
+      [[ "$GEMINI" == 1 ]] && touch "$STATE/gemini"
+      [[ "$FIXTURE" == 1 || -f "$STATE/fixture" ]] && args+=(--extraction fixture)
+      [[ "$FIXTURE" == 1 ]] && touch "$STATE/fixture"
+      (cd "$SRC" && DATABASE_URL="$SRC_URL" REDIS_URL="redis://localhost:6379/$SRC_REDIS" \
+        ARQ_QUEUE_NAME="$SRC_QUEUE" env "${COLLECTORS[@]}" .venv/bin/python scripts/run_dev_worker.py "${args[@]}" --check)
+      DATABASE_URL="$SRC_URL" REDIS_URL="redis://localhost:6379/$SRC_REDIS" ARQ_QUEUE_NAME="$SRC_QUEUE" \
+        start sourcing-worker "$SRC" env "${COLLECTORS[@]}" .venv/bin/python -u scripts/run_dev_worker.py "${args[@]}" ;;
+    api)
+      DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ARQ_QUEUE_NAME="$API_QUEUE" \
+        start api "$API" env "${API_FLAGS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 \
+          --timeout-graceful-shutdown 3 ;;
+    api-worker)
+      # Research jobs (the streamed research route) and job matching.
+      DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ARQ_QUEUE_NAME="$API_QUEUE" \
+        start api-worker "$API" env "${API_FLAGS[@]}" .venv/bin/arq app.jobs.worker.WorkerSettings ;;
+    web)
+      start web "$WEB" ./node_modules/.bin/next dev -H 127.0.0.1 -p 3000 ;;
+    *) echo "unknown service: $1" >&2; exit 2 ;;
+  esac
+}
+
+stop_service() {
+  local pidfile="$STATE/$1.pid"
+  [[ -f "$pidfile" ]] || return 0
+  local pid
+  pid=$(cat "$pidfile")
+  if kill -0 "$pid" 2>/dev/null; then
+    # uvicorn treats INT and TERM alike and waits for open streams (research
+    # progress is one), so wait for a real exit and escalate.
+    local signal
+    for signal in INT TERM KILL; do
+      kill -"$signal" "$pid" 2>/dev/null || true
+      for _ in $(seq 1 8); do kill -0 "$pid" 2>/dev/null || break 2; sleep 1; done
+    done
+    kill -0 "$pid" 2>/dev/null && { echo "could not stop $1 (pid $pid)" >&2; return 1; }
+    echo "stopped $1"
+  fi
+  rm -f "$pidfile"
+}
+
+restart() {
+  stop_service "$SERVICE"
+  urls
+  start_service "$SERVICE"
+  case "$SERVICE" in
+    api) wait_http http://127.0.0.1:8000/health 40 ;;
+    sourcing-api) wait_http http://127.0.0.1:8001/health 40 ;;
+    web) wait_http http://127.0.0.1:3000/login 90 ;;
+  esac
+  echo "restarted $SERVICE"
+}
+
+up() {
+  for port in 3000 8000 8001; do
+    if [[ -n "$(listening $port)" ]]; then
+      echo "port $port is already in use; run '$0 down' or stop it first" >&2; exit 1
+    fi
+  done
+  docker info >/dev/null 2>&1 || { echo "Docker is not running" >&2; exit 1; }
+  docker start inroad-sourcing-postgres inroad-sourcing-redis >/dev/null
+  for _ in $(seq 1 30); do
+    docker exec inroad-sourcing-postgres pg_isready -U inroad -q && break; sleep 1
+  done
+  [[ -f "$WEB/.env.local" ]] || { echo "inroad-web/.env.local is missing" >&2; exit 1; }
+  [[ -d "$WEB/node_modules" ]] || { echo "run: (cd inroad-web && pnpm install --frozen-lockfile --ignore-scripts)" >&2; exit 1; }
+
+  if [[ "$FRESH" == 1 ]]; then
+    [[ "$PROFILE" =~ ^(acceptance|validation)$ ]] || { echo "--fresh is only for the acceptance and validation profiles" >&2; exit 2; }
+    for db in "$API_DB" "$SRC_DB"; do
+      docker exec inroad-sourcing-postgres dropdb -U inroad --if-exists "$db"
+    done
+    for r in "$API_REDIS" "$SRC_REDIS"; do
+      docker exec inroad-sourcing-redis redis-cli -n "$r" flushdb >/dev/null
+    done
+    echo "$PROFILE databases and Redis DBs $API_REDIS/$SRC_REDIS reset"
+  fi
+  for db in "$API_DB" "$SRC_DB"; do
+    exists=$(docker exec inroad-sourcing-postgres psql -U inroad -d postgres -Atc \
+      "select 1 from pg_database where datname='$db'")
+    [[ "$exists" == 1 ]] || docker exec inroad-sourcing-postgres createdb -U inroad -O inroad "$db"
+  done
+
+  urls
+
+  echo "migrating $SRC_DB and $API_DB"
+  (cd "$SRC" && DATABASE_URL="$SRC_URL" .venv/bin/alembic upgrade head >"$STATE/migrate-sourcing.log" 2>&1)
+  (cd "$API" && DATABASE_URL="$API_URL" .venv/bin/alembic upgrade head >"$STATE/migrate-api.log" 2>&1)
+
+  start_service sourcing-api
+  start_service sourcing-worker
+  start_service api
+  start_service api-worker
+  start_service web
+
+  wait_http http://127.0.0.1:8001/health 40 || { echo "sourcing API did not start; see $STATE/sourcing-api.log" >&2; exit 1; }
+  wait_http http://127.0.0.1:8000/health 40 || { echo "inroad-api did not start; see $STATE/api.log" >&2; exit 1; }
+  wait_http http://127.0.0.1:3000/login 90 || { echo "inroad-web did not start; see $STATE/web.log" >&2; exit 1; }
+  status
+  echo
+  echo "Open http://localhost:3000  (use localhost, not 127.0.0.1: it is the API's CORS origin)"
+  echo "Logs: $STATE/*.log   Stop: $0 down $PROFILE"
+}
+
+down() {
+  for name in web api-worker api sourcing-worker sourcing-api; do stop_service "$name"; done
+  rm -f "$STATE/mock-olostep" "$STATE/gemini" "$STATE/fixture"
+  echo "Postgres and Redis containers left running (docker stop inroad-sourcing-postgres inroad-sourcing-redis to stop them)."
+}
+
+status() {
+  echo "profile: $PROFILE  (api db $API_DB / redis $API_REDIS; sourcing db $SRC_DB / redis $SRC_REDIS / queue $SRC_QUEUE)"
+  for check in "web http://127.0.0.1:3000/login" "api http://127.0.0.1:8000/health" "sourcing-api http://127.0.0.1:8001/health"; do
+    set -- $check
+    if curl -fs -o /dev/null "$2"; then echo "  $1: up"; else echo "  $1: DOWN"; fi
+  done
+  pidfile="$STATE/sourcing-worker.pid"
+  if [[ -f "$pidfile" ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+    echo "  sourcing-worker: up ($(head -1 "$STATE/sourcing-worker.log" 2>/dev/null))"
+  else
+    echo "  sourcing-worker: DOWN"
+  fi
+  pidfile="$STATE/api-worker.pid"
+  if [[ -f "$pidfile" ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+    echo "  api-worker: up"
+  else
+    echo "  api-worker: DOWN"
+  fi
+}
+
+case "$CMD" in
+  up) up ;;
+  down) down ;;
+  status) status ;;
+  restart) restart ;;
+  stop) stop_service "$SERVICE" ;;
+  start) urls; start_service "$SERVICE"; echo "started $SERVICE" ;;
+  *) echo "usage: $0 up|down|status [dev|acceptance] [--mock-olostep]" >&2; exit 2 ;;
+esac
