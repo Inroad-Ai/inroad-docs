@@ -25,7 +25,7 @@ Five repos, under the [Inroad-Ai](https://github.com/Inroad-Ai) org:
 | [`inroad-api`](https://github.com/Inroad-Ai/inroad-api) | FastAPI backend + arq worker (port 8000): users, auth, profile and resume, personalized matching and ranking, saved companies, outreach and Gmail, Apollo/Hunter enrichment. The only API the web calls |
 | [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) | Next.js frontend, App Router (port 3000). Talks only to `inroad-api` |
 | [`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing) | FastAPI service + arq worker (port 8001) that reads the outside world: company discovery, crawling, Olostep, LLM extraction with evidence, ATS boards, public people, news and signals. Owns the `sourcing` Postgres schema; never holds user data |
-| `inroad-intelligence` | Reserved for scoring and learning; nothing built yet |
+| `inroad-intelligence` | FastAPI service + arq worker (port 8002): matching and recommendation, today the opportunity feed. Owns the `intel` schema |
 | [`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) | This repo: rules, architecture docs, and the local full-stack scripts in `local/`. No application code |
 
 How they fit: the browser talks only to `inroad-api`. When a user researches a

@@ -104,7 +104,7 @@ not just in this document.
 | Web | `inroad-web` (Next.js, :3000) | Screens only. Talks to `inroad-api` and nothing else, no sourcing call, no provider call |
 | API | `inroad-api` (FastAPI + arq worker, :8000) | Users, auth, profile and parsed resume, matching Stage B (ranking), saved companies and the pipeline stage, people and notes, Apollo/Hunter enrichment, outreach drafts and Gmail, the research progress log, the only public API |
 | Sourcing | `inroad-sourcing` (FastAPI + arq worker, :8001) | Everything that reads the outside world: company research (crawl, Olostep gap-fill, LLM extraction with evidence), company discovery (matching Stage A), ATS boards and openings, public people from company pages, news and signals, freshness and reuse |
-| Intelligence | `inroad-intelligence` | Reserved. Nothing built |
+| Intelligence | `inroad-intelligence` (FastAPI + arq worker, :8002) | Matching and recommendation: the opportunity feed (BC-13, BC-14). Profile snapshots of opted-in users only, matches with reasons, feedback. Called only by the API; calls only sourcing |
 
 Two rules hold the split together. **Sourcing never holds user data**: no
 `user_id`, no resume, no profile text, no saved companies; it is called by
@@ -1516,6 +1516,53 @@ Dated cross-repo decisions, newest first. Each entry is history: what was
 decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
+
+### 2026-10-26: Opportunity feed in inroad-intelligence
+
+- **New service built.** `inroad-intelligence` (FastAPI + arq worker, port
+  8002, schema `intel`) is no longer reserved: it holds the opportunity feed
+  (BC-13 matching and explanations, BC-14 caps). Matching lives there, not in
+  the API, because it is cross-user scoring that a learned ranker will later
+  replace; the API stays the owner of users and delivery. Design and
+  contracts: `docs/architecture/opportunity-feed.md`.
+- **Data flow is pull with a cursor, no bus.** Sourcing gained
+  `GET /v1/company-signals/feed` (public fields, cursor or `since`);
+  intelligence re-reads a 15-minute lookback because rows commit out of
+  `created_at` order. The API pushes snapshots and pulls matches, so
+  intelligence never calls the API.
+- **Privacy line.** Opt-in (`user_settings.opportunity_alerts_enabled`,
+  default off). Only target roles, skills, location, work preference and
+  saved company domains cross; opting out (or a deleted account, through the
+  FK-less `opportunity_snapshots` ledger) deletes intelligence's copy,
+  matches and feedback.
+- **Rules, not a model.** Saved company: any signal. Hiring fit: role-word
+  share >= 0.5 and `0.6 role + 0.25 skills + 0.15 work mode >= 0.5`;
+  remote-only users never see a post that does not say remote; dismissed
+  companies never again; at most 3 a day and one per company per 30 days;
+  a new profile is scored against the last 45 days. Every match keeps its
+  reasons, shown in the UI.
+- **Delivery is in-app only.** `/api/notifications` (cursor pages, unread
+  count, seen, opened/researched/dismissed) and a bell plus
+  `/notifications` page in the web. Feedback is forwarded by a version
+  counter, not a timestamp: `now()` is the transaction start, so times can
+  commit out of order.
+- **Feature-first layout in intelligence.** Unlike `inroad-api` and
+  `inroad-sourcing` (layer-first: every model in `models/`, every query in
+  `db/`, which has grown to 30-40 files a folder in sourcing), intelligence
+  keeps one package per feature (`profiles/`, `opportunities/`,
+  `matching/`), each with `router.py`, `service.py`, `repository.py`,
+  `models.py`, `schemas.py`, and tests mirroring it. The same rules hold
+  inside a feature (routers no SQL, only `repository.py` touches Postgres,
+  `user_id` on every user query). Chosen because layer-first folders stop
+  scaling once a service has several features; moving the other two
+  services is a separate decision.
+- **Each calling service has its own Ed25519 key.** Intelligence signs its
+  own tokens to sourcing (`signals:read`, listed in `SIGNAL_READ_CALLERS`)
+  and trusts the API's public key. `local/link-intelligence.py` wires the
+  keys into the local `.env` files.
+- **Left open:** remote posts limited to a region ("Remote (US)") still
+  match users elsewhere; email or push delivery; withdrawing a notification
+  whose signal is later invalidated; learning from feedback.
 
 ### 2026-10-26: Hacker News hiring signals reach the report
 
