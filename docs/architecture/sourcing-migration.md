@@ -175,6 +175,7 @@ API checks it parses and maps it, and sourcing checks the two copies match.
 | `COMPANY_DISCOVERY_ENABLED` | sourcing | false | true only with `--mock-olostep` |
 | `OLOSTEP_COLLECTION_ENABLED` | sourcing | false | per `.env` (true locally) |
 | `JOB_INGESTION_ENABLED` | sourcing | false | false |
+| `HN_INTAKE_ENABLED` | sourcing | false | true (Hacker News hiring cron, real HN API and company sites; `inroad-sourcing/docs/signals/DESIGN.md` §19) |
 | `SIGNAL_*`, `PEOPLE_*` | sourcing | false | first-party on |
 
 No backend falls back to another. A disabled sourcing discovery fails the match
