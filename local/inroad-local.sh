@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Inroad on localhost: Postgres + Redis (inroad-sourcing's compose containers,
-# loopback only), inroad-sourcing API + its local worker, inroad-api with the
-# sourcing research backend, and inroad-web.
+# loopback only), inroad-sourcing API + its local worker, inroad-intelligence
+# API + worker (opportunity alerts), inroad-api with the sourcing research
+# backend, and inroad-web.
 #
 #   local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
 #   local/inroad-local.sh down [dev|acceptance]
 #   local/inroad-local.sh status [dev|acceptance]
-#   local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker> [dev|acceptance]
+#   local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker|intel-api|intel-worker> [dev|acceptance]
 #   local/inroad-local.sh up acceptance --fresh   (recreates ONLY the acceptance
 #     profile's own databases and Redis DBs, so a test run starts clean)
 #
@@ -16,11 +17,14 @@
 # is used only if OLOSTEP_COLLECTION_ENABLED=true in inroad-sourcing/.env, or
 # mocked with --mock-olostep. Secrets stay in the repos' .env files: URLs are
 # derived from them and exported, never printed or passed on a command line.
+# Service-token trust for inroad-intelligence is set up once with
+# local/link-intelligence.py (see its docstring).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 API="$ROOT/inroad-api"
 SRC="$ROOT/inroad-sourcing"
+INTEL="$ROOT/inroad-intelligence"
 WEB="$ROOT/inroad-web"
 CMD="${1:-}"
 SERVICE=""
@@ -46,7 +50,7 @@ COLLECTORS=(
   ENV=development
   SIGNAL_COLLECTION_ENABLED=true SIGNAL_PROVIDER_FIRST_PARTY_ENABLED=true
   SIGNAL_PROVIDER_GDELT_ENABLED=false SIGNAL_DISCOVERY_FALLBACK_ENABLED=false
-  'SIGNAL_COLLECT_CALLERS=["inroad-api"]' 'SIGNAL_READ_CALLERS=["inroad-api"]'
+  'SIGNAL_COLLECT_CALLERS=["inroad-api"]' 'SIGNAL_READ_CALLERS=["inroad-api","inroad-intelligence"]'
   PEOPLE_COLLECTION_ENABLED=true PEOPLE_PROVIDER_FIRST_PARTY_ENABLED=true PEOPLE_READ_ENABLED=true
   'PEOPLE_COLLECT_CALLERS=["inroad-api"]' 'PEOPLE_READ_CALLERS=["inroad-api"]'
   PEOPLE_QUOTA_RUN_REQUESTS_PER_HOUR=60
@@ -58,13 +62,16 @@ COLLECTORS=(
 case "$PROFILE" in
   dev)
     API_DB=inroad_api_dev; API_REDIS=2; API_QUEUE=arq:queue-dev
-    SRC_DB=inroad_sourcing_dev; SRC_REDIS=3; SRC_QUEUE=arq:sourcing-dev ;;
+    SRC_DB=inroad_sourcing_dev; SRC_REDIS=3; SRC_QUEUE=arq:sourcing-dev
+    INTEL_DB=inroad_intel_dev; INTEL_REDIS=4; INTEL_QUEUE=arq:intelligence-dev ;;
   acceptance)
     API_DB=inroad_api_acceptance; API_REDIS=12; API_QUEUE=arq:queue-acceptance
-    SRC_DB=inroad_sourcing_acceptance; SRC_REDIS=13; SRC_QUEUE=arq:sourcing-acceptance ;;
+    SRC_DB=inroad_sourcing_acceptance; SRC_REDIS=13; SRC_QUEUE=arq:sourcing-acceptance
+    INTEL_DB=inroad_intel_acceptance; INTEL_REDIS=14; INTEL_QUEUE=arq:intelligence-acceptance ;;
   validation)
     API_DB=inroad_api_validation; API_REDIS=10; API_QUEUE=arq:queue-validation
-    SRC_DB=inroad_sourcing_validation; SRC_REDIS=11; SRC_QUEUE=arq:sourcing-validation ;;
+    SRC_DB=inroad_sourcing_validation; SRC_REDIS=11; SRC_QUEUE=arq:sourcing-validation
+    INTEL_DB=inroad_intel_validation; INTEL_REDIS=15; INTEL_QUEUE=arq:intelligence-validation ;;
   *) echo "unknown profile: $PROFILE" >&2; exit 2 ;;
 esac
 
@@ -107,12 +114,16 @@ start() {  # start <name> <dir> <command...>  (env already exported)
 urls() {
   SRC_URL="$(db_url "$SRC" inroad "$SRC_DB")"
   API_URL="$(db_url "$API" inroad_api "$API_DB")"
+  INTEL_URL="$(db_url "$INTEL" inroad_intel_dev "$INTEL_DB")"
 }
 
 # Explicit, never inherited from .env: sourcing for research and matching
 # discovery, research completed by the API worker. Legacy is opt-in only.
 API_FLAGS=(INROAD_RESEARCH_BACKEND=sourcing INROAD_MATCH_DISCOVERY_BACKEND=sourcing
-  INROAD_RESEARCH_ORCHESTRATION=job)
+  INROAD_RESEARCH_ORCHESTRATION=job INROAD_INTELLIGENCE_BASE_URL=http://127.0.0.1:8002)
+
+# Opportunity matching: reads this profile's sourcing signal feed.
+INTEL_FLAGS=(ENV=development OPPORTUNITY_MATCHING_ENABLED=true SOURCING_BASE_URL=http://127.0.0.1:8001)
 
 start_service() {  # each service gets exactly its own environment
   case "$1" in
@@ -140,6 +151,13 @@ start_service() {  # each service gets exactly its own environment
       # Research jobs (the streamed research route) and job matching.
       DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ARQ_QUEUE_NAME="$API_QUEUE" \
         start api-worker "$API" env "${API_FLAGS[@]}" .venv/bin/arq app.jobs.worker.WorkerSettings ;;
+    intel-api)
+      DATABASE_URL="$INTEL_URL" REDIS_URL="redis://localhost:6379/$INTEL_REDIS" ARQ_QUEUE_NAME="$INTEL_QUEUE" \
+        start intel-api "$INTEL" env "${INTEL_FLAGS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8002 \
+          --timeout-graceful-shutdown 3 ;;
+    intel-worker)
+      DATABASE_URL="$INTEL_URL" REDIS_URL="redis://localhost:6379/$INTEL_REDIS" ARQ_QUEUE_NAME="$INTEL_QUEUE" \
+        start intel-worker "$INTEL" env "${INTEL_FLAGS[@]}" .venv/bin/arq app.jobs.worker.WorkerSettings ;;
     web)
       start web "$WEB" ./node_modules/.bin/next dev -H 127.0.0.1 -p 3000 ;;
     *) echo "unknown service: $1" >&2; exit 2 ;;
@@ -172,13 +190,14 @@ restart() {
   case "$SERVICE" in
     api) wait_http http://127.0.0.1:8000/health 40 ;;
     sourcing-api) wait_http http://127.0.0.1:8001/health 40 ;;
+    intel-api) wait_http http://127.0.0.1:8002/health 40 ;;
     web) wait_http http://127.0.0.1:3000/login 90 ;;
   esac
   echo "restarted $SERVICE"
 }
 
 up() {
-  for port in 3000 8000 8001; do
+  for port in 3000 8000 8001 8002; do
     if [[ -n "$(listening $port)" ]]; then
       echo "port $port is already in use; run '$0 down' or stop it first" >&2; exit 1
     fi
@@ -193,15 +212,15 @@ up() {
 
   if [[ "$FRESH" == 1 ]]; then
     [[ "$PROFILE" =~ ^(acceptance|validation)$ ]] || { echo "--fresh is only for the acceptance and validation profiles" >&2; exit 2; }
-    for db in "$API_DB" "$SRC_DB"; do
+    for db in "$API_DB" "$SRC_DB" "$INTEL_DB"; do
       docker exec inroad-sourcing-postgres dropdb -U inroad --if-exists "$db"
     done
-    for r in "$API_REDIS" "$SRC_REDIS"; do
+    for r in "$API_REDIS" "$SRC_REDIS" "$INTEL_REDIS"; do
       docker exec inroad-sourcing-redis redis-cli -n "$r" flushdb >/dev/null
     done
-    echo "$PROFILE databases and Redis DBs $API_REDIS/$SRC_REDIS reset"
+    echo "$PROFILE databases and Redis DBs $API_REDIS/$SRC_REDIS/$INTEL_REDIS reset"
   fi
-  for db in "$API_DB" "$SRC_DB"; do
+  for db in "$API_DB" "$SRC_DB" "$INTEL_DB"; do
     exists=$(docker exec inroad-sourcing-postgres psql -U inroad -d postgres -Atc \
       "select 1 from pg_database where datname='$db'")
     [[ "$exists" == 1 ]] || docker exec inroad-sourcing-postgres createdb -U inroad -O inroad "$db"
@@ -209,17 +228,21 @@ up() {
 
   urls
 
-  echo "migrating $SRC_DB and $API_DB"
+  echo "migrating $SRC_DB, $INTEL_DB and $API_DB"
   (cd "$SRC" && DATABASE_URL="$SRC_URL" .venv/bin/alembic upgrade head >"$STATE/migrate-sourcing.log" 2>&1)
+  (cd "$INTEL" && DATABASE_URL="$INTEL_URL" .venv/bin/alembic upgrade head >"$STATE/migrate-intel.log" 2>&1)
   (cd "$API" && DATABASE_URL="$API_URL" .venv/bin/alembic upgrade head >"$STATE/migrate-api.log" 2>&1)
 
   start_service sourcing-api
   start_service sourcing-worker
+  start_service intel-api
+  start_service intel-worker
   start_service api
   start_service api-worker
   start_service web
 
   wait_http http://127.0.0.1:8001/health 40 || { echo "sourcing API did not start; see $STATE/sourcing-api.log" >&2; exit 1; }
+  wait_http http://127.0.0.1:8002/health 40 || { echo "intelligence API did not start; see $STATE/intel-api.log" >&2; exit 1; }
   wait_http http://127.0.0.1:8000/health 40 || { echo "inroad-api did not start; see $STATE/api.log" >&2; exit 1; }
   wait_http http://127.0.0.1:3000/login 90 || { echo "inroad-web did not start; see $STATE/web.log" >&2; exit 1; }
   status
@@ -229,14 +252,14 @@ up() {
 }
 
 down() {
-  for name in web api-worker api sourcing-worker sourcing-api; do stop_service "$name"; done
+  for name in web api-worker api intel-worker intel-api sourcing-worker sourcing-api; do stop_service "$name"; done
   rm -f "$STATE/mock-olostep" "$STATE/gemini" "$STATE/fixture"
   echo "Postgres and Redis containers left running (docker stop inroad-sourcing-postgres inroad-sourcing-redis to stop them)."
 }
 
 status() {
-  echo "profile: $PROFILE  (api db $API_DB / redis $API_REDIS; sourcing db $SRC_DB / redis $SRC_REDIS / queue $SRC_QUEUE)"
-  for check in "web http://127.0.0.1:3000/login" "api http://127.0.0.1:8000/health" "sourcing-api http://127.0.0.1:8001/health"; do
+  echo "profile: $PROFILE  (api db $API_DB / redis $API_REDIS; sourcing db $SRC_DB / redis $SRC_REDIS / queue $SRC_QUEUE; intel db $INTEL_DB / redis $INTEL_REDIS)"
+  for check in "web http://127.0.0.1:3000/login" "api http://127.0.0.1:8000/health" "sourcing-api http://127.0.0.1:8001/health" "intel-api http://127.0.0.1:8002/health"; do
     set -- $check
     if curl -fs -o /dev/null "$2"; then echo "  $1: up"; else echo "  $1: DOWN"; fi
   done
@@ -246,12 +269,14 @@ status() {
   else
     echo "  sourcing-worker: DOWN"
   fi
-  pidfile="$STATE/api-worker.pid"
-  if [[ -f "$pidfile" ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
-    echo "  api-worker: up"
-  else
-    echo "  api-worker: DOWN"
-  fi
+  for worker in api-worker intel-worker; do
+    pidfile="$STATE/$worker.pid"
+    if [[ -f "$pidfile" ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+      echo "  $worker: up"
+    else
+      echo "  $worker: DOWN"
+    fi
+  done
 }
 
 case "$CMD" in
