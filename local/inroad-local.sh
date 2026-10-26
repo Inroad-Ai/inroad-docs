@@ -50,6 +50,9 @@ COLLECTORS=(
   PEOPLE_COLLECTION_ENABLED=true PEOPLE_PROVIDER_FIRST_PARTY_ENABLED=true PEOPLE_READ_ENABLED=true
   'PEOPLE_COLLECT_CALLERS=["inroad-api"]' 'PEOPLE_READ_CALLERS=["inroad-api"]'
   PEOPLE_QUOTA_RUN_REQUESTS_PER_HOUR=60
+  # Hacker News hiring intake: the worker's cron every 3 hours reads the
+  # monthly thread and matches posts to company sites (real HN API and sites).
+  HN_INTAKE_ENABLED=true
 )
 
 case "$PROFILE" in
