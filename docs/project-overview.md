@@ -1516,6 +1516,28 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-10-26: Hacker News hiring posts, the first free third-party source
+
+In progress in `inroad-sourcing`, built in slices; nothing scheduled or
+enabled. The contract is `inroad-sourcing/docs/signals/DESIGN.md` §19.
+
+- **No paid data sources for now.** Free sources were checked for terms:
+  HN (official API), SEC EDGAR Form D and GDELT are in; Reddit (free tier is
+  non-commercial), LinkedIn and X (no free legitimate access) and Google
+  News RSS are out; press-wire feeds and Bluesky wait on a terms check.
+  Order: HN, then Form D, then turning GDELT on.
+- **HN "Who is hiring?"** is read once a month for every company, from the
+  official API only (never Algolia in sourcing), and stored once in the
+  `sourcing` schema. A post is the poster's claim
+  (`self_posted_third_party_site`), never "verified".
+- **No signal without a domain match with proof.** Two new history tables:
+  `signal_mentions` (what a post revision names) and
+  `signal_identity_resolutions` (append-only decisions about which domain
+  that is, with the proof). A name alone never becomes a domain.
+- `signal_history_guard()` now handles tables with no allowed changes
+  (it raised 22004 instead of its own 55000; updates were refused either
+  way).
+
 ### 2026-10-24: research and matching moved to inroad-sourcing
 
 Local only; nothing deployed or enabled in staging or production. Uncommitted
