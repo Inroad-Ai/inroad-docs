@@ -134,8 +134,13 @@ resolutions 7 d); gap-fill results 24 h. Cache hits cost no budget.
   `not_seen_in_latest_scan`. Closed postings are history and never returned.
   `JOB_INGESTION_ENABLED` is still off by default; the provider capability
   flags (job closing) are unverified and stay off.
-- News: first-party signals only (GDELT disabled). A news item never becomes a
-  "why now" claim: `why_reach_out_now` stays empty on the sourcing path.
+- News: first-party signals and Hacker News hiring posts (GDELT disabled). A
+  news item never becomes a "why now" claim. The one exception is a current,
+  domain-matched HN hiring post: the API sets `why_reach_out_now` to where it
+  was posted ("Hiring: posted in the Hacker News "Who is hiring?" thread for
+  October 2026."), never as a verified fact. The API reads stored signals even
+  when the company's own news collection is off or failed, since HN signals
+  do not depend on it.
 
 ## 8. Internal result contract (dossier v2)
 

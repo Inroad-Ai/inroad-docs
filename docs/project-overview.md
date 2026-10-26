@@ -446,7 +446,8 @@ waits, maps and saves. Sequence diagram:
   restate an evidenced fact (`company_description` becomes `what_it_does`,
   and so on); nothing is synthesized and a category with nothing found
   stays empty, with its per-category `coverage` saying why. `why_reach_out_now`
-  stays empty on this path. Hiring openings keep each posting's
+  stays empty on this path, except for a current Hacker News hiring post
+  (build log, 2026-10-26). Hiring openings keep each posting's
   `availability`; when openings are truncated, the board's `open_postings`
   count is used as `open_roles`. `is_hiring` is unknown (null), never
   false, when there is no current listing and no hiring statement.
@@ -1515,6 +1516,22 @@ Dated cross-repo decisions, newest first. Each entry is history: what was
 decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
+
+### 2026-10-26: Hacker News hiring signals reach the report
+
+- **Decision reversed, deliberately:** `why_reach_out_now` was always empty
+  on the sourcing path ("a news item never becomes a why-now claim"). A
+  current HN hiring post matched to the company's domain now fills it,
+  phrased as where it was posted, not as a fact (`inroad-api`
+  `sourcing_research._apply_why_now`). Any other signal still never does,
+  and a hook research already gave is never replaced.
+- The API always reads stored signals, even when the company's own news
+  collection is off or failed (HN signals do not depend on it); the run's
+  outcome is still reported under `news`.
+- `CompanySignal` gains `provider`, `is_current` and `date_precision`. The
+  web shows a "Hacker News" badge, month dates ("October 2026"), a
+  "not current" marker and an unverified-claim note, and shows the list
+  whenever there are signals. `inroad-web`'s `schema.d.ts` was regenerated.
 
 ### 2026-10-26: Hacker News hiring posts, the first free third-party source
 
