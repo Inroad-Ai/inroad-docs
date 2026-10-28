@@ -18,7 +18,7 @@ ingestion are still pending; see `sourcing-migration.md` section 13.
 | Web | `inroad-web` | Next.js 14 (App Router), port 3000 | Screens only. Talks to the API, nothing else |
 | API | `inroad-api` | FastAPI + arq worker, port 8000 | Users, auth, profile and resume, personalized matching and ranking, saved companies, people, notes, outreach and Gmail, Apollo/Hunter enrichment, the only public API |
 | Sourcing | `inroad-sourcing` | FastAPI + arq worker, port 8001 | Everything that reads the outside world: company discovery, crawling, Olostep, LLM extraction with evidence, ATS job boards, public people, news and signals, freshness |
-| Intelligence | `inroad-intelligence` | Reserved | Nothing built yet (scoring and learning later) |
+| Intelligence | `inroad-intelligence` | FastAPI + arq worker, port 8002 | Matching and recommendation: the opportunity feed (profile snapshots of opted-in users, opportunities copied from sourcing's signal feed, matches with reasons, feedback). See `opportunity-feed.md` |
 
 Two rules hold the split together:
 

@@ -20,8 +20,13 @@ person did the homework. Five repos, under the `Inroad-Ai` GitHub org:
   outside world: company discovery, crawling, Olostep, LLM extraction with
   evidence, ATS job boards, public people, news and signals. Owns the
   `sourcing` Postgres schema with its own Alembic migrations. Never holds
-  user data. Called only by `inroad-api`, with an Ed25519 service token.
-- `inroad-intelligence` — reserved for scoring and learning; nothing built.
+  user data. Called by `inroad-api`, and by `inroad-intelligence` for the
+  signal feed only, each with an Ed25519 service token.
+- `inroad-intelligence` — FastAPI service plus its arq worker, port 8002:
+  matching and recommendation. Today the opportunity feed: reads sourcing's
+  public signal feed, scores it against opted-in users' profile snapshots,
+  keeps matches with their reasons. Owns the `intel` schema. Called only by
+  `inroad-api`; calls only `inroad-sourcing`.
 - `inroad-docs` — this repo: rules, architecture docs, local full-stack setup
 
 This repo holds no application code. Its job is to be the shared source of
@@ -74,14 +79,15 @@ silently is not.
 |---|---|---|
 | `inroad-api` | FastAPI backend + arq worker, users and personalized workflows | Six-layer structure applies, see Architecture rules below. The only API the web calls |
 | `inroad-web` | Next.js frontend | Two-tier component structure applies. Talks only to `inroad-api` |
-| `inroad-sourcing` | FastAPI service + arq worker for public company data | Same layer split (`api/` in place of `routers/`), see its own `CLAUDE.md`. Owns the `sourcing` schema, holds no user data, called only by `inroad-api` with a service token |
-| `inroad-intelligence` | Reserved | Nothing built yet |
+| `inroad-sourcing` | FastAPI service + arq worker for public company data | Same layer split (`api/` in place of `routers/`), see its own `CLAUDE.md`. Owns the `sourcing` schema, holds no user data, called by `inroad-api` (and `inroad-intelligence` for the signal feed) with a service token |
+| `inroad-intelligence` | FastAPI service + arq worker for matching (the opportunity feed) | Same layer split as sourcing, see its own `CLAUDE.md`. Owns the `intel` schema; holds a minimal profile snapshot only for opted-in users. Design: `docs/architecture/opportunity-feed.md` |
 | `inroad-docs` (this repo) | Rules, docs, local full-stack setup (`local/`) | No application code lives here |
 | `inroad-api`'s `alembic/versions/` | All `inroad-api` schema changes, as files | Never edit schema directly against the database, and `Base.metadata.create_all` is never called anywhere, migrations are the only path |
 | `inroad-sourcing`'s `alembic/versions/` | All `sourcing` schema changes, as files | Same rule. Its migrations touch only the `sourcing` schema, never another service's |
-| `docs/architecture/` (this repo) | `system-architecture.md` (current state), `sourcing-migration.md` (migration detail, flags, gaps) | Read before changing anything that crosses a service boundary |
+| `inroad-intelligence`'s `alembic/versions/` | All `intel` schema changes, as files | Same rule, `intel` schema only |
+| `docs/architecture/` (this repo) | `system-architecture.md` (current state), `sourcing-migration.md` (migration detail, flags, gaps), `opportunity-feed.md` (signals matched to users, intelligence) | Read before changing anything that crosses a service boundary |
 | `docs/` (this repo) | Project overview, code standards, design tokens, any other reference material | Read before writing code that touches architecture or design |
-| `CLAUDE.md` | This file | Canonical copy lives here; `inroad-api`, `inroad-web` and `inroad-sourcing` each carry their own repo-scoped copy that must stay consistent with this one |
+| `CLAUDE.md` | This file | Canonical copy lives here; `inroad-api`, `inroad-web`, `inroad-sourcing` and `inroad-intelligence` each carry their own repo-scoped copy that must stay consistent with this one |
 
 ## Architecture rules, non-negotiable
 
@@ -152,10 +158,11 @@ around it with a one-off value.
 - The JWT signing secret and the Fernet encryption key are two independent
   secrets, generated separately. Never derive one from the other. A leak of
   one must not compromise the other.
-- The Ed25519 service-token signing key (`inroad-api` signs, `inroad-sourcing`
-  verifies) is a third independent secret. Only `inroad-api` holds the
-  private key; `inroad-sourcing` holds only public keys
-  (`SERVICE_AUTH_TRUSTED_ISSUERS`).
+- The Ed25519 service-token signing keys are further independent secrets,
+  one per calling service: `inroad-api`'s (verified by `inroad-sourcing`
+  and `inroad-intelligence`) and `inroad-intelligence`'s own (verified by
+  `inroad-sourcing`). Each private key stays in its own service; a callee
+  holds only public keys (`SERVICE_AUTH_TRUSTED_ISSUERS`).
 - Real secrets live in `.env` only, never committed. See "What's tracked vs
   local only" below.
 
