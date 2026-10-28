@@ -183,7 +183,9 @@ user's saved companies are filtered out by the API after discovery, never sent.
 
 - App Router pages under `app/(dashboard)/`: overview, research, companies and
   company detail, contacts, profile, integrations, settings; auth pages
-  (signup, login, verify-email, password reset) and onboarding.
+  (signup, login, verify-email, password reset) and onboarding, which ends
+  on `/onboarding/connect` (optional Gmail, AI key and Apollo/Hunter steps)
+  before the first match scan.
 - `lib/api-client/` is the only way to reach the backend (`NEXT_PUBLIC_API_URL`).
   The user's access token is sent as a bearer token; refresh tokens rotate
   through `/api/auth`.
@@ -207,11 +209,11 @@ graph; `core/` config, auth and the `BaseLLMProvider` interface.
 | Route group | Purpose |
 |---|---|
 | `/api/auth` | Signup, email verification, login, refresh, logout, password reset (native JWT) |
-| `/api/profile`, `/api/resume` | Profile; resume parsed in process by an LLM, file and raw text discarded |
+| `/api/profile`, `/api/resume` | Profile; resume parsed in process by an LLM (always the platform Gemini key), file and raw text discarded |
 | `/api/companies` | `research/stream`, `research/status`, `research`, list, overview, `{id}`, `match`, `match/{id}` |
 | `/api/research` | `/history`: in-memory research history, filled only by the legacy path |
 | `/api/people`, `/api/people/{id}/outreach` | Contacts and outreach drafts, sent through the user's Gmail |
-| `/api/connections`, `/api/settings` | Apollo, Hunter, Gmail connections (credentials Fernet-encrypted), settings |
+| `/api/connections`, `/api/settings` | Apollo, Hunter, Gmail and user LLM key connections (credentials Fernet-encrypted, write-only; OAuth `return_to` is `integrations` or `onboarding`), settings, and `/api/settings/llm` (which provider and model a user's outreach drafts use) |
 
 Backend switches (defaults shown): `INROAD_RESEARCH_BACKEND=sourcing`,
 `INROAD_MATCH_DISCOVERY_BACKEND=sourcing`, `INROAD_RESEARCH_ORCHESTRATION=job`.
@@ -379,6 +381,8 @@ flowchart LR
 | `INROAD_RESEARCH_MAX_AGE_SECONDS` | api | 86400 | Reuse window for shared research |
 | `INROAD_SOURCING_BASE_URL`, service key settings | api | empty | Empty = sourcing not configured |
 | `LLM_PROVIDER`, `GEMINI_MODEL` | sourcing | `anthropic` | Extraction provider |
+| `LLM_PROVIDER` | api | `modelscope` | Platform default for outreach drafts and the legacy paths |
+| `RESUME_PARSE_LLM_PROVIDER` | api | `gemini` | Resume parsing, platform key only; needs that provider's key (`GEMINI_API_KEY`) |
 | `OLOSTEP_COLLECTION_ENABLED` | sourcing | false | Gap-fill during research |
 | `COMPANY_DISCOVERY_ENABLED` | sourcing | false | `/v1/company-discovery` |
 | `JOB_INGESTION_ENABLED` | sourcing | false | ATS openings |

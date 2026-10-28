@@ -11,7 +11,7 @@ where each service sits.
 | Service | Interface | Providers | Used for |
 |---|---|---|---|
 | `inroad-sourcing` | `StructuredLLMProvider` (`app/domain/llm.py`), implemented in `app/llm/` | Gemini, Anthropic | Research extraction: company profile, products, leadership, engineering, hiring, every fact backed by a quote verified against the page |
-| `inroad-api` | `BaseLLMProvider` (`app/core/llm/`) | ModelScope, Groq, OpenAI, Gemini, Claude | Resume parsing, outreach drafts, and the legacy research and match-discovery paths (`INROAD_RESEARCH_BACKEND=legacy`, `INROAD_MATCH_DISCOVERY_BACKEND=legacy`) only |
+| `inroad-api` | `BaseLLMProvider` (`app/core/llm/`) | ModelScope, Groq, OpenAI, Gemini, Claude | Resume parsing (always Gemini, platform key), outreach drafts (platform default or the user's own key), and the legacy research and match-discovery paths (`INROAD_RESEARCH_BACKEND=legacy`, `INROAD_MATCH_DISCOVERY_BACKEND=legacy`) only |
 
 On the default sourcing backends, `inroad-api` makes no model call for
 research or matching: it does not even build a provider for them
@@ -63,16 +63,41 @@ API goes through one interface,
 the five providers is configured (`LLM_PROVIDER`, default `modelscope`).
 The rest of this doc covers this interface.
 
+### Which provider a call uses
+
+| Caller | Provider | Key |
+|---|---|---|
+| Resume parsing (`routers/resume.py`) | `get_resume_parse_llm_provider()`, `RESUME_PARSE_LLM_PROVIDER` (default `gemini`) | Platform, always |
+| Outreach drafts (`routers/outreach.py`) | `require_llm_provider("outreach_draft")` (`services/llm_resolver.py`) | The user's own when assigned and connected, else the platform default (`LLM_PROVIDER`) |
+| Legacy research and match discovery | `get_llm_provider()`, `LLM_PROVIDER` | Platform |
+
+On the user-key path the resolver builds a fresh provider per request with
+`build_llm_provider(provider=, api_key=, model=)` and closes it when the
+request ends. It wraps the provider so failures name the user's key, and
+never retries on the platform key:
+
+| Provider failure on a user key | Error code | Key marked invalid? |
+|---|---|---|
+| 401/403 (`LLMAuthenticationError`) | `llm_user_key_rejected` (400) | Yes; later calls fail the same way until the user fixes it |
+| 429 (`LLMRateLimitError`) | `llm_user_key_rate_limited` (429) | No |
+| Refused request, e.g. a model the key can't reach (`LLMBadRequestError`) | `llm_user_request_rejected` (400) | No |
+
+Rationale: `project-overview.md`, "The LLM provider layer", user-supplied
+keys.
+
 ### Design patterns actually in play
 
 - **Strategy.** `BaseLLMProvider` is the interface, each of the five
   providers is an interchangeable implementation, and `get_llm_provider()`
   in `provider.py` picks one at runtime based on the `LLM_PROVIDER` setting.
   Callers only ever depend on the interface, never a concrete provider.
-- **Factory (function-based, not a class).** `get_llm_provider()` again,
-  a plain dict lookup (`_PROVIDERS[settings.llm_provider]`) wrapped in
-  `@lru_cache(maxsize=1)`, so the whole app shares one provider instance
-  for its lifetime, built lazily on first use, not at import.
+- **Factory (function-based, not a class).** `_platform_provider(name)`, a
+  plain dict lookup (`_PROVIDERS[name]`) wrapped in `@cache`, so each
+  platform provider is one shared instance for the app's lifetime, built
+  lazily on first use, not at import. `get_llm_provider()` and
+  `get_resume_parse_llm_provider()` call it with `LLM_PROVIDER` and
+  `RESUME_PARSE_LLM_PROVIDER`. `build_llm_provider()` is the uncached
+  per-user variant.
 - **Template Method.** `ChatCompletionProvider` (shared by Groq, ModelScope,
   and OpenAI) defines the fixed algorithm, retry loop, truncation check,
   validation, error mapping, once, and each subclass only fills in the
@@ -86,8 +111,8 @@ The rest of this doc covers this interface.
 
 | File | Role |
 |---|---|
-| `base.py` | `BaseLLMProvider` interface, the 5-error taxonomy (`LLMError` and its subclasses) |
-| `provider.py` | The factory, `_PROVIDERS` dict + `get_llm_provider()` |
+| `base.py` | `BaseLLMProvider` interface, the error taxonomy (`LLMError` and its subclasses, including `LLMBadRequestError` and the three user-key errors) |
+| `provider.py` | The factories: `get_llm_provider()`, `get_resume_parse_llm_provider()`, `build_llm_provider()` (per-user key), `default_model_for()` |
 | `chat_completion_provider.py` | Shared Template Method base for Groq, ModelScope, OpenAI + `SdkErrorTypes` |
 | `groq_provider.py` | `GroqProvider(ChatCompletionProvider)` |
 | `modelscope_provider.py` | `ModelScopeProvider(ChatCompletionProvider)` |
@@ -137,7 +162,7 @@ since this blocks a live request. Otherwise exponential backoff (~0.5s,
 | Bad sample | malformed JSON, missing required field | Yes (next sample may differ) | `LLMInvalidResponseError` |
 | **Truncation** | hit the output token limit | **No**, same limit hits again | `LLMIncompleteResponseError` |
 | **Authentication** | bad/missing API key | **No** | `LLMAuthenticationError` (Gemini only maps HTTP 401/403 this way; a Gemini 400 for a bad key falls through as generic `LLMError` instead, since Google isn't consistent about which code it uses) |
-| **Bad request** | malformed request, unsupported param | **No** | generic `LLMError` |
+| **Bad request** | malformed request, unsupported param, unknown model | **No** | `LLMBadRequestError` (same code and status as `LLMError`) |
 
 Max attempts: 3 total per call, everywhere.
 

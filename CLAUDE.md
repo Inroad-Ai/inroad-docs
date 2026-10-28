@@ -180,6 +180,19 @@ around it with a one-off value.
   reserved against the run's `LLMCallBudget` before it is sent, with
   per-request token caps. The sourcing-backed research path makes no model
   call in `inroad-api`. See `docs/llm-providers-flow.md`.
+- Resume parsing always runs on the platform key, on
+  `RESUME_PARSE_LLM_PROVIDER` (default `gemini`, so `GEMINI_API_KEY` must be
+  set). It is never routed to a user's key.
+- Outreach drafting may run on a user's own provider key (OpenAI, Gemini,
+  Groq or ModelScope), resolved per request by
+  `services/llm_resolver.require_llm_provider(purpose)` in `inroad-api`.
+  The key is stored Fernet-encrypted in `connections` and is write-only;
+  `llm_assignments` maps it to a purpose. A deleted key falls back to the
+  platform default. A rejected key is marked `invalid` and every later call
+  fails with `llm_user_key_rejected` until the user fixes it; rate limits
+  and refused requests on a user key get their own codes. None of these ever
+  retry on the platform key. Shared sourcing research never holds a user
+  key.
 - Retries on LLM calls go through tenacity with exponential backoff, not a
   hand-rolled retry loop.
 - Long-running pipeline work (research, outreach drafting) runs as an arq

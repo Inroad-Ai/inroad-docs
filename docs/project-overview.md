@@ -224,6 +224,14 @@ for forms that edit all sections together.
   reviews and edits the parse in onboarding, and whatever they confirm is
   saved through the same `PUT /api/profile` every other profile edit uses —
   one write path for profile data, not two.
+- **Parsing always runs on the platform key, on Gemini**
+  (`RESUME_PARSE_LLM_PROVIDER`, default `gemini`, independent of
+  `LLM_PROVIDER`), because it gave the best parses. It is never routed to a
+  user's own key (see "User-supplied keys" below): the parse is the first
+  thing a new user sees, so its quality stays ours to control. `GEMINI_API_KEY`
+  must be set wherever the API runs; without it every upload fails and
+  onboarding falls back to its skip path. There is no automatic fallback to
+  another provider (§5).
 - The profile page can parse a replacement resume into the editable form or
   clear the imported summary, skills, work history, education, projects,
   certificates, and languages. Both actions remain unsaved until the same
@@ -396,6 +404,31 @@ same five error types, just written in each SDK's own real terms.
   re-evaluation before anything else does.
 - Every call logs provider, model, schema, `finish_reason`, latency, and
   token counts to `app.llm.usage`, never prompt content or resume text.
+- **User-supplied keys (bring your own key), for outreach drafts only.**
+  A user can store their own OpenAI, Gemini, Groq or ModelScope key and
+  point a feature at it. Claude isn't offered (no per-user path yet).
+  - Storage reuses `connections` (one row per user and provider,
+    Fernet-encrypted, write-only; see Enrichment connectors).
+    `llm_assignments` holds one row per `(user_id, purpose)` naming the
+    provider and model. `purpose` is CHECK-constrained to `outreach_draft`
+    today; adding one is a code change plus a migration.
+  - `services/llm_resolver.require_llm_provider(purpose)` is the FastAPI
+    dependency the outreach route uses. No assignment, or an assignment
+    whose key was deleted: the platform default. An assigned, connected key:
+    a provider built for that request only (`build_llm_provider`), never
+    cached, closed when the request ends, so a user secret never outlives
+    the request it came in on.
+  - **Fails closed, never onto our key.** A 401/403 from the provider marks
+    the connection `invalid` and raises `llm_user_key_rejected` (400); every
+    later call keeps failing that way until the user updates the key or
+    switches the feature back to the platform default. A user-key 429 is
+    `llm_user_key_rate_limited` (429, key left connected); a refused request
+    (usually a model that key can't reach) is `llm_user_request_rejected`
+    (400, names the model). The user opted into their own bill and quota,
+    so quietly charging ours would be the wrong surprise.
+  - The model is free text, not an allowlist, and optional: omitted means
+    the model the platform runs on that provider (`default_model_for`), so
+    a user doesn't have to know model ids.
 - **Parsing runs synchronously inside the request, deliberately, for now.**
   Moving it onto arq becomes worth doing once any of: p95 latency
   consistently exceeds about 20 to 30 seconds, re-parsing from the Profile
@@ -789,6 +822,25 @@ hypothetical one; noted for whoever picks this up next).
   itself takes no db session. On the sourcing path the waterfall runs in the
   API as an overlay on sourcing's public people (`apply_caller_enrichment`):
   its results are per user and are never sent to or cached in sourcing.
+- **The same table holds a user's own LLM keys** (`openai`, `gemini`,
+  `groq`, `modelscope`), validated on save with each provider's free
+  list-models call against a fixed URL, never a user-supplied one (SSRF).
+  A 429 there is reported as "try again", not as a rejected key.
+- **How stored keys are protected.** They can't be hashed: the plaintext has
+  to be sent to the provider on every call. Instead: Fernet encryption at
+  rest under `FERNET_KEY`, a secret independent of `JWT_SECRET`; no response
+  model carries a key or token; a key is decrypted only for the request
+  that uses it; the Gemini key goes in the `x-goog-api-key` header, never
+  the `?key=` query string, because URLs end up in proxy and access logs;
+  httpx/httpcore logging sits at WARNING so request URLs aren't logged; a
+  422 response never echoes the submitted value (`input` is stripped
+  globally, which also covers passwords); pasted keys are whitespace-
+  stripped before validation.
+- **An OAuth connect can return to onboarding.** `oauth/start` takes
+  `return_to` (`integrations`, the default, or `onboarding`), a fixed
+  literal carried inside the signed connect state, never a URL from the
+  request. The callback maps it to `/integrations` or `/onboarding/connect`;
+  a missing, forged or expired state lands on Integrations.
 - **A matched email/LinkedIn URL is a deliberate, tagged exception** to the
   "never guessed or constructed" rule on `Person.email`/`linkedin_url` —
   `source` gets a `+<provider>` suffix (`linkedin-search+hunter`) so an
@@ -1038,6 +1090,21 @@ only way the frontend calls the backend — no hand-written `fetch()` calls.
   inline nested list plus a separate top-level "Contacts" item); the
   boards, their data fetching, and their URLs are unchanged from when they
   were first built.
+- **Onboarding ends with three optional connect steps** on their own route,
+  `/onboarding/connect`, after the profile is saved and before the first
+  match scan: Gmail, your own AI key, then Apollo or Hunter. A separate
+  route because Gmail and Apollo connect by OAuth redirect and must land
+  back on the step that started it, and `/onboarding` sends anyone with a
+  profile to `/overview`. Each step says what the connection is for, what
+  happens without it, and that it can be done later from Integrations; each
+  is skippable ("Skip for now" becomes "Continue" once something is
+  connected). The steps are data (`connect-steps.ts`) rendered by one
+  `ConnectStep` that reuses Integrations' `ConnectorCard`, so the two pages
+  can't drift. An AI key added here is assigned to outreach drafts
+  immediately. The progress bar gained a fifth phase, Connect.
+- **Integrations' "AI models" section** holds the four key cards plus a
+  per-feature picker (Platform default or a connected provider, model
+  optional).
 
 ### Email
 
@@ -1182,6 +1249,17 @@ Full design, budgets and remaining gaps:
 
 Not started, and not to be added until the feature that needs it exists:
 
+- **Hardening for user-supplied LLM keys.** No rate limit on saving a key,
+  so a signed-in account can use the save call to test whether a key works
+  (a key-checking oracle); the model name isn't checked against the key's
+  model list on save, so a typo surfaces on the first draft; no masked
+  last-4 display of a stored key; no Fernet key rotation (`MultiFernet`)
+  to re-encrypt stored credentials after a secret leak. Rate limiting is
+  the one to do first.
+- **A nudge for users who onboarded before the connect steps existed.**
+  They never saw them; nothing on Overview prompts a Gmail or contact-data
+  connection.
+
 - **Scheduled matching and pgvector.** On-demand matching exists (Job Run,
   sourcing discovery plus API ranking, §3, Company matching), but nothing
   runs it on a schedule, and ranking is a deterministic score, not
@@ -1279,6 +1357,12 @@ Not started, and not to be added until the feature that needs it exists:
   not every Gemini model allows turning it off, needs checking against
   whichever model is actually configured, not assumed safe across all of
   them.
+- **Whether resume parsing should fall back to `LLM_PROVIDER` when Gemini
+  is down or unconfigured.** It fails today, consistent with "no silent
+  fallback" elsewhere, but the parse is a new user's first impression.
+- Whether each onboarding connect step earns its place: no skip-rate
+  numbers exist yet. If almost everyone skips the AI key step, it belongs
+  only on Integrations.
 - The onboarding question set itself, and what becomes a profile field
   versus what only ever feeds the resume parse.
 - Whether resume re-parsing without re-upload is wanted, and if so, what
@@ -1516,6 +1600,40 @@ Dated cross-repo decisions, newest first. Each entry is history: what was
 decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
+
+### 2026-10-28: User-supplied LLM keys, and connect steps in onboarding
+
+- **Bring your own key, merged from M-Talha-Atif's `feat/byok-llm-keys`**
+  (inroad-api and inroad-web), merged with staging after the
+  opportunity-feed merge. Its
+  migration `b4f1a2c7d9e0` was re-chained after `8c2f6d4b1e57` (both had
+  revised `6a9c3d7e2f10`, which left two Alembic heads) and edited in
+  place before release: `purpose` allows only `outreach_draft`, and the
+  value list is inlined rather than imported from the model, so the
+  migration keeps meaning what it meant when it ran.
+- **Resume parsing taken out of bring-your-own-key** and pinned to the
+  platform Gemini key (`RESUME_PARSE_LLM_PROVIDER`). Product call: parsing
+  quality is ours to control, and Gemini's parses were the best. Outreach
+  drafting is the only purpose a user key can take.
+- **Rejected user keys fail closed.** The branch as written fell back to
+  the platform key once a key was marked `invalid`, contradicting its own
+  rule; now every later call fails with `llm_user_key_rejected`. Rate
+  limits and refused requests on a user key got their own codes. The
+  model became optional, defaulting to the platform's model for that
+  provider.
+- **Onboarding gained three optional connect steps** (Gmail, AI key,
+  Apollo or Hunter) on `/onboarding/connect`, and OAuth gained an
+  allowlisted `return_to` so a connect started there lands back there.
+- **Key handling hardened:** Gemini key in a header not the URL, 422s
+  never echo submitted values, pasted keys stripped. Keys stay
+  Fernet-encrypted and write-only; hashing isn't possible because the
+  plaintext is needed to call the provider.
+- **Verified:** inroad-api 776 tests; inroad-web `tsc`, lint, prettier and
+  `next build`; a Playwright run of the connect steps on the acceptance
+  stack (15 checks). Not exercised live: a real Google or Apollo OAuth
+  round trip, saving a real provider key.
+- **Left open:** the §4 key-hardening items (rate limit first), a nudge for
+  existing users, the resume-parse fallback question (§5).
 
 ### 2026-10-26: Opportunity feed in inroad-intelligence
 
