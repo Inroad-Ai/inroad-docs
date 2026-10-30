@@ -29,6 +29,8 @@ const OUT = path.join(STATE, "report");
 const SHOTS = path.join(OUT, "shots");
 const API_LOG = path.join(STATE, "api.log");
 const WEB = "http://localhost:3000";
+const ADMIN_WEB = "http://127.0.0.1:3001";
+const ADMIN_API = "http://127.0.0.1:8003";
 const COMPANY = "stripe.com";
 const FAILING = "inroad-acceptance-nonexistent-zz9.com";
 const RESTART_DOMAIN = "example.org";
@@ -253,6 +255,59 @@ async function openCompany(page, domain) {
   await page.waitForURL(/\/companies\/[0-9a-f-]{36}/, { timeout: 15000 });
   await page.getByText("Sourced facts").first().waitFor({ timeout: 15000 });
   return new URL(page.url()).pathname;
+}
+
+async function verifyAdminOverview(browser) {
+  const tokenPath = path.join(STATE, "admin-session-token");
+  if (!fs.existsSync(tokenPath)) throw new Error("acceptance admin session fixture is missing");
+  const token = fs.readFileSync(tokenPath, "utf8").trim();
+  if (!token) throw new Error("acceptance admin session fixture is empty");
+
+  const response = await fetch(`${ADMIN_API}/admin/stats/overview?range=30d`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error(`admin overview API returned ${response.status}`);
+  const expected = await response.json();
+
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addCookies([
+    {
+      name: "inroad_admin_session",
+      value: token,
+      url: ADMIN_WEB,
+      httpOnly: true,
+      sameSite: "Strict",
+      secure: false,
+    },
+  ]);
+  const page = await context.newPage();
+  watch(page, "admin");
+  try {
+    await page.goto(`${ADMIN_WEB}/overview?range=30d`);
+    await page.getByRole("heading", { name: "Platform operations" }).waitFor({ timeout: 20000 });
+    const kpis = await page.locator("section[aria-label='Key platform metrics']").innerText();
+    for (const [label, metric] of [
+      ["Signups", expected.signups],
+      ["Research runs", expected.research_runs],
+      ["Run success", expected.pipeline_success_rate],
+      ["Active users · 7d", expected.active_users_7d],
+    ]) {
+      if (!kpis.includes(label) || !kpis.includes(metric.value.toLocaleString())) {
+        throw new Error(`KPI ${label} does not match the seeded admin API value`);
+      }
+    }
+    for (const heading of ["Signups", "Research volume", "Pipeline outcomes", "Signup cohort funnel"]) {
+      if (!(await page.getByRole("heading", { name: heading }).count())) {
+        throw new Error(`overview is missing ${heading}`);
+      }
+    }
+    await page.getByRole("link", { name: "7d" }).click();
+    await page.waitForURL(/range=7d/, { timeout: 10000 });
+    await shot(page, "25-admin-overview");
+    return "seeded API KPIs match the rendered dashboard; range navigation and all four charts rendered";
+  } finally {
+    await context.close();
+  }
 }
 
 const browser = await chromium.launch({ headless: true });
@@ -482,6 +537,7 @@ try {
     if (overflow.length) throw new Error(`horizontal overflow: ${overflow.join(", ")}`);
     return "research, report, companies at 390px without horizontal overflow";
   });
+  await check("24. admin overview renders seeded statistics", async () => verifyAdminOverview(browser));
   await check("17. no unexpected browser console errors", async () => {
     if (consoleErrors.length) throw new Error(consoleErrors.slice(0, 5).join(" | "));
     return `none unexpected${knownConsole.length ? `; known (reported): ${[...new Set(knownConsole)].join(" | ")}` : ""}`;

@@ -2,12 +2,12 @@
 # Inroad on localhost: Postgres + Redis (inroad-sourcing's compose containers,
 # loopback only), inroad-sourcing API + its local worker, inroad-intelligence
 # API + worker (opportunity alerts), inroad-api with the sourcing research
-# backend, and inroad-web.
+# backend, inroad-web, and the separate admin deployment + worker.
 #
 #   local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
 #   local/inroad-local.sh down [dev|acceptance]
 #   local/inroad-local.sh status [dev|acceptance]
-#   local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker|intel-api|intel-worker> [dev|acceptance]
+#   local/inroad-local.sh restart|stop|start <api|api-worker|web|admin-api|admin-worker|admin-web|sourcing-api|sourcing-worker|intel-api|intel-worker> [dev|acceptance]
 #   local/inroad-local.sh up acceptance --fresh   (recreates ONLY the acceptance
 #     profile's own databases and Redis DBs, so a test run starts clean)
 #
@@ -26,6 +26,7 @@ API="$ROOT/inroad-api"
 SRC="$ROOT/inroad-sourcing"
 INTEL="$ROOT/inroad-intelligence"
 WEB="$ROOT/inroad-web"
+ADMIN="$ROOT/inroad-admin"
 CMD="${1:-}"
 SERVICE=""
 if [[ "$CMD" =~ ^(restart|stop|start)$ ]]; then SERVICE="${2:-}"; shift || true; fi
@@ -62,14 +63,17 @@ COLLECTORS=(
 case "$PROFILE" in
   dev)
     API_DB=inroad_api_dev; API_REDIS=2; API_QUEUE=arq:queue-dev
+    ADMIN_QUEUE=arq:admin-dev
     SRC_DB=inroad_sourcing_dev; SRC_REDIS=3; SRC_QUEUE=arq:sourcing-dev
     INTEL_DB=inroad_intel_dev; INTEL_REDIS=4; INTEL_QUEUE=arq:intelligence-dev ;;
   acceptance)
     API_DB=inroad_api_acceptance; API_REDIS=12; API_QUEUE=arq:queue-acceptance
+    ADMIN_QUEUE=arq:admin-acceptance
     SRC_DB=inroad_sourcing_acceptance; SRC_REDIS=13; SRC_QUEUE=arq:sourcing-acceptance
     INTEL_DB=inroad_intel_acceptance; INTEL_REDIS=14; INTEL_QUEUE=arq:intelligence-acceptance ;;
   validation)
     API_DB=inroad_api_validation; API_REDIS=10; API_QUEUE=arq:queue-validation
+    ADMIN_QUEUE=arq:admin-validation
     SRC_DB=inroad_sourcing_validation; SRC_REDIS=11; SRC_QUEUE=arq:sourcing-validation
     INTEL_DB=inroad_intel_validation; INTEL_REDIS=15; INTEL_QUEUE=arq:intelligence-validation ;;
   *) echo "unknown profile: $PROFILE" >&2; exit 2 ;;
@@ -121,6 +125,8 @@ urls() {
 # discovery, research completed by the API worker. Legacy is opt-in only.
 API_FLAGS=(INROAD_RESEARCH_BACKEND=sourcing INROAD_MATCH_DISCOVERY_BACKEND=sourcing
   INROAD_RESEARCH_ORCHESTRATION=job INROAD_INTELLIGENCE_BASE_URL=http://127.0.0.1:8002)
+ADMIN_FLAGS=(INROAD_ADMIN_ENABLED=true INROAD_ADMIN_APP_URL=http://127.0.0.1:3001
+  INROAD_ADMIN_GOOGLE_REDIRECT_URI=http://127.0.0.1:8003/admin/auth/google/callback)
 
 # Opportunity matching: reads this profile's sourcing signal feed.
 INTEL_FLAGS=(ENV=development OPPORTUNITY_MATCHING_ENABLED=true SOURCING_BASE_URL=http://127.0.0.1:8001)
@@ -151,6 +157,14 @@ start_service() {  # each service gets exactly its own environment
       # Research jobs (the streamed research route) and job matching.
       DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ARQ_QUEUE_NAME="$API_QUEUE" \
         start api-worker "$API" env "${API_FLAGS[@]}" .venv/bin/arq app.jobs.worker.WorkerSettings ;;
+    admin-api)
+      DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ARQ_QUEUE_NAME="$API_QUEUE" \
+        INROAD_ADMIN_ARQ_QUEUE_NAME="$ADMIN_QUEUE" ALLOWED_ORIGIN=http://127.0.0.1:3001 \
+        start admin-api "$API" env "${API_FLAGS[@]}" "${ADMIN_FLAGS[@]}" \
+          .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8003 --timeout-graceful-shutdown 3 ;;
+    admin-worker)
+      DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ADMIN_ARQ_QUEUE_NAME="$ADMIN_QUEUE" \
+        start admin-worker "$API" env "${ADMIN_FLAGS[@]}" .venv/bin/arq app.jobs.admin_worker.WorkerSettings ;;
     intel-api)
       DATABASE_URL="$INTEL_URL" REDIS_URL="redis://localhost:6379/$INTEL_REDIS" ARQ_QUEUE_NAME="$INTEL_QUEUE" \
         start intel-api "$INTEL" env "${INTEL_FLAGS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8002 \
@@ -160,6 +174,8 @@ start_service() {  # each service gets exactly its own environment
         start intel-worker "$INTEL" env "${INTEL_FLAGS[@]}" .venv/bin/arq app.jobs.worker.WorkerSettings ;;
     web)
       start web "$WEB" ./node_modules/.bin/next dev -H 127.0.0.1 -p 3000 ;;
+    admin-web)
+      start admin-web "$ADMIN" ./node_modules/.bin/next dev -H 127.0.0.1 -p 3001 ;;
     *) echo "unknown service: $1" >&2; exit 2 ;;
   esac
 }
@@ -189,15 +205,17 @@ restart() {
   start_service "$SERVICE"
   case "$SERVICE" in
     api) wait_http http://127.0.0.1:8000/health 40 ;;
+    admin-api) wait_http http://127.0.0.1:8003/health 40 ;;
     sourcing-api) wait_http http://127.0.0.1:8001/health 40 ;;
     intel-api) wait_http http://127.0.0.1:8002/health 40 ;;
     web) wait_http http://127.0.0.1:3000/login 90 ;;
+    admin-web) wait_http http://127.0.0.1:3001/login 90 ;;
   esac
   echo "restarted $SERVICE"
 }
 
 up() {
-  for port in 3000 8000 8001 8002; do
+  for port in 3000 3001 8000 8001 8002 8003; do
     if [[ -n "$(listening $port)" ]]; then
       echo "port $port is already in use; run '$0 down' or stop it first" >&2; exit 1
     fi
@@ -208,7 +226,9 @@ up() {
     docker exec inroad-sourcing-postgres pg_isready -U inroad -q && break; sleep 1
   done
   [[ -f "$WEB/.env.local" ]] || { echo "inroad-web/.env.local is missing" >&2; exit 1; }
+  [[ -f "$ADMIN/.env.local" ]] || { echo "inroad-admin/.env.local is missing" >&2; exit 1; }
   [[ -d "$WEB/node_modules" ]] || { echo "run: (cd inroad-web && pnpm install --frozen-lockfile --ignore-scripts)" >&2; exit 1; }
+  [[ -d "$ADMIN/node_modules" ]] || { echo "run: (cd inroad-admin && pnpm install --frozen-lockfile --ignore-scripts)" >&2; exit 1; }
 
   if [[ "$FRESH" == 1 ]]; then
     [[ "$PROFILE" =~ ^(acceptance|validation)$ ]] || { echo "--fresh is only for the acceptance and validation profiles" >&2; exit 2; }
@@ -233,33 +253,48 @@ up() {
   (cd "$INTEL" && DATABASE_URL="$INTEL_URL" .venv/bin/alembic upgrade head >"$STATE/migrate-intel.log" 2>&1)
   (cd "$API" && DATABASE_URL="$API_URL" .venv/bin/alembic upgrade head >"$STATE/migrate-api.log" 2>&1)
 
+  # Browser acceptance cannot use Google OAuth.  This creates a short-lived
+  # session only in the disposable development acceptance database; the
+  # helper rejects production and never exposes an HTTP bypass.
+  if [[ "$PROFILE" == acceptance ]]; then
+    (cd "$API" && DATABASE_URL="$API_URL" ENV=development env "${ADMIN_FLAGS[@]}" \
+      .venv/bin/python -m scripts.create_admin_acceptance_session) >"$STATE/admin-session-token"
+    chmod 600 "$STATE/admin-session-token"
+  fi
+
   start_service sourcing-api
   start_service sourcing-worker
   start_service intel-api
   start_service intel-worker
   start_service api
   start_service api-worker
+  start_service admin-api
+  start_service admin-worker
   start_service web
+  start_service admin-web
 
   wait_http http://127.0.0.1:8001/health 40 || { echo "sourcing API did not start; see $STATE/sourcing-api.log" >&2; exit 1; }
   wait_http http://127.0.0.1:8002/health 40 || { echo "intelligence API did not start; see $STATE/intel-api.log" >&2; exit 1; }
   wait_http http://127.0.0.1:8000/health 40 || { echo "inroad-api did not start; see $STATE/api.log" >&2; exit 1; }
+  wait_http http://127.0.0.1:8003/health 40 || { echo "admin API did not start; see $STATE/admin-api.log" >&2; exit 1; }
   wait_http http://127.0.0.1:3000/login 90 || { echo "inroad-web did not start; see $STATE/web.log" >&2; exit 1; }
+  wait_http http://127.0.0.1:3001/login 90 || { echo "admin web did not start; see $STATE/admin-web.log" >&2; exit 1; }
   status
   echo
   echo "Open http://localhost:3000  (use localhost, not 127.0.0.1: it is the API's CORS origin)"
+  echo "Admin: http://127.0.0.1:3001  API: http://127.0.0.1:8003"
   echo "Logs: $STATE/*.log   Stop: $0 down $PROFILE"
 }
 
 down() {
-  for name in web api-worker api intel-worker intel-api sourcing-worker sourcing-api; do stop_service "$name"; done
+  for name in admin-web web admin-worker admin-api api-worker api intel-worker intel-api sourcing-worker sourcing-api; do stop_service "$name"; done
   rm -f "$STATE/mock-olostep" "$STATE/gemini" "$STATE/fixture"
   echo "Postgres and Redis containers left running (docker stop inroad-sourcing-postgres inroad-sourcing-redis to stop them)."
 }
 
 status() {
   echo "profile: $PROFILE  (api db $API_DB / redis $API_REDIS; sourcing db $SRC_DB / redis $SRC_REDIS / queue $SRC_QUEUE; intel db $INTEL_DB / redis $INTEL_REDIS)"
-  for check in "web http://127.0.0.1:3000/login" "api http://127.0.0.1:8000/health" "sourcing-api http://127.0.0.1:8001/health" "intel-api http://127.0.0.1:8002/health"; do
+  for check in "web http://127.0.0.1:3000/login" "admin-web http://127.0.0.1:3001/login" "api http://127.0.0.1:8000/health" "admin-api http://127.0.0.1:8003/health" "sourcing-api http://127.0.0.1:8001/health" "intel-api http://127.0.0.1:8002/health"; do
     set -- $check
     if curl -fs -o /dev/null "$2"; then echo "  $1: up"; else echo "  $1: DOWN"; fi
   done
@@ -269,7 +304,7 @@ status() {
   else
     echo "  sourcing-worker: DOWN"
   fi
-  for worker in api-worker intel-worker; do
+  for worker in api-worker admin-worker intel-worker; do
     pidfile="$STATE/$worker.pid"
     if [[ -f "$pidfile" ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
       echo "  $worker: up"
