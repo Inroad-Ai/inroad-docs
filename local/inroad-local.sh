@@ -6,7 +6,7 @@
 #
 #   local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
 #   local/inroad-local.sh eval run [--profiles a,b] | eval report <run dir>
-#   local/inroad-local.sh up validation --fresh --headless --cassette record|replay
+#   local/inroad-local.sh up validation --fresh --headless --cassette record|replay|extend
 #     (the matching eval stack: sourcing API + both workers only, on its own
 #     ports, so it runs next to dev; Olostep recorded to or replayed from
 #     ~/.inroad-local/validation/olostep-cassette.json)
@@ -102,7 +102,7 @@ chmod 700 "$HOME/.inroad-local" "$STATE"
 # Company discovery (job matching) only against the mocked Olostep: live
 # discovery has not been approved. The dev worker refuses the flag otherwise.
 if [[ -n "$CASSETTE" ]]; then
-  [[ "$CASSETTE" =~ ^(record|replay)$ ]] || { echo "--cassette takes record or replay" >&2; exit 2; }
+  [[ "$CASSETTE" =~ ^(record|replay|extend)$ ]] || { echo "--cassette takes record, replay or extend" >&2; exit 2; }
   [[ "$PROFILE" == validation ]] || { echo "--cassette is only for the validation profile" >&2; exit 2; }
   echo "$CASSETTE" >"$STATE/cassette"
 fi
@@ -114,6 +114,11 @@ fi
 CASSETTE_FILE="$STATE/olostep-cassette.json"
 if [[ "$MOCK_OLOSTEP" == 1 || -f "$STATE/mock-olostep" || -f "$STATE/cassette" ]]; then
   COLLECTORS+=(COMPANY_DISCOVERY_ENABLED=true)
+fi
+# Eval runs measure discovery and fit: research gap-filling would spend 1-2
+# Olostep calls per company. INROAD_EVAL_RESEARCH_OLOSTEP=true keeps it.
+if [[ -f "$STATE/cassette" ]]; then
+  COLLECTORS+=(OLOSTEP_COLLECTION_ENABLED="${INROAD_EVAL_RESEARCH_OLOSTEP:-false}")
 fi
 
 db_url() {  # db_url <repo> <expected base db> <target db>
