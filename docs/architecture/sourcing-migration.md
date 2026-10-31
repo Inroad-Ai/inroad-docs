@@ -69,7 +69,8 @@ auth and the first Olostep work this builds on).
 Stage A (sourcing, `INROAD_MATCH_DISCOVERY_BACKEND=sourcing`):
 `discover_candidates` builds a `SourcingDiscoveryRequest` from the profile:
 ≤4 target roles, ≤6 generic skill terms, the city and country of the
-location, and remote / onsite / relocation flags. Anything email-, URL-,
+location, remote / onsite / relocation flags, and the relocation regions'
+names. Anything email-, URL-,
 profile-link- or phone-shaped is dropped (sourcing refuses it again); resume
 text, work history, summary, name and the user's saved companies never leave
 the API, which filters saved companies out of the result itself.

@@ -1628,6 +1628,10 @@ inline (§6 and the dated bullets in §3).
   onboarding moves on at the first match and the Companies page shows
   research progress. First company 61 s -> 18 s. The interactive/batch queue
   split is deferred: measured queue wait was under 1 s.
+- **Proof per candidate and relocation regions.** Each discovery candidate
+  is proven independently under a 12 s budget (first company 18 s -> 6 s).
+  Profiles carry click-only relocation `regions`; relocation fits only inside
+  them, and relocation searches name them.
 
 ### 2026-10-28: User-supplied LLM keys, and connect steps in onboarding
 
