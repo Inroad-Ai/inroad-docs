@@ -1632,6 +1632,11 @@ inline (§6 and the dated bullets in §3).
   is proven independently under a 12 s budget (first company 18 s -> 6 s).
   Profiles carry click-only relocation `regions`; relocation fits only inside
   them, and relocation searches name them.
+- **Visa evidence.** For relocation requests, discovery reads what the
+  company says beyond one posting (its other postings, HN hiring headers,
+  careers page) and labels UK postings from the gov.uk register of licensed
+  sponsors (new external source, OGL v3.0, daily cron off by default). An
+  explicit "no visa sponsorship" outweighs relocation help.
 
 ### 2026-10-28: User-supplied LLM keys, and connect steps in onboarding
 
