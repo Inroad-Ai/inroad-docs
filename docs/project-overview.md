@@ -1601,6 +1601,49 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-10-31: Matching v2 phase 0 and phase 1 (proven candidates, job index)
+
+- **Measured first.** Stage timings in both services, an eval set with a
+  runner and Olostep record/replay, and a live baseline: 3 of 6 profiles got
+  nothing, location fit 1 of 8, first company at 61 s
+  (`docs/proposals/matching-v2-2026-10-31.md`).
+- **Discovery now proves every candidate** before returning it: posting read
+  from its own ATS board, domain shown to own the board. This reverses the
+  earlier "discovery never fetches a result page" rule: discovery reads ATS
+  boards and board pages, and the checked domain's home and careers pages
+  (robots.txt first), never a hit's URL. A name search alone is no longer
+  proof (it matched Skyways and Coda to namesakes).
+- **Job index as a source.** Every proven board's scan is stored
+  (`job_postings`, `domain_job_boards` with new sources `board_site_link`,
+  `posting_link`; `job_postings.country`), discovery reads it first, and a
+  cron refreshes it. This is the long-term latency and location fix.
+- **Stage B checks fit**, never pads: location by work preference, seniority,
+  role family.
+- **No tracing stack**: OpenTelemetry/Jaeger was considered and rejected for
+  deployment cost; `StageTimings` writes into `pipeline_steps`.
+- **Matches show before research (phase 2).** A matched company is saved
+  as soon as it is proven and fits, then researched in the background
+  (`save_matched_company` is now a second place a company is created). The
+  match run endpoints report saved and researched companies while running;
+  onboarding moves on at the first match and the Companies page shows
+  research progress. First company 61 s -> 18 s. The interactive/batch queue
+  split is deferred: measured queue wait was under 1 s.
+- **Proof per candidate and relocation regions.** Each discovery candidate
+  is proven independently under a 12 s budget (first company 18 s -> 6 s).
+  Profiles carry click-only relocation `regions`; relocation fits only inside
+  them, and relocation searches name them.
+- **Visa evidence.** For relocation requests, discovery reads what the
+  company says beyond one posting (its other postings, HN hiring headers,
+  careers page) and labels UK postings from the gov.uk register of licensed
+  sponsors (new external source, OGL v3.0, daily cron off by default). An
+  explicit "no visa sponsorship" outweighs relocation help.
+- **Open-web discovery (phase 4).** For onsite requests, discovery can search
+  without the ATS filter and have Gemini read the results for employers and
+  their careers pages for openings (flag-gated, per-run model budget, quotes
+  verified). A careers page on the name-matched domain listing the opening
+  is a new proof (`careers_page_posting`). Per-role skills are chosen in
+  inroad-api from the person's role family and recent work.
+
 ### 2026-10-28: User-supplied LLM keys, and connect steps in onboarding
 
 - **Bring your own key, merged from M-Talha-Atif's `feat/byok-llm-keys`**

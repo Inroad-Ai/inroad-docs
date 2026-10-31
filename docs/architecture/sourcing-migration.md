@@ -68,20 +68,35 @@ auth and the first Olostep work this builds on).
 
 Stage A (sourcing, `INROAD_MATCH_DISCOVERY_BACKEND=sourcing`):
 `discover_candidates` builds a `SourcingDiscoveryRequest` from the profile:
-≤4 target roles, ≤6 generic skill terms, the city part of the location and a
-remote flag. Anything email-, URL-, profile-link- or phone-shaped is dropped
-(sourcing refuses it again); resume text, work history, summary, name and the
-user's saved companies never leave the API, which filters saved companies out
-of the result itself. Sourcing's `discover_companies` job builds one ATS-restricted
-query per role, parses hits (ATS board URLs, LinkedIn/Indeed title patterns,
-first-party careers paths), resolves domains (hit host > known board from
-`domain_job_boards` > name search with a name/domain match check), dedupes,
-and returns candidates with evidence, confidence and rejection counts.
+≤4 target roles, ≤6 generic skill terms, the city and country of the
+location, remote / onsite / relocation flags, and the relocation regions'
+names. Anything email-, URL-,
+profile-link- or phone-shaped is dropped (sourcing refuses it again); resume
+text, work history, summary, name and the user's saved companies never leave
+the API, which filters saved companies out of the result itself.
 
-Stage B (API): `match_discovery.rank` scores role-title overlap, skill
-mentions in the listing, and resolution confidence; the top
-`MATCH_DEFAULT_COMPANY_COUNT` are researched (`research_via_sourcing`, shared
-and fresh-reusing) and saved with `matched_role_*`. No LLM call on this path.
+Sourcing's `discover_companies` job takes open postings from its own job
+index first, then runs one ATS-restricted query per role, each in the next
+of the person's work modes. Every candidate is then proven
+(`app/services/candidate_proof.py`): its posting is read from its own ATS
+board (still listed; locations, country, workplace type, visa and relocation
+statements; other open postings for the same roles), and its domain is shown
+to own the board: already associated, named by the board's own page, linked
+from a posting with a matching name, or linking or embedding the board from
+its home or careers page. A name search only proposes a domain to check.
+Unproven, closed and unreadable candidates are rejected with a reason, and
+each proven board's scan is written to the job index, which a cron
+(`refresh_job_index`, off unless `JOB_INDEX_REFRESH_ENABLED`) keeps fresh.
+
+Stage B (API): `match_discovery.rank` keeps only postings that fit the
+person (`services/match_fit.py`: location by work preference, seniority from
+work history, role family), trying each company's other postings when the
+searched one does not fit, and never pads. Among those it scores title
+overlap, skill mentions and recency; the top `MATCH_DEFAULT_COMPANY_COUNT`
+are saved at once with `matched_role_*`, then each is researched
+(`research_via_sourcing`, shared and fresh-reusing) and saved onto its row
+as it finishes; the match run reports both while it runs. No LLM call on this path. Design and measurements:
+`docs/proposals/matching-v2-2026-10-31.md`.
 
 Legacy (`INROAD_MATCH_DISCOVERY_BACKEND=legacy`): LLM query building, API
 Olostep search, LLM posting extraction, API Olostep name resolution. Kept until

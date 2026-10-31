@@ -5,6 +5,11 @@
 # backend, and inroad-web.
 #
 #   local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
+#   local/inroad-local.sh eval run [--profiles a,b] | eval report <run dir>
+#   local/inroad-local.sh up validation --fresh --headless --cassette record|replay|extend
+#     (the matching eval stack: sourcing API + both workers only, on its own
+#     ports, so it runs next to dev; Olostep recorded to or replayed from
+#     ~/.inroad-local/validation/olostep-cassette.json)
 #   local/inroad-local.sh down [dev|acceptance]
 #   local/inroad-local.sh status [dev|acceptance]
 #   local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker|intel-api|intel-worker> [dev|acceptance]
@@ -31,11 +36,21 @@ SERVICE=""
 if [[ "$CMD" =~ ^(restart|stop|start)$ ]]; then SERVICE="${2:-}"; shift || true; fi
 PROFILE="${2:-dev}"
 [[ "$PROFILE" == --* ]] && PROFILE=dev
+# eval always targets the validation profile; everything after it goes to
+# inroad-api's evals/matching/run.py.
+EVAL_ARGS=()
+if [[ "$CMD" == eval ]]; then EVAL_ARGS=("${@:2}"); PROFILE=validation; set -- "$CMD"; fi
 MOCK_OLOSTEP=0
 FRESH=0
 GEMINI=0
 FIXTURE=0
+HEADLESS=0
+CASSETTE=""
+prev=""
 for arg in "$@"; do
+  [[ "$prev" == "--cassette" ]] && CASSETTE="$arg"
+  prev="$arg"
+  [[ "$arg" == "--headless" ]] && HEADLESS=1
   [[ "$arg" == "--fixture-extraction" ]] && FIXTURE=1
   [[ "$arg" == "--mock-olostep" ]] && MOCK_OLOSTEP=1
   [[ "$arg" == "--fresh" ]] && FRESH=1
@@ -74,6 +89,11 @@ case "$PROFILE" in
     INTEL_DB=inroad_intel_validation; INTEL_REDIS=15; INTEL_QUEUE=arq:intelligence-validation ;;
   *) echo "unknown profile: $PROFILE" >&2; exit 2 ;;
 esac
+# validation gets its own ports so the eval stack can run next to dev.
+PORT_BASE=0
+[[ "$PROFILE" == validation ]] && PORT_BASE=100
+WEB_PORT=$((3000 + PORT_BASE)); API_PORT=$((8000 + PORT_BASE))
+SRC_PORT=$((8001 + PORT_BASE)); INTEL_PORT=$((8002 + PORT_BASE))
 
 STATE="$HOME/.inroad-local/$PROFILE"
 mkdir -p "$STATE"
@@ -81,8 +101,26 @@ chmod 700 "$HOME/.inroad-local" "$STATE"
 
 # Company discovery (job matching) only against the mocked Olostep: live
 # discovery has not been approved. The dev worker refuses the flag otherwise.
-if [[ "$MOCK_OLOSTEP" == 1 || -f "$STATE/mock-olostep" ]]; then
+if [[ -n "$CASSETTE" ]]; then
+  [[ "$CASSETTE" =~ ^(record|replay|extend)$ ]] || { echo "--cassette takes record, replay or extend" >&2; exit 2; }
+  [[ "$PROFILE" == validation ]] || { echo "--cassette is only for the validation profile" >&2; exit 2; }
+  echo "$CASSETTE" >"$STATE/cassette"
+fi
+[[ "$CMD" == up && -z "$CASSETTE" ]] && rm -f "$STATE/cassette"
+if [[ "$CMD" == up ]]; then
+  if [[ "$HEADLESS" == 1 ]]; then touch "$STATE/headless"; else rm -f "$STATE/headless"; fi
+fi
+[[ -f "$STATE/headless" ]] && HEADLESS=1
+CASSETTE_FILE="$STATE/olostep-cassette.json"
+if [[ "$MOCK_OLOSTEP" == 1 || -f "$STATE/mock-olostep" || -f "$STATE/cassette" ]]; then
   COLLECTORS+=(COMPANY_DISCOVERY_ENABLED=true)
+fi
+# Eval runs measure discovery and fit: research gap-filling would spend 1-2
+# Olostep calls per company. INROAD_EVAL_RESEARCH_OLOSTEP=true keeps it.
+if [[ -f "$STATE/cassette" ]]; then
+  COLLECTORS+=(OLOSTEP_COLLECTION_ENABLED="${INROAD_EVAL_RESEARCH_OLOSTEP:-false}")
+  # Discovery's open-web search spends Gemini calls: opt in per eval run.
+  COLLECTORS+=(COMPANY_DISCOVERY_OPEN_WEB_ENABLED="${INROAD_EVAL_OPEN_WEB:-false}")
 fi
 
 db_url() {  # db_url <repo> <expected base db> <target db>
@@ -120,16 +158,20 @@ urls() {
 # Explicit, never inherited from .env: sourcing for research and matching
 # discovery, research completed by the API worker. Legacy is opt-in only.
 API_FLAGS=(INROAD_RESEARCH_BACKEND=sourcing INROAD_MATCH_DISCOVERY_BACKEND=sourcing
-  INROAD_RESEARCH_ORCHESTRATION=job INROAD_INTELLIGENCE_BASE_URL=http://127.0.0.1:8002)
+  INROAD_RESEARCH_ORCHESTRATION=job INROAD_SOURCING_BASE_URL=http://127.0.0.1:$SRC_PORT)
+[[ "$PORT_BASE" == 0 ]] || API_FLAGS+=(ALLOWED_ORIGIN=http://localhost:$WEB_PORT APP_URL=http://localhost:$WEB_PORT)
+# Headless (the eval stack) runs no intelligence service: the API's
+# opportunity sync is a no-op without a URL.
+[[ "$HEADLESS" == 1 ]] || API_FLAGS+=(INROAD_INTELLIGENCE_BASE_URL=http://127.0.0.1:$INTEL_PORT)
 
 # Opportunity matching: reads this profile's sourcing signal feed.
-INTEL_FLAGS=(ENV=development OPPORTUNITY_MATCHING_ENABLED=true SOURCING_BASE_URL=http://127.0.0.1:8001)
+INTEL_FLAGS=(ENV=development OPPORTUNITY_MATCHING_ENABLED=true SOURCING_BASE_URL=http://127.0.0.1:$SRC_PORT)
 
 start_service() {  # each service gets exactly its own environment
   case "$1" in
     sourcing-api)
       DATABASE_URL="$SRC_URL" REDIS_URL="redis://localhost:6379/$SRC_REDIS" ARQ_QUEUE_NAME="$SRC_QUEUE" \
-        start sourcing-api "$SRC" env "${COLLECTORS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8001 \
+        start sourcing-api "$SRC" env "${COLLECTORS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port "$SRC_PORT" \
           --timeout-graceful-shutdown 3 ;;
     sourcing-worker)
       local args=(--profile "$PROFILE")
@@ -139,13 +181,15 @@ start_service() {  # each service gets exactly its own environment
       [[ "$GEMINI" == 1 ]] && touch "$STATE/gemini"
       [[ "$FIXTURE" == 1 || -f "$STATE/fixture" ]] && args+=(--extraction fixture)
       [[ "$FIXTURE" == 1 ]] && touch "$STATE/fixture"
+      [[ -f "$STATE/cassette" ]] && args+=(--olostep-cassette "$CASSETTE_FILE" --cassette-mode "$(cat "$STATE/cassette")"
+        --max-live-calls "${INROAD_EVAL_MAX_LIVE_CALLS:-80}")
       (cd "$SRC" && DATABASE_URL="$SRC_URL" REDIS_URL="redis://localhost:6379/$SRC_REDIS" \
         ARQ_QUEUE_NAME="$SRC_QUEUE" env "${COLLECTORS[@]}" .venv/bin/python scripts/run_dev_worker.py "${args[@]}" --check)
       DATABASE_URL="$SRC_URL" REDIS_URL="redis://localhost:6379/$SRC_REDIS" ARQ_QUEUE_NAME="$SRC_QUEUE" \
         start sourcing-worker "$SRC" env "${COLLECTORS[@]}" .venv/bin/python -u scripts/run_dev_worker.py "${args[@]}" ;;
     api)
       DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ARQ_QUEUE_NAME="$API_QUEUE" \
-        start api "$API" env "${API_FLAGS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 \
+        start api "$API" env "${API_FLAGS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port "$API_PORT" \
           --timeout-graceful-shutdown 3 ;;
     api-worker)
       # Research jobs (the streamed research route) and job matching.
@@ -153,13 +197,14 @@ start_service() {  # each service gets exactly its own environment
         start api-worker "$API" env "${API_FLAGS[@]}" .venv/bin/arq app.jobs.worker.WorkerSettings ;;
     intel-api)
       DATABASE_URL="$INTEL_URL" REDIS_URL="redis://localhost:6379/$INTEL_REDIS" ARQ_QUEUE_NAME="$INTEL_QUEUE" \
-        start intel-api "$INTEL" env "${INTEL_FLAGS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8002 \
+        start intel-api "$INTEL" env "${INTEL_FLAGS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port "$INTEL_PORT" \
           --timeout-graceful-shutdown 3 ;;
     intel-worker)
       DATABASE_URL="$INTEL_URL" REDIS_URL="redis://localhost:6379/$INTEL_REDIS" ARQ_QUEUE_NAME="$INTEL_QUEUE" \
         start intel-worker "$INTEL" env "${INTEL_FLAGS[@]}" .venv/bin/arq app.jobs.worker.WorkerSettings ;;
     web)
-      start web "$WEB" ./node_modules/.bin/next dev -H 127.0.0.1 -p 3000 ;;
+      NEXT_PUBLIC_API_URL="http://localhost:$API_PORT" \
+        start web "$WEB" ./node_modules/.bin/next dev -H 127.0.0.1 -p "$WEB_PORT" ;;
     *) echo "unknown service: $1" >&2; exit 2 ;;
   esac
 }
@@ -188,16 +233,16 @@ restart() {
   urls
   start_service "$SERVICE"
   case "$SERVICE" in
-    api) wait_http http://127.0.0.1:8000/health 40 ;;
-    sourcing-api) wait_http http://127.0.0.1:8001/health 40 ;;
-    intel-api) wait_http http://127.0.0.1:8002/health 40 ;;
-    web) wait_http http://127.0.0.1:3000/login 90 ;;
+    api) wait_http "http://127.0.0.1:$API_PORT/health" 40 ;;
+    sourcing-api) wait_http "http://127.0.0.1:$SRC_PORT/health" 40 ;;
+    intel-api) wait_http "http://127.0.0.1:$INTEL_PORT/health" 40 ;;
+    web) wait_http "http://127.0.0.1:$WEB_PORT/login" 90 ;;
   esac
   echo "restarted $SERVICE"
 }
 
 up() {
-  for port in 3000 8000 8001 8002; do
+  for port in "$WEB_PORT" "$API_PORT" "$SRC_PORT" "$INTEL_PORT"; do
     if [[ -n "$(listening $port)" ]]; then
       echo "port $port is already in use; run '$0 down' or stop it first" >&2; exit 1
     fi
@@ -207,8 +252,10 @@ up() {
   for _ in $(seq 1 30); do
     docker exec inroad-sourcing-postgres pg_isready -U inroad -q && break; sleep 1
   done
-  [[ -f "$WEB/.env.local" ]] || { echo "inroad-web/.env.local is missing" >&2; exit 1; }
-  [[ -d "$WEB/node_modules" ]] || { echo "run: (cd inroad-web && pnpm install --frozen-lockfile --ignore-scripts)" >&2; exit 1; }
+  if [[ "$HEADLESS" == 0 ]]; then
+    [[ -f "$WEB/.env.local" ]] || { echo "inroad-web/.env.local is missing" >&2; exit 1; }
+    [[ -d "$WEB/node_modules" ]] || { echo "run: (cd inroad-web && pnpm install --frozen-lockfile --ignore-scripts)" >&2; exit 1; }
+  fi
 
   if [[ "$FRESH" == 1 ]]; then
     [[ "$PROFILE" =~ ^(acceptance|validation)$ ]] || { echo "--fresh is only for the acceptance and validation profiles" >&2; exit 2; }
@@ -235,31 +282,36 @@ up() {
 
   start_service sourcing-api
   start_service sourcing-worker
+  start_service api-worker
+  wait_http "http://127.0.0.1:$SRC_PORT/health" 40 || { echo "sourcing API did not start; see $STATE/sourcing-api.log" >&2; exit 1; }
+  if [[ "$HEADLESS" == 1 ]]; then
+    status
+    echo "Logs: $STATE/*.log   Stop: $0 down $PROFILE"
+    return
+  fi
   start_service intel-api
   start_service intel-worker
   start_service api
-  start_service api-worker
   start_service web
 
-  wait_http http://127.0.0.1:8001/health 40 || { echo "sourcing API did not start; see $STATE/sourcing-api.log" >&2; exit 1; }
-  wait_http http://127.0.0.1:8002/health 40 || { echo "intelligence API did not start; see $STATE/intel-api.log" >&2; exit 1; }
-  wait_http http://127.0.0.1:8000/health 40 || { echo "inroad-api did not start; see $STATE/api.log" >&2; exit 1; }
-  wait_http http://127.0.0.1:3000/login 90 || { echo "inroad-web did not start; see $STATE/web.log" >&2; exit 1; }
+  wait_http "http://127.0.0.1:$INTEL_PORT/health" 40 || { echo "intelligence API did not start; see $STATE/intel-api.log" >&2; exit 1; }
+  wait_http "http://127.0.0.1:$API_PORT/health" 40 || { echo "inroad-api did not start; see $STATE/api.log" >&2; exit 1; }
+  wait_http "http://127.0.0.1:$WEB_PORT/login" 90 || { echo "inroad-web did not start; see $STATE/web.log" >&2; exit 1; }
   status
   echo
-  echo "Open http://localhost:3000  (use localhost, not 127.0.0.1: it is the API's CORS origin)"
+  echo "Open http://localhost:$WEB_PORT  (use localhost, not 127.0.0.1: it is the API's CORS origin)"
   echo "Logs: $STATE/*.log   Stop: $0 down $PROFILE"
 }
 
 down() {
   for name in web api-worker api intel-worker intel-api sourcing-worker sourcing-api; do stop_service "$name"; done
-  rm -f "$STATE/mock-olostep" "$STATE/gemini" "$STATE/fixture"
+  rm -f "$STATE/mock-olostep" "$STATE/gemini" "$STATE/fixture" "$STATE/cassette" "$STATE/headless"
   echo "Postgres and Redis containers left running (docker stop inroad-sourcing-postgres inroad-sourcing-redis to stop them)."
 }
 
 status() {
   echo "profile: $PROFILE  (api db $API_DB / redis $API_REDIS; sourcing db $SRC_DB / redis $SRC_REDIS / queue $SRC_QUEUE; intel db $INTEL_DB / redis $INTEL_REDIS)"
-  for check in "web http://127.0.0.1:3000/login" "api http://127.0.0.1:8000/health" "sourcing-api http://127.0.0.1:8001/health" "intel-api http://127.0.0.1:8002/health"; do
+  for check in "web http://127.0.0.1:$WEB_PORT/login" "api http://127.0.0.1:$API_PORT/health" "sourcing-api http://127.0.0.1:$SRC_PORT/health" "intel-api http://127.0.0.1:$INTEL_PORT/health"; do
     set -- $check
     if curl -fs -o /dev/null "$2"; then echo "  $1: up"; else echo "  $1: DOWN"; fi
   done
@@ -286,5 +338,9 @@ case "$CMD" in
   restart) restart ;;
   stop) stop_service "$SERVICE" ;;
   start) urls; start_service "$SERVICE"; echo "started $SERVICE" ;;
-  *) echo "usage: $0 up|down|status [dev|acceptance] [--mock-olostep]" >&2; exit 2 ;;
+  eval)
+    urls
+    (cd "$API" && DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" \
+      INROAD_ARQ_QUEUE_NAME="$API_QUEUE" env "${API_FLAGS[@]}" .venv/bin/python -m evals.matching.run ${EVAL_ARGS[@]+"${EVAL_ARGS[@]}"}) ;;
+  *) echo "usage: $0 up|down|status [dev|acceptance|validation] [--mock-olostep] | eval run|report" >&2; exit 2 ;;
 esac
