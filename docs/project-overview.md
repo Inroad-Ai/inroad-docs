@@ -1601,6 +1601,27 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-10-31: Matching v2 phase 0 and phase 1 (proven candidates, job index)
+
+- **Measured first.** Stage timings in both services, an eval set with a
+  runner and Olostep record/replay, and a live baseline: 3 of 6 profiles got
+  nothing, location fit 1 of 8, first company at 61 s
+  (`docs/proposals/matching-v2-2026-10-31.md`).
+- **Discovery now proves every candidate** before returning it: posting read
+  from its own ATS board, domain shown to own the board. This reverses the
+  earlier "discovery never fetches a result page" rule: discovery reads ATS
+  boards and board pages, and the checked domain's home and careers pages
+  (robots.txt first), never a hit's URL. A name search alone is no longer
+  proof (it matched Skyways and Coda to namesakes).
+- **Job index as a source.** Every proven board's scan is stored
+  (`job_postings`, `domain_job_boards` with new sources `board_site_link`,
+  `posting_link`; `job_postings.country`), discovery reads it first, and a
+  cron refreshes it. This is the long-term latency and location fix.
+- **Stage B checks fit**, never pads: location by work preference, seniority,
+  role family.
+- **No tracing stack**: OpenTelemetry/Jaeger was considered and rejected for
+  deployment cost; `StageTimings` writes into `pipeline_steps`.
+
 ### 2026-10-28: User-supplied LLM keys, and connect steps in onboarding
 
 - **Bring your own key, merged from M-Talha-Atif's `feat/byok-llm-keys`**
