@@ -1637,6 +1637,12 @@ inline (§6 and the dated bullets in §3).
   careers page) and labels UK postings from the gov.uk register of licensed
   sponsors (new external source, OGL v3.0, daily cron off by default). An
   explicit "no visa sponsorship" outweighs relocation help.
+- **Open-web discovery (phase 4).** For onsite requests, discovery can search
+  without the ATS filter and have Gemini read the results for employers and
+  their careers pages for openings (flag-gated, per-run model budget, quotes
+  verified). A careers page on the name-matched domain listing the opening
+  is a new proof (`careers_page_posting`). Per-role skills are chosen in
+  inroad-api from the person's role family and recent work.
 
 ### 2026-10-28: User-supplied LLM keys, and connect steps in onboarding
 

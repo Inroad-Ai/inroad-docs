@@ -119,6 +119,8 @@ fi
 # Olostep calls per company. INROAD_EVAL_RESEARCH_OLOSTEP=true keeps it.
 if [[ -f "$STATE/cassette" ]]; then
   COLLECTORS+=(OLOSTEP_COLLECTION_ENABLED="${INROAD_EVAL_RESEARCH_OLOSTEP:-false}")
+  # Discovery's open-web search spends Gemini calls: opt in per eval run.
+  COLLECTORS+=(COMPANY_DISCOVERY_OPEN_WEB_ENABLED="${INROAD_EVAL_OPEN_WEB:-false}")
 fi
 
 db_url() {  # db_url <repo> <expected base db> <target db>
