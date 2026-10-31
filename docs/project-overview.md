@@ -1601,6 +1601,50 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-10-31: Who to contact, jobs that fit, and a plainer company page
+
+Proposal: `docs/proposals/contacts-and-fit-2026-10-31.md`.
+
+- **Who to contact** is chosen in inroad-api (`services/contact_picker.py`,
+  pure rules; `services/contacts.py` runs it inside
+  `save_research_result`), for matched companies and pasted links alike.
+  Picking depends on the user's role, so it lives with the user data here,
+  not in inroad-intelligence as the people design's D2 had it. Order: a
+  person the posting names, then the person the posting says the role
+  reports to, then by company size (founder at a small company, head of
+  the function at a mid-size one, recruiter at a large one; an unstated
+  size falls back on the open-role count). Up to 3 picks, each with the
+  reason shown; never padded. `people.contact_rank` / `contact_reason`
+  (migration `d4f2a7b9c813`); the first pick becomes the primary contact
+  unless the user set one.
+- **The user's own Hunter or Apollo key** now looks up only the first
+  pick's email after research (it used to look up everyone). A Hunter
+  domain search (`POST /api/companies/{id}/contacts/search`) runs only on
+  a click.
+- **Postings name people** (inroad-sourcing
+  `app/discovery/posting_contacts.py`, pure): "reports to the VP of
+  Engineering", "Hiring manager: Jane Doe". Computed at read time into the
+  dossier openings (`contacts`, plus `country`); no storage. About 9% of
+  2,093 real postings name who the role reports to, almost always as a
+  title; named people are rare.
+- **Jobs here that fit you** (`services/role_fit.py`): matching's
+  `match_fit` over the company's openings, on read, on the company page.
+- **Board finding is shared**: research reads boards with discovery's
+  `site_board_refs` (links, embeds, board API URLs, and board URLs inside
+  page script data, which is how linear.app lists its Ashby roles).
+  Locations split on `&` and `;` ("Remote - Islamabad & Lahore" is PK).
+- **Match runs list at most 5 companies**: `MATCH_DEFAULT_COMPANY_COUNT`
+  is capped at 5.
+- **Company page** shows what helps the user act: about, jobs that fit,
+  hiring, highlights, products and leadership, news, who to contact and
+  notes; the full people list is collapsed. Research coverage, pages
+  fetched, request counts, run history and cache badges are gone from the
+  UI (they stay in the API). Dashboard pages are centred up to 100rem
+  (`--size-page`).
+- **Left open**: Apollo people search (plan coverage unchecked); HN post
+  contact lines not used; company size is unstated when extraction runs on
+  the stub; PostHog and cal.com render jobs without a standard board link.
+
 ### 2026-10-31: Matching v2 phase 0 and phase 1 (proven candidates, job index)
 
 - **Measured first.** Stage timings in both services, an eval set with a
