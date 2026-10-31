@@ -1621,6 +1621,13 @@ inline (§6 and the dated bullets in §3).
   role family.
 - **No tracing stack**: OpenTelemetry/Jaeger was considered and rejected for
   deployment cost; `StageTimings` writes into `pipeline_steps`.
+- **Matches show before research (phase 2).** A matched company is saved
+  as soon as it is proven and fits, then researched in the background
+  (`save_matched_company` is now a second place a company is created). The
+  match run endpoints report saved and researched companies while running;
+  onboarding moves on at the first match and the Companies page shows
+  research progress. First company 61 s -> 18 s. The interactive/batch queue
+  split is deferred: measured queue wait was under 1 s.
 
 ### 2026-10-28: User-supplied LLM keys, and connect steps in onboarding
 

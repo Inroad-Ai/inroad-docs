@@ -92,8 +92,9 @@ person (`services/match_fit.py`: location by work preference, seniority from
 work history, role family), trying each company's other postings when the
 searched one does not fit, and never pads. Among those it scores title
 overlap, skill mentions and recency; the top `MATCH_DEFAULT_COMPANY_COUNT`
-are researched (`research_via_sourcing`, shared and fresh-reusing) and saved
-with `matched_role_*`. No LLM call on this path. Design and measurements:
+are saved at once with `matched_role_*`, then each is researched
+(`research_via_sourcing`, shared and fresh-reusing) and saved onto its row
+as it finishes; the match run reports both while it runs. No LLM call on this path. Design and measurements:
 `docs/proposals/matching-v2-2026-10-31.md`.
 
 Legacy (`INROAD_MATCH_DISCOVERY_BACKEND=legacy`): LLM query building, API
