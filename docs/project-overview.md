@@ -1601,6 +1601,46 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-11-02: Research that remembers, live steps, and an Overview with insights
+
+- **Research refreshes only what is stale** (inroad-sourcing
+  `services/research_memory.py`): a new run skips extractors whose category
+  an earlier run of the domain answered within `CATEGORY_FRESHNESS`, and the
+  dossier takes any category a run did not produce (skipped, or failed as
+  on a Gemini 429) from the newest earlier run, with coverage reason "from
+  research on <date>". A weaker re-run can no longer wipe good data.
+- **Jobs from a careers page**: when a site links no job board, research
+  reads its careers page for openings (the open-web reader, from the
+  openings heading on, capped to fit the model) and stores them on the run
+  (`research_runs.careers_openings`, migration `a3c5e7f9b1d2`), shown as
+  `listed_on_careers_page` openings. Pages that load jobs with JavaScript
+  (Deel, Mintlify) stay out of reach.
+- **Live steps**: the worker writes `research_runs.progress` (site, jobs,
+  facts with counts, same migration); inroad-api relays changes as `step`
+  stream events, plus news and people as they finish. News and people
+  collection now start alongside the research run instead of after it.
+- **Fit uses skills**: a posting naming 3 or more technologies, none the
+  person's, does not fit (`match_fit.skills_fit`); skill names are shared
+  through `app/utils/skills.py`. Postings carry `skills` from sourcing
+  (`app/discovery/posting_skills.py`).
+- **Company size**: `company_size` is a new profile fact (stated headcount
+  only); unstated, many executives or open roles rule out a small company.
+- **Company page**: logo from the homepage's own icon, "You and this
+  company" (skills, team, things to mention), fitting jobs ranked, other
+  roles folded, hiring momentum, cleaned names and labels.
+- **Research page**: two tabs (a company, or companies for me), live step
+  timeline, recently researched companies from the server.
+- **Overview**: `GET /api/companies/insights` (one pass over the latest
+  research): headline tiles, next steps, pipeline, research activity,
+  hiring momentum and skills in demand charts.
+- **Settings**: set or change a password (`POST /api/auth/password`); a
+  Google-only account sets its first one without a current password.
+- **Local fixes**: intelligence trusted only the API's old service key
+  (opportunity sync 401); its trusted issuers now include the current one.
+- **Left open**: the browser acceptance suite still checks for "Sourced
+  facts", "Research coverage" and "Run job match scan", which the new pages
+  no longer show; match scan not re-tested this round.
+
 ### 2026-10-31: Who to contact, jobs that fit, and a plainer company page
 
 Proposal: `docs/proposals/contacts-and-fit-2026-10-31.md`.
