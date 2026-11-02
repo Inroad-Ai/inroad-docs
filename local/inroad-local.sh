@@ -17,8 +17,8 @@
 # is used only if OLOSTEP_COLLECTION_ENABLED=true in inroad-sourcing/.env, or
 # mocked with --mock-olostep. Secrets stay in the repos' .env files: URLs are
 # derived from them and exported, never printed or passed on a command line.
-# Service-token trust for inroad-intelligence is set up once with
-# local/link-intelligence.py (see its docstring).
+# Service-token trust is set up once with local/link-intelligence.py and
+# local/link-admin.py (see their docstrings).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -126,7 +126,8 @@ urls() {
 API_FLAGS=(INROAD_RESEARCH_BACKEND=sourcing INROAD_MATCH_DISCOVERY_BACKEND=sourcing
   INROAD_RESEARCH_ORCHESTRATION=job INROAD_INTELLIGENCE_BASE_URL=http://127.0.0.1:8002)
 ADMIN_FLAGS=(INROAD_ADMIN_ENABLED=true INROAD_ADMIN_APP_URL=http://127.0.0.1:3001
-  INROAD_ADMIN_GOOGLE_REDIRECT_URI=http://127.0.0.1:8003/admin/auth/google/callback)
+  INROAD_ADMIN_GOOGLE_REDIRECT_URI=http://127.0.0.1:8003/admin/auth/google/callback
+  INROAD_SOURCING_BASE_URL=http://127.0.0.1:8001 INROAD_INTELLIGENCE_BASE_URL=http://127.0.0.1:8002)
 
 # Opportunity matching: reads this profile's sourcing signal feed.
 INTEL_FLAGS=(ENV=development OPPORTUNITY_MATCHING_ENABLED=true SOURCING_BASE_URL=http://127.0.0.1:8001)
@@ -159,11 +160,13 @@ start_service() {  # each service gets exactly its own environment
         start api-worker "$API" env "${API_FLAGS[@]}" .venv/bin/arq app.jobs.worker.WorkerSettings ;;
     admin-api)
       DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ARQ_QUEUE_NAME="$API_QUEUE" \
-        INROAD_ADMIN_ARQ_QUEUE_NAME="$ADMIN_QUEUE" ALLOWED_ORIGIN=http://127.0.0.1:3001 \
+        INROAD_ADMIN_ARQ_QUEUE_NAME="$ADMIN_QUEUE" INROAD_SOURCING_ARQ_QUEUE_NAME="$SRC_QUEUE" \
+        INROAD_INTELLIGENCE_ARQ_QUEUE_NAME="$INTEL_QUEUE" ALLOWED_ORIGIN=http://127.0.0.1:3001 \
         start admin-api "$API" env "${API_FLAGS[@]}" "${ADMIN_FLAGS[@]}" \
           .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8003 --timeout-graceful-shutdown 3 ;;
     admin-worker)
       DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ADMIN_ARQ_QUEUE_NAME="$ADMIN_QUEUE" \
+        INROAD_SOURCING_ARQ_QUEUE_NAME="$SRC_QUEUE" INROAD_INTELLIGENCE_ARQ_QUEUE_NAME="$INTEL_QUEUE" \
         start admin-worker "$API" env "${ADMIN_FLAGS[@]}" .venv/bin/arq app.jobs.admin_worker.WorkerSettings ;;
     intel-api)
       DATABASE_URL="$INTEL_URL" REDIS_URL="redis://localhost:6379/$INTEL_REDIS" ARQ_QUEUE_NAME="$INTEL_QUEUE" \
@@ -221,7 +224,15 @@ up() {
     fi
   done
   docker info >/dev/null 2>&1 || { echo "Docker is not running" >&2; exit 1; }
-  docker start inroad-sourcing-postgres inroad-sourcing-redis >/dev/null
+  # First use has no stopped containers to start. Compose owns only these
+  # local dependency containers; it is safe to create them here and avoids a
+  # misleading "No such container" before a fresh acceptance run.
+  if ! docker inspect inroad-sourcing-postgres >/dev/null 2>&1 || \
+     ! docker inspect inroad-sourcing-redis >/dev/null 2>&1; then
+    (cd "$SRC" && docker compose up -d postgres redis >/dev/null)
+  else
+    docker start inroad-sourcing-postgres inroad-sourcing-redis >/dev/null
+  fi
   for _ in $(seq 1 30); do
     docker exec inroad-sourcing-postgres pg_isready -U inroad -q && break; sleep 1
   done
@@ -257,9 +268,17 @@ up() {
   # session only in the disposable development acceptance database; the
   # helper rejects production and never exposes an HTTP bypass.
   if [[ "$PROFILE" == acceptance ]]; then
+    owner_exists=$(docker exec inroad-sourcing-postgres psql -U inroad -d "$API_DB" -Atc \
+      "select 1 from admin_users where email='admin-acceptance@example.com'")
+    if [[ "$owner_exists" != 1 ]]; then
+      (cd "$API" && DATABASE_URL="$API_URL" .venv/bin/python -m scripts.create_admin_owner \
+        --email admin-acceptance@example.com --name "Acceptance Admin")
+    fi
     (cd "$API" && DATABASE_URL="$API_URL" ENV=development env "${ADMIN_FLAGS[@]}" \
-      .venv/bin/python -m scripts.create_admin_acceptance_session) >"$STATE/admin-session-token"
-    chmod 600 "$STATE/admin-session-token"
+      .venv/bin/python -m scripts.create_admin_acceptance_session --identity owner) >"$STATE/admin-session-token"
+    (cd "$API" && DATABASE_URL="$API_URL" ENV=development env "${ADMIN_FLAGS[@]}" \
+      .venv/bin/python -m scripts.create_admin_acceptance_session --identity viewer) >"$STATE/admin-viewer-session-token"
+    chmod 600 "$STATE/admin-session-token" "$STATE/admin-viewer-session-token"
   fi
 
   start_service sourcing-api
