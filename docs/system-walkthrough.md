@@ -57,11 +57,14 @@ Inroad/
 ```
 
 `inroad-api/` (FastAPI backend plus its arq worker), `inroad-web/` (Next.js
-14 App Router frontend) and `inroad-sourcing/` (FastAPI service plus its arq
-worker for public company data) are separate sibling repos under the
-`Inroad-Ai` org, cloned next to this one for local dev. `inroad-intelligence`
-is reserved and empty. Folder paths below are relative to those repos, not
-this one.
+15 App Router frontend), `inroad-sourcing/` (FastAPI service plus its arq
+worker for public company data), and `inroad-intelligence/` (FastAPI service
+plus its arq worker for the opportunity feed) are separate sibling repos under
+the `Inroad-Ai` org, cloned next to this one for local development.
+`inroad-admin/` is the private Next.js administration frontend. It runs on
+port 3001 and communicates only with the separate feature-gated admin API
+deployment on port 8003; it is part of the local admin and full-stack runtime.
+Folder paths below are relative to the service repositories, not this one.
 
 Who talks to whom: the browser calls only `inroad-api`; `inroad-api` (its
 routers and its worker) calls `inroad-sourcing` with a service token;
