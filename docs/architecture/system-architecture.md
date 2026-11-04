@@ -1,6 +1,7 @@
 # Inroad system architecture
 
-How Inroad is put together today: the three running services, what each one
+How Inroad is put together today: the customer services and the separate admin
+deployment, what each one
 owns, how a request moves through them, and where data lives. This is the
 current-state reference; `sourcing-migration.md` (same folder) has the
 migration detail, flags and open gaps, and `project-overview.md` the history
@@ -15,10 +16,12 @@ ingestion are still pending; see `sourcing-migration.md` section 13.
 
 | Service | Repo | What it is | Owns |
 |---|---|---|---|
-| Web | `inroad-web` | Next.js 14 (App Router), port 3000 | Screens only. Talks to the API, nothing else |
+| Web | `inroad-web` | Next.js 15 (App Router), port 3000 | Screens only. Talks to the API, nothing else |
 | API | `inroad-api` | FastAPI + arq worker, port 8000 | Users, auth, profile and resume, personalized matching and ranking, saved companies, people, notes, outreach and Gmail, Apollo/Hunter enrichment, the only public API |
 | Sourcing | `inroad-sourcing` | FastAPI + arq worker, port 8001 | Everything that reads the outside world: company discovery, crawling, Olostep, LLM extraction with evidence, ATS job boards, public people, news and signals, freshness |
 | Intelligence | `inroad-intelligence` | FastAPI + arq worker, port 8002 | Matching and recommendation: the opportunity feed (profile snapshots of opted-in users, opportunities copied from sourcing's signal feed, matches with reasons, feedback). See `opportunity-feed.md` |
+| Admin UI | `inroad-admin` | Next.js 15, port 3001 | Private operations UI. Makes server-side calls only to the admin API deployment |
+| Admin API | `inroad-api` (second deployment) | FastAPI + arq worker, port 8003 | Same image as the public API, with `INROAD_ADMIN_ENABLED=true`; owns admin sessions, audit records, and the isolated `arq:admin` queue |
 
 Two rules hold the split together:
 
@@ -27,6 +30,31 @@ Two rules hold the split together:
   person, and its results are public company data that any user may share.
 - **The web never calls sourcing or a provider.** Every browser request goes to
   the API, which decides what to ask sourcing and what to keep per user.
+- **Admin access is separate from customer access.** The public API keeps
+  `INROAD_ADMIN_ENABLED=false`, so `/admin/*` is not registered or exposed in
+  OpenAPI. The admin deployment enables it on a private hostname; its Google
+  callback, JWT secret, session cookie, database identities, and worker queue
+  are separate from user authentication. The browser never receives the admin
+  session token as JSON or browser storage.
+- **Admin peer access is scoped and private.** The admin API signs short-lived
+  Ed25519 service tokens as `inroad-admin`. Sourcing and intelligence allow
+  that issuer only on `/internal/admin/*`, with `admin:read` or `admin:write`
+  scopes. Write calls carry the validated administrator ID and reason as
+  trusted service headers; the peers never receive a browser session token.
+
+## Admin health and cross-service operations
+
+The dedicated admin worker polls each service's `/ready` endpoint once a
+minute. It stores six append-only samples: API, sourcing, intelligence, and
+their three workers. A sample contains only status, latency, dependency state,
+and queue depth; it never stores a peer error body. Samples older than 30 days
+are pruned daily. Status transitions are sent to the configured Slack webhook
+best-effort, so a Slack outage never blocks health collection.
+
+For local development, run `local/link-admin.py` once after each fresh local
+checkout. It generates the distinct admin service identity in `inroad-api/.env`
+and adds only its public key and caller allow-lists to sourcing and intelligence
+`.env` files. Those files are ignored by Git.
 
 ## 2. Architecture diagram
 
@@ -60,7 +88,7 @@ flowchart LR
         sites["Company websites<br/>robots.txt, sitemaps"]
         ats["Greenhouse / Lever / Ashby<br/>public board APIs"]
         olostep["Olostep<br/>search + render"]
-        gemini["Gemini / Anthropic<br/>extraction"]
+        gemini["Configured extraction LLM<br/>Anthropic, Gemini, Groq, ModelScope"]
         enrich["Apollo / Hunter<br/>user's own keys"]
         gmail["Gmail API<br/>user's OAuth"]
         apillm["LLM providers<br/>resume parsing, drafts"]
@@ -380,7 +408,7 @@ flowchart LR
 | `INROAD_RESEARCH_ORCHESTRATION` | api | `job` | Research runs in the API worker |
 | `INROAD_RESEARCH_MAX_AGE_SECONDS` | api | 86400 | Reuse window for shared research |
 | `INROAD_SOURCING_BASE_URL`, service key settings | api | empty | Empty = sourcing not configured |
-| `LLM_PROVIDER`, `GEMINI_MODEL` | sourcing | `anthropic` | Extraction provider |
+| `LLM_PROVIDER` and selected provider key/model | sourcing | `anthropic` | Extraction provider (Anthropic, Gemini, Groq, or ModelScope) |
 | `LLM_PROVIDER` | api | `modelscope` | Platform default for outreach drafts and the legacy paths |
 | `RESUME_PARSE_LLM_PROVIDER` | api | `gemini` | Resume parsing, platform key only; needs that provider's key (`GEMINI_API_KEY`) |
 | `OLOSTEP_COLLECTION_ENABLED` | sourcing | false | Gap-fill during research |
@@ -392,7 +420,9 @@ flowchart LR
 ## 12. Running and testing it
 
 - Local stack: `inroad-docs/local/inroad-local.sh up [dev|acceptance|validation]`
-  starts all five processes against loopback Postgres and Redis.
+  starts ten processes (web, API and worker, sourcing and worker,
+  intelligence and worker, admin API and worker, and admin web) against
+  loopback Postgres and Redis.
   `--mock-olostep` and `--fixture-extraction` keep it free of paid calls.
 - Browser acceptance: `node inroad-docs/local/acceptance.mjs` (19 checks:
   signup to report, restart recovery, user isolation, matching, mobile layout).

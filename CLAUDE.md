@@ -10,12 +10,15 @@ rules.
 Inroad. A platform for people job hunting who have decided the job board is a
 dead end: build a profile once, and the platform finds companies that fit,
 researches each one properly, and drafts outreach that sounds like a real
-person did the homework. Five repos, under the `Inroad-Ai` GitHub org:
+person did the homework. Six repos, under the `Inroad-Ai` GitHub org:
 
 - `inroad-api` — FastAPI backend plus its arq worker: users, auth, profile
   and resume, personalized workflows (matching and ranking, saved companies,
   outreach, Gmail, Apollo/Hunter enrichment). The only API the web calls.
 - `inroad-web` — Next.js frontend (App Router). Talks only to `inroad-api`.
+- `inroad-admin` — private Next.js operations console. Talks only to the
+  separately deployed, feature-flagged admin instance of `inroad-api`; its
+  session is HttpOnly and all API calls happen on the server.
 - `inroad-sourcing` — FastAPI service plus its arq worker that reads the
   outside world: company discovery, crawling, Olostep, LLM extraction with
   evidence, ATS job boards, public people, news and signals. Owns the
@@ -78,7 +81,8 @@ silently is not.
 | Repo | Purpose | Notes |
 |---|---|---|
 | `inroad-api` | FastAPI backend + arq worker, users and personalized workflows | Six-layer structure applies, see Architecture rules below. The only API the web calls |
-| `inroad-web` | Next.js frontend | Two-tier component structure applies. Talks only to `inroad-api` |
+| `inroad-web` | Public Next.js frontend | Two-tier component structure applies. Talks only to `inroad-api` |
+| `inroad-admin` | Private Next.js operations frontend | Same two-tier UI rules; server-side calls only to admin `inroad-api` deployment |
 | `inroad-sourcing` | FastAPI service + arq worker for public company data | Same layer split (`api/` in place of `routers/`), see its own `CLAUDE.md`. Owns the `sourcing` schema, holds no user data, called by `inroad-api` (and `inroad-intelligence` for the signal feed) with a service token |
 | `inroad-intelligence` | FastAPI service + arq worker for matching (the opportunity feed) | Same layer split as sourcing, see its own `CLAUDE.md`. Owns the `intel` schema; holds a minimal profile snapshot only for opted-in users. Design: `docs/architecture/opportunity-feed.md` |
 | `inroad-docs` (this repo) | Rules, docs, local full-stack setup (`local/`) | No application code lives here |
@@ -87,7 +91,7 @@ silently is not.
 | `inroad-intelligence`'s `alembic/versions/` | All `intel` schema changes, as files | Same rule, `intel` schema only |
 | `docs/architecture/` (this repo) | `system-architecture.md` (current state), `sourcing-migration.md` (migration detail, flags, gaps), `opportunity-feed.md` (signals matched to users, intelligence) | Read before changing anything that crosses a service boundary |
 | `docs/` (this repo) | Project overview, code standards, design tokens, any other reference material | Read before writing code that touches architecture or design |
-| `CLAUDE.md` | This file | Canonical copy lives here; `inroad-api`, `inroad-web`, `inroad-sourcing` and `inroad-intelligence` each carry their own repo-scoped copy that must stay consistent with this one |
+| `CLAUDE.md` | This file | Canonical copy lives here; every application repo, including `inroad-admin`, carries a repo-scoped copy that must stay consistent with this one |
 
 ## Architecture rules, non-negotiable
 

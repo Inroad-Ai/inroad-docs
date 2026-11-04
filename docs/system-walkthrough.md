@@ -67,9 +67,9 @@ deployment on port 8003; it is part of the local admin and full-stack runtime.
 Folder paths below are relative to the service repositories, not this one.
 
 Who talks to whom: the browser calls only `inroad-api`; `inroad-api` (its
-routers and its worker) calls `inroad-sourcing` with a service token;
-`inroad-sourcing` is the only service that crawls company sites and calls
-Olostep and the extraction LLM for research. Diagram:
+routers and its worker) calls `inroad-sourcing` and `inroad-intelligence` with
+service tokens; `inroad-sourcing` is the only service that crawls company
+sites and calls Olostep and the extraction LLM for research. Diagram:
 `architecture/system-architecture.md` §2.
 
 ### Backend layers (`inroad-api/app/`)
@@ -116,17 +116,18 @@ Details: `architecture/system-architecture.md` §7.
 httpx (one shared `AsyncClient`), BeautifulSoup, pdfplumber / python-docx,
 PyJWT + bcrypt, tenacity, openai SDK (pointed at ModelScope) and groq.
 
-**Frontend:** Next.js 14 App Router, React 18, TypeScript, Tailwind driven by
+**Frontend:** Next.js 15 App Router, React 19, TypeScript, Tailwind driven by
 CSS custom properties, `openapi-fetch` + `openapi-typescript`, `jose` for
 Edge-runtime JWT verification, `recharts` for the Overview charts.
 
-**Infra:** Postgres 15 (one API database, one sourcing database with schema
-`sourcing`). Redis for both arq queues, the API's research progress logs,
-sourcing's per-caller quotas and provider caches. Two worker processes
-(api-worker, sourcing-worker). Olostep (called from sourcing) for gap-fill
-and discovery search. Gemini or Anthropic (from sourcing) for extraction.
-Gmail API for transactional mail and for a user's own drafts and sends. No
-object storage. Process and store diagram:
+**Infra:** Postgres 15 (separate API, sourcing, and intelligence databases;
+the sourcing service owns the `sourcing` schema). Redis for three arq queues,
+the API's research progress logs, sourcing's per-caller quotas, and provider
+caches. Three worker processes (api-worker, sourcing-worker, intel-worker).
+Olostep (called from sourcing) provides optional gap-fill and discovery search.
+Anthropic, Gemini, Groq, or ModelScope can perform sourcing extraction. Gmail
+API supports transactional mail and a user's own drafts and sends. No object
+storage. Process and store diagram:
 `architecture/system-architecture.md` §3.
 
 **Enforcement:** `ruff` (lint + format, `inroad-api/pyproject.toml`) and

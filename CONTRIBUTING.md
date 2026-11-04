@@ -1,10 +1,10 @@
 # Contributing
 
-These repos are private, invite-only: [`inroad-api`](https://github.com/Inroad-Ai/inroad-api),
+These repos are private and invite-only: [`inroad-api`](https://github.com/Inroad-Ai/inroad-api),
 [`inroad-web`](https://github.com/Inroad-Ai/inroad-web),
-[`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing), and this one,
-[`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) (`inroad-intelligence`
-is reserved, nothing built). How they fit together is in
+[`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing),
+`inroad-intelligence`, and this one, [`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs).
+How they fit together is in
 [`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md).
 This doc is the human-readable version of how a change gets made across
 them;

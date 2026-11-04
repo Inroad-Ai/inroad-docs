@@ -10,7 +10,7 @@ where each service sits.
 
 | Service | Interface | Providers | Used for |
 |---|---|---|---|
-| `inroad-sourcing` | `StructuredLLMProvider` (`app/domain/llm.py`), implemented in `app/llm/` | Gemini, Anthropic | Research extraction: company profile, products, leadership, engineering, hiring, every fact backed by a quote verified against the page |
+| `inroad-sourcing` | `StructuredLLMProvider` (`app/domain/llm.py`), implemented in `app/llm/` | Anthropic, Gemini, Groq, ModelScope | Research extraction: company profile, products, leadership, engineering, hiring, every fact backed by a quote verified against the page |
 | `inroad-api` | `BaseLLMProvider` (`app/core/llm/`) | ModelScope, Groq, OpenAI, Gemini, Claude | Resume parsing (always Gemini, platform key), outreach drafts (platform default or the user's own key), and the legacy research and match-discovery paths (`INROAD_RESEARCH_BACKEND=legacy`, `INROAD_MATCH_DISCOVERY_BACKEND=legacy`) only |
 
 On the default sourcing backends, `inroad-api` makes no model call for
