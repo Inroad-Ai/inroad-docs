@@ -1601,6 +1601,37 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-11-05: Match ratings, a visible match score, fresh roles only
+
+Proposal: `docs/proposals/match-ratings-2026-11-05.md`.
+
+- **Ratings**: "Good fit" / "Not for me" with a reason on roles and
+  companies (inroad-api `match_ratings`). Rating is consent to learning,
+  said in the UI and in Settings, where one Reset forgets everything.
+  A passed role or company disappears at once; a liked role goes first.
+- **Learning moved to inroad-intelligence** (`app/ratings/`,
+  `intel.ratings`): it gets only the rated job's facts, never the profile,
+  and learns deterministic patterns from 2 or more agreeing ratings. The
+  API keeps what it learned in `rating_syncs`, synced per rating by the
+  `sync_ratings` job and by the opportunity cron. Fit and ranking stay in
+  the API because they read the resume.
+- **Match score** (inroad-api `services/match_score.py`): 0 to 100 per role
+  and company, every part shown. Skills weigh most and are read from jobs,
+  projects and the summary, not only the skills list. Unknown parts count
+  as neutral. Overview next steps, fitting roles and the match scan sort by
+  it.
+- **Years of experience** are months actually worked (overlaps once, gaps
+  out, internships at half), with every common date form read; the summary
+  only when no job is dated.
+- **Fresh roles**: postings over 90 days old are left out everywhere they
+  are recommended, unless liked; freshness is 15 of the score's points.
+- **Research quality** (live runs of infisical.com and linear.app): company
+  names in "experience from companies like..." are no longer skills; the
+  crawl reads core pages and funding announcements before docs; a category
+  whose extraction the provider failed is retried next run; "Solutions
+  Engineer" is pre-sales, not software engineering. Open: Gemini 503s
+  (fallback model proposed) and evergreen roles hidden by the 90-day rule.
+
 ### 2026-11-02: Research that remembers, live steps, and an Overview with insights
 
 - **Research refreshes only what is stale** (inroad-sourcing
