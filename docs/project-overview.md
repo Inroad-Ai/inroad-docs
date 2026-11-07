@@ -1249,13 +1249,11 @@ Full design, budgets and remaining gaps:
 
 Not started, and not to be added until the feature that needs it exists:
 
-- **Hardening for user-supplied LLM keys.** No rate limit on saving a key,
-  so a signed-in account can use the save call to test whether a key works
-  (a key-checking oracle); the model name isn't checked against the key's
-  model list on save, so a typo surfaces on the first draft; no masked
-  last-4 display of a stored key; no Fernet key rotation (`MultiFernet`)
-  to re-encrypt stored credentials after a secret leak. Rate limiting is
-  the one to do first.
+- **Hardening for user-supplied LLM keys.** The model name isn't checked
+  against the key's model list on save, so a typo surfaces on the first
+  draft; no masked last-4 display of a stored key; no Fernet key rotation
+  (`MultiFernet`) to re-encrypt stored credentials after a secret leak.
+  (Saving a key is rate limited since 2026-11-07, see the build log.)
 - **A nudge for users who onboarded before the connect steps existed.**
   They never saw them; nothing on Overview prompts a Gmail or contact-data
   connection.
@@ -1309,9 +1307,6 @@ Not started, and not to be added until the feature that needs it exists:
 - **Editable account email, with re-verification.** Changing the sign-in
   address safely means confirming the new address before it becomes the
   login identifier and revoking sessions if it changes; neither exists.
-- **Rate limiting on auth endpoints.** `login`, `forgot-password`, and
-  `resend-verification` are all unthrottled today — a free email-sending and
-  password-guessing surface.
 - **A shared circuit breaker for LLM calls** (§3, The LLM provider layer).
   Considered while fixing a real bug where OpenAI's SDK was quietly retrying
   on its own underneath tenacity's retry. A circuit breaker solves a
@@ -1600,6 +1595,28 @@ Dated cross-repo decisions, newest first. Each entry is history: what was
 decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
+
+### 2026-11-07: Request limits on auth and paid routes
+
+- **What**: inroad-api counts requests in Redis (fixed windows, `SET NX EX`
+  then `INCR` in one transaction) and answers `429 rate_limited` with
+  `Retry-After` and a readable wait in the error message, which the web
+  already shows. Mechanism `app/core/rate_limit.py`; every limit in
+  `app/core/rate_limit_policies.py`.
+- **Keys**: per client IP on signup, login, verify, reset, forgot and
+  resend; per email on login, forgot and resend (so many machines can't
+  target one account or flood one inbox); per user on research, matching,
+  outreach drafting, resume parsing, Hunter contact search, saving a
+  provider key (closes the key-checking oracle) and changing a password.
+  Keys are hashed, so Redis never holds an email or IP in plain text.
+- **Fails open** when Redis is unreachable, logged as a warning: an outage
+  must not lock everyone out of login, and queued work needs Redis anyway.
+- **Behind a proxy** the client address comes from `X-Forwarded-For`, read
+  `INROAD_TRUSTED_PROXY_HOPS` entries from the right; 0 (default) uses the
+  socket address. Must be set when deployed or every user shares the
+  proxy's address and its limits. `INROAD_RATE_LIMIT_ENABLED` turns it off.
+- **Not done**: counting only failed logins (every attempt counts today),
+  and limits on Google sign-in and token refresh.
 
 ### 2026-11-05: Match ratings, a visible match score, fresh roles only
 
