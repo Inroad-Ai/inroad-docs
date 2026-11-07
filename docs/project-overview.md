@@ -1596,6 +1596,41 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-11-07: Hiring alerts check role, level and country
+
+The user's Opportunities feed (Lahore, full-stack, 3.6 years) held six
+Hacker News posts that did not fit: an Android role, a Staff/Principal
+role, a product manager role matched on "not a Full-stack role", and
+three remote roles open only in the US or India. Intelligence matched on
+shared words anywhere in the post (half of "Backend Engineer" is
+"engineer"; "Full Time" counted towards "Full Stack Engineer") and the
+word "remote". Role words now come from the post's first line, and words
+every role shares do not count alone. Its scoring also applies the API's
+`match_fit` rules to the post's first line (role family and stack, level
+for the years worked, where the remote work is open; see
+`architecture/opportunity-feed.md` section 4). The rules sit in
+intelligence, not as an API filter on pulled matches, because the daily
+cap of 3 is spent there: a wrong match takes a right one's place.
+
+The snapshot gains one field, `years_experience`, a number the API works
+out from the work history (the history itself still never crosses;
+`intel.profiles.years_experience`, migration d7a3f1c9e2b4). The new field
+changes every snapshot's hash, so each user is pushed again and rescored
+against the last 45 days of posts. Notifications already made are not
+removed.
+
+**Places to leave out.** Asked the same day ("no Indian roles, onsite,
+remote or relocation"): `profiles.excluded_places` (api migration
+a4d9e2c7f1b3) holds ISO country codes and six regions (europe,
+middle_east, africa, asia_pacific, latin_america, north_america), edited
+under Work preference on the profile page. Omitted from a PUT it is left
+as is, so the onboarding form cannot wipe it. `match_fit.location_fit`
+rejects a posting whose countries are all left out, before any other
+location rule, so fitting roles, next steps and the match scan all drop
+it; a posting also open elsewhere ("India or Pakistan") still fits. The
+snapshot sends the expanded country codes (`excluded_countries`) and
+intelligence applies the same rule to a hiring post's first line.
+
 ### 2026-11-07: Request limits on auth and paid routes
 
 - **What**: inroad-api counts requests in Redis (fixed windows, `SET NX EX`

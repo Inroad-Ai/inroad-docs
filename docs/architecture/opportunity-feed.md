@@ -76,8 +76,12 @@ cursor; its ingest is idempotent by `signal_id`, and a re-read updates
 
 Body: `target_roles` (<= 10), `skills` (<= 50), `location`,
 `work_preference` (`remote` | `hybrid` | `onsite` | `relocation`),
-`followed_domains` (the user's saved companies, <= 500). Nothing else
-crosses: no resume text, work history, contact details or name. PUT means
+`followed_domains` (the user's saved companies, <= 500),
+`years_experience` (months worked, in years, worked out by inroad-api's
+`match_fit.experience_years`; null when unknown), `excluded_countries`
+(ISO codes of the countries and regions the user left out on their
+profile, regions expanded). Nothing else crosses: no
+resume text, work history, contact details or name. PUT means
 "opted in, with this profile"; DELETE means opted out or deleted, and
 removes the snapshot and the user's matches and feedback.
 
@@ -103,12 +107,30 @@ For each new current opportunity and each opted-in user:
 1. **Followed company**: the domain is one of the user's saved companies.
    Any signal type matches ("A company you saved: Funding").
 2. **Hiring fit** (hiring signals only): role fit = the best share of a
-   target role's words found in the opportunity's text; skills = how many
-   of the user's skills it mentions (counted up to 3); work mode = remote
-   asked and stated, or the user's city named. Hard filter: a user who wants
-   only remote is never matched to a post that does not say remote.
+   target role's words found in the post's first line (a body names other
+   teams), not counting words every role shares ("engineer", "developer")
+   on their own, nor "full time"; skills = how many
+   of the user's skills it mentions (counted up to 3); work mode, below.
    `score = 0.6 * role_fit + 0.25 * min(skills, 3) / 3 + 0.15 * work_mode`;
-   a hiring match needs `role_fit >= 0.5` and `score >= 0.5`.
+   a hiring match needs `role_fit >= 0.5` and `score >= 0.5`, and must pass
+   the rules in `app/matching/fit.py`, the same as inroad-api's
+   `match_fit` but read from the post's first line:
+   - **Role**: a title naming another family than the user's targets
+     ("Android" for a full-stack profile) or a stack none of their skills
+     cover ("PHP Developer") does not match; negated roles ("not a
+     Full-stack role") are ignored. A post listing several roles matches
+     when one fits.
+   - **Level**: staff and principal need 7 years; senior 3; junior roles
+     are for under 3. Unknown years rule out only staff-level roles. A post
+     hiring at several levels fits when one of them does.
+   - **Where**: remote, when the segment that says remote is open to the
+     user's country (names it, a region holding it, or "anywhere");
+     "Remote US" and "Remote India" are not open to Pakistan. A bare
+     "Remote" may be, at half work-mode weight ("Remote, region not
+     stated"). Onsite or hybrid, when the post names the user's country or
+     a city in it. Relocation, when the post mentions a visa or relocation
+     and does not rule sponsorship out. Nothing else matches, and a post
+     whose first line names only places the user left out never does.
 3. **Suppressed**: a company the user dismissed is never matched again.
 4. **Caps**: at most 3 matches per user per UTC day (best first), and one
    per (user, company) in 30 days.
