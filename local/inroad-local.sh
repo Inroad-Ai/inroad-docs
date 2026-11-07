@@ -163,6 +163,9 @@ API_FLAGS=(INROAD_RESEARCH_BACKEND=sourcing INROAD_MATCH_DISCOVERY_BACKEND=sourc
 # Headless (the eval stack) runs no intelligence service: the API's
 # opportunity sync is a no-op without a URL.
 [[ "$HEADLESS" == 1 ]] || API_FLAGS+=(INROAD_INTELLIGENCE_BASE_URL=http://127.0.0.1:$INTEL_PORT)
+# Repeated acceptance and eval runs sign up and match from one address far
+# faster than a person; dev keeps the limits on so they can be seen working.
+[[ "$PROFILE" == dev ]] || API_FLAGS+=(INROAD_RATE_LIMIT_ENABLED=false)
 
 # Opportunity matching: reads this profile's sourcing signal feed.
 INTEL_FLAGS=(ENV=development OPPORTUNITY_MATCHING_ENABLED=true SOURCING_BASE_URL=http://127.0.0.1:$SRC_PORT)

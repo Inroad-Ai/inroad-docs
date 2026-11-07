@@ -383,6 +383,8 @@ flowchart LR
 | `LLM_PROVIDER`, `GEMINI_MODEL` | sourcing | `anthropic` | Extraction provider |
 | `LLM_PROVIDER` | api | `modelscope` | Platform default for outreach drafts and the legacy paths |
 | `RESUME_PARSE_LLM_PROVIDER` | api | `gemini` | Resume parsing, platform key only; needs that provider's key (`GEMINI_API_KEY`) |
+| `INROAD_RATE_LIMIT_ENABLED` | api | true | Request limits on auth and paid routes, counted in Redis (`app/core/rate_limit_policies.py`) |
+| `INROAD_TRUSTED_PROXY_HOPS` | api | 0 | Reverse proxies that append to `X-Forwarded-For`; set when deployed or all users share one limit |
 | `OLOSTEP_COLLECTION_ENABLED` | sourcing | false | Gap-fill during research |
 | `COMPANY_DISCOVERY_ENABLED` | sourcing | false | `/v1/company-discovery` |
 | `JOB_INGESTION_ENABLED` | sourcing | false | ATS openings |
