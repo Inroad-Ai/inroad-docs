@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/assets/inroad-logo.svg" alt="Inroad" width="280" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/inroad-logo-dark.png">
+    <img alt="Inroad" src=".github/assets/inroad-logo-light.png" height="56">
+  </picture>
 </p>
 
 <h3 align="center">Inroad</h3>
@@ -9,7 +12,12 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-private-lightgrey" alt="Private repository" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license" /></a>
+  <a href="https://www.devweekends.com/dwosi"><img src="https://img.shields.io/badge/part%20of-DWOSI-f2a91c" alt="Part of DWOSI" /></a>
+</p>
+
+<p align="center">
+  <img alt="The Inroad landing page" src=".github/assets/inroad-preview.png" width="900">
 </p>
 
 ---
@@ -18,15 +26,16 @@ Build your profile once. Inroad matches you to companies that actually fit,
 researches each one in depth, and drafts outreach grounded in that
 research, not a template with the company name swapped in.
 
-Five repos, under the [Inroad-Ai](https://github.com/Inroad-Ai) org:
+Six repos, under the [Inroad-Ai](https://github.com/Inroad-Ai) org:
 
 | Repo | What it is |
 | --- | --- |
 | [`inroad-api`](https://github.com/Inroad-Ai/inroad-api) | FastAPI backend + arq worker (port 8000): users, auth, profile and resume, personalized matching and ranking, saved companies, outreach and Gmail, Apollo/Hunter enrichment. The only API the web calls |
 | [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) | Next.js frontend, App Router (port 3000). Talks only to `inroad-api` |
 | [`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing) | FastAPI service + arq worker (port 8001) that reads the outside world: company discovery, crawling, Olostep, LLM extraction with evidence, ATS boards, public people, news and signals. Owns the `sourcing` Postgres schema; never holds user data |
-| `inroad-intelligence` | FastAPI service + arq worker (port 8002): matching and recommendation, today the opportunity feed. Owns the `intel` schema |
+| [`inroad-intelligence`](https://github.com/Inroad-Ai/inroad-intelligence) | FastAPI service + arq worker (port 8002): matching and recommendation, today the opportunity feed. Owns the `intel` schema |
 | [`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) | This repo: rules, architecture docs, and the local full-stack scripts in `local/`. No application code |
+| [`inroad-admin`](https://github.com/Inroad-Ai/inroad-admin) | Admin panel for maintainers. Early stage |
 
 How they fit: the browser talks only to `inroad-api`. When a user researches a
 company or runs matching, the API worker calls `inroad-sourcing` with a
@@ -60,11 +69,11 @@ Migration detail, feature flags and open gaps:
 | Backend | FastAPI (Python, async) | `inroad-api` and `inroad-sourcing`, layered split (see `CLAUDE.md`) |
 | Database | PostgreSQL + SQLAlchemy 2.0 async + asyncpg + Alembic | All persistence, migrations only, no `create_all`; sourcing in its own `sourcing` schema |
 | Background jobs | arq + Redis | API worker (research, matching), sourcing worker (research runs, discovery, people, signals) |
-| Service auth | Ed25519 service JWTs | `inroad-api` signs, `inroad-sourcing` verifies |
+| Service auth | Ed25519 service JWTs | `inroad-api` signs, `inroad-sourcing` and `inroad-intelligence` verify; `inroad-intelligence` signs its own calls to `inroad-sourcing` |
 | Auth | JWT (HS256) + bcrypt | Native auth, alongside Google OAuth |
 | LLM access | `inroad-api`: `BaseLLMProvider` (ModelScope, Groq, OpenAI, Gemini, Claude). `inroad-sourcing`: its own budgeted extraction providers (Gemini, Anthropic) | See [`docs/llm-providers-flow.md`](docs/llm-providers-flow.md) |
 | Email | Gmail API (OAuth, `gmail.send`) | Verification, reset, and outreach email, no SMTP |
-| Frontend | Next.js 14 (App Router) + TypeScript | UI, typed API client generated from `/openapi.json` |
+| Frontend | Next.js 15 (App Router) + TypeScript | UI, typed API client generated from `/openapi.json` |
 | Styling | Tailwind CSS + a token file | `styles/tokens.css` in `inroad-web` is the only source of raw values |
 | Local infra | Docker Compose (Postgres, Redis) | No self-hosted infra beyond local dev |
 
@@ -90,11 +99,6 @@ Before touching code, read these in order:
 5. [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to set up the repos
    locally and how a change gets from a branch to `main`.
 
-> The per-repo `README.md` files in `inroad-api` and `inroad-web` predate
-> the database, auth, and pipeline work described in `project-overview.md`
-> and are known to be stale. Trust `project-overview.md` over them until
-> they're rewritten.
-
 ## Quickstart
 
 Clone the repos as siblings:
@@ -103,13 +107,15 @@ Clone the repos as siblings:
 git clone git@github.com:Inroad-Ai/inroad-docs.git
 git clone git@github.com:Inroad-Ai/inroad-api.git
 git clone git@github.com:Inroad-Ai/inroad-sourcing.git
+git clone git@github.com:Inroad-Ai/inroad-intelligence.git
 git clone git@github.com:Inroad-Ai/inroad-web.git
 ```
 
 ### Full local stack (recommended)
 
-From `inroad-docs`, `local/inroad-local.sh` runs all five processes (sourcing API on 8001,
-sourcing worker, `inroad-api` on 8000, API worker, web on 3000) against
+From `inroad-docs`, `local/inroad-local.sh` runs all seven processes (sourcing API on 8001,
+sourcing worker, `inroad-intelligence` API on 8002, intelligence worker,
+`inroad-api` on 8000, API worker, web on 3000) against
 loopback Postgres and Redis, with its own databases, Redis DBs and queues per
 profile, and runs both services' migrations. It reuses `inroad-sourcing`'s
 compose containers (`docker compose up -d` there once), each Python repo's
@@ -119,7 +125,7 @@ files.
 ```bash
 local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
 local/inroad-local.sh status [dev|acceptance]
-local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker> [dev|acceptance]
+local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker|intel-api|intel-worker> [dev|acceptance]
 local/inroad-local.sh down [dev|acceptance]
 ```
 
@@ -166,6 +172,50 @@ Backend: <http://127.0.0.1:8000> (docs at `/docs`). Frontend:
 
 ## Contributing
 
-These repos are private and invite-only. See [`CONTRIBUTING.md`](CONTRIBUTING.md)
-for dev setup, branch and commit conventions, and the checklist to run
-before opening a PR.
+Contributions are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for dev
+setup, branch and commit conventions, and the checklist to run before opening
+a PR. Issues labelled `good first issue` are a good place to start.
+
+## Security
+
+Report vulnerabilities privately, never in a public issue. See
+[`SECURITY.md`](SECURITY.md).
+
+## License
+
+[MIT](LICENSE).
+
+---
+
+<p align="center">
+  <a href="https://www.devweekends.com/dwosi">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://www.devweekends.com/brand/dw-wordmark-white.png">
+      <img alt="Dev Weekends" src="https://www.devweekends.com/brand/dw-wordmark-black.png" height="32">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <strong>Inroad is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
+  DWOSI is an initiative of <a href="https://devweekends.com/">Dev Weekends</a>. Free and open to every contributor.
+</p>
+
+<p align="center">
+  <a href="https://devweekends.com/">Website</a> ·
+  <a href="https://www.devweekends.com/dwosi">DWOSI</a> ·
+  <a href="https://www.linkedin.com/company/devweekends/">LinkedIn</a> ·
+  <a href="https://www.instagram.com/devweekends">Instagram</a> ·
+  <a href="https://www.youtube.com/@devweekends">YouTube</a> ·
+  <a href="https://discord.gg/Cy7Rgkf4Up">Discord</a>
+</p>
+
+<p align="center">
+  Maintained by <strong>Abdul Moiz</strong> ·
+  <a href="https://github.com/Abdul-Moiz31">GitHub</a> ·
+  <a href="https://www.linkedin.com/in/im-abdulmoiz/">LinkedIn</a> ·
+  <a href="https://medium.com/@iam-abdulmoiz">Medium</a> ·
+  <a href="https://iamabdul-moiz.vercel.app/">Portfolio</a><br>
+  <a href="mailto:abdul.moiz@devweekends.com">abdul.moiz@devweekends.com</a> ·
+  <a href="mailto:abdulmoiz3140@gmail.com">abdulmoiz3140@gmail.com</a>
+</p>

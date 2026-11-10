@@ -1,10 +1,13 @@
 # Contributing
 
-These repos are private, invite-only: [`inroad-api`](https://github.com/Inroad-Ai/inroad-api),
+Inroad is open source under the MIT license and part of DWOSI, the Dev
+Weekends Open Source Initiative. Anyone can contribute. The repos:
+[`inroad-api`](https://github.com/Inroad-Ai/inroad-api),
 [`inroad-web`](https://github.com/Inroad-Ai/inroad-web),
-[`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing), and this one,
-[`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) (`inroad-intelligence`
-is reserved, nothing built). How they fit together is in
+[`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing),
+[`inroad-intelligence`](https://github.com/Inroad-Ai/inroad-intelligence),
+[`inroad-admin`](https://github.com/Inroad-Ai/inroad-admin), and this one,
+[`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs). How they fit together is in
 [`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md).
 This doc is the human-readable version of how a change gets made across
 them;
@@ -49,8 +52,9 @@ malware scan (CI job plus `scripts/install-malware-hooks.sh`).
 
 ## Branching
 
-One branch per piece of work, off `main`, in whichever repo the work
-belongs to:
+One branch per piece of work, off the repo's default branch (`staging` in
+`inroad-api` and `inroad-web`, `main` in the others), in whichever repo the
+work belongs to. Open the PR back into that same branch:
 
 - `feat/<short-description>` for new functionality
 - `fix/<short-description>` for bug fixes
