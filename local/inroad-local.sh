@@ -72,6 +72,12 @@ COLLECTORS=(
   # Hacker News hiring intake: the worker's cron every 3 hours reads the
   # monthly thread and matches posts to company sites (real HN API and sites).
   HN_INTAKE_ENABLED=true
+  # Hacker News job stories ("Acme (YC W25) Is Hiring ..."), same cadence.
+  HN_JOB_INTAKE_ENABLED=true
+  # Funding signals merged into rounds (GET /v1/funding-rounds), every 30 minutes.
+  FUNDING_INDEX_ENABLED=true
+  # Investors' own portfolio pages, weekly, and their companies' job boards.
+  PORTFOLIO_INTAKE_ENABLED=true
 )
 
 case "$PROFILE" in

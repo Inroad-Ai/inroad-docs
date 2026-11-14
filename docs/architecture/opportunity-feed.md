@@ -90,7 +90,11 @@ removes the snapshot and the user's matches and feedback.
 New matches across users, oldest first by `(created_at, id)`, each with
 `match_id`, `user_id`, `signal_id`, `domain`, `kind` (`followed_company` |
 `hiring_fit`), `signal_type`, `provider`, `title`, `url`, `excerpt`,
-`event_start` (date or null), `score`, `reasons` (short strings), `created_at`;
+`event_start` (date or null), `score`, `reasons` (short strings),
+`intent` (0 to 1 or null: how strongly the company's recent signals say it
+is hiring, `app/matching/intent.py`), `evidence` (up to 6 of the company's
+signals, newest first: `signal_id`, `signal_type`, `title`, `url`,
+`happened_on`), `created_at`;
 `next_cursor` as in 3.1. The API stores its cursor and is idempotent by
 `match_id`.
 
@@ -111,7 +115,8 @@ For each new current opportunity and each opted-in user:
    teams), not counting words every role shares ("engineer", "developer")
    on their own, nor "full time"; skills = how many
    of the user's skills it mentions (counted up to 3); work mode, below.
-   `score = 0.6 * role_fit + 0.25 * min(skills, 3) / 3 + 0.15 * work_mode`;
+   `fit = 0.6 * role_fit + 0.25 * min(skills, 3) / 3 + 0.15 * work_mode`,
+   ranked as `score = 0.7 * fit + 0.3 * intent` (a funded company first);
    a hiring match needs `role_fit >= 0.5` and `score >= 0.5`, and must pass
    the rules in `app/matching/fit.py`, the same as inroad-api's
    `match_fit` but read from the post's first line:
