@@ -1596,6 +1596,75 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-11-14: Investor portfolios
+
+`proposals/investor-portfolios-2026-11-14.md`.
+
+**What it does.** Sourcing reads eight investors' own portfolio pages
+weekly:
+- Precursor and Afore (US);
+- Seedcamp, Point Nine and Kima (Europe);
+- Antler (global);
+- Sarmayacar (Pakistan);
+- VentureSouq (MENA).
+
+It keeps each company's website. Before reading a company's home and
+careers pages for job boards, it follows the homepage's own redirect;
+the boards it finds are scanned into the job index the match scan
+reads. A company new to a portfolio after the first (baseline) read
+starts a funding round. "Backed by" is a label on the company page and
+on funded companies, never a score change (owner's decision).
+
+**Not used.** Aggregators (Crunchbase, CB Insights, Dealroom, Seedtable)
+and YC's directory: no published API, terms unchecked. Excluded because
+their robots.txt disallows us: Pear, Entrepreneur First, Lightspeed,
+Blume. BECO, Shorooq and 500 Global link each company to a page on their
+own site; a second-level reader is left for later.
+
+### 2026-11-14: Hiring intent (phases 1-3) and the match scan's empty results
+
+**Hiring intent** (`proposals/hiring-intent-2026-11-07.md`):
+- **HN job stories:** sourcing reads HN job stories (`/v0/jobstories`) into
+  hiring signals through the thread's recorder and matcher. 31 read live,
+  10 resolved, all checked by hand.
+- **Hiring intent:** intelligence scores a company's hiring intent from its
+  signals (hiring post 0.7, funding 0.6 fading over 18 months, expansion
+  0.35, launch 0.2, layoff subtracts). It ranks alerts by
+  `0.7 * fit + 0.3 * intent` and keeps the evidence on each match. The API
+  copies `intent` and `evidence` onto notifications; the web shows "Also
+  from this company".
+- **Funding index:** sourcing merges funding signals into rounds
+  (`funding_rounds`, a read model; `GET /v1/funding-rounds` with each
+  company's open roles). The API lists "Recently funded, fits you" on
+  Overview, also for a user with no companies yet.
+
+**Match scan.** A teammate reported "No new matches" on every profile.
+Four test profiles (Lahore full stack, Berlin data, New York design, Dubai
+DevOps) matched 0, 1, 0, 0. Causes and fixes:
+1. **Location text.** The API's fit rules could not read a country inside a
+   longer location ("USA Remote", "Remote - US", "San Mateo, CA United
+   States") or a field listing several places ("Germany - Berlin; London;
+   Spain - Madrid"). `country_code` now falls back to the last country a
+   text names, in all three copies (api, sourcing, intelligence).
+   `match_fit` splits a location field on `;`, `|`, `•`.
+2. **Searches.** Sourcing wrote one search per role, with only that role's
+   first work mode, so a one-role profile got one search of 10 results.
+   It now searches each (role, work mode), up to the existing 4.
+3. **Job index.** The index only ranked by place. It now keeps only
+   postings the person could take: home or a named place, remote and not
+   tied to another country, or a relocation destination (with "Europe" and
+   "Middle East" read as countries).
+4. **Explanation.** A scan with nothing new now says what it checked and
+   why it left openings out ("Checked 25 openings: 14 not open where you
+   can work, 11 could not be verified").
+
+After the fixes, the same profiles: New York 5 (then 2 more), Berlin 1
+more, Lahore and Dubai 0. Those two are a real shortage in the sources,
+not a rule error: remote roles on Greenhouse, Lever and Ashby are mostly
+US- or EU-only, and Gulf employers mostly use other systems.
+Open-web discovery (Gemini, onsite only) ran for Dubai and found UAE
+employers it could not prove.
+
 ### 2026-11-07: Hiring alerts check role, level and country
 
 The user's Opportunities feed (Lahore, full-stack, 3.6 years) held six
