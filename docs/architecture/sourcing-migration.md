@@ -201,6 +201,25 @@ API checks it parses and maps it, and sourcing checks the two copies match.
 No backend falls back to another. A disabled sourcing discovery fails the match
 run with `collection_disabled`; it never runs the API's Olostep path.
 
+### Deploy checklist: what a first deployment needs
+
+Every sourcing collector defaults to off, so a deployment that sets only the
+secrets runs, but "Find companies" fails and research has no people, news or
+openings. Decide each line on purpose.
+
+| Needed for | Sourcing setting | Notes |
+|---|---|---|
+| "Find companies for me" at all | `COMPANY_DISCOVERY_ENABLED=true` plus `OLOSTEP_API_KEY` | Off: every match run fails with `collection_disabled` (the user sees "Company search is not switched on yet"). Spends Olostep credits, up to `COMPANY_DISCOVERY_MAX_CALLS_PER_RUN` (default 12) per run: 4 searches, a retry wave for any that fail, and name lookups. |
+| Filling gaps in a company report | `OLOSTEP_COLLECTION_ENABLED=true` | Separate from discovery. Up to `OLOSTEP_MAX_CALLS_PER_RUN` (default 4) Olostep calls per researched company. |
+| Research calls from the API | `RESEARCH_COLLECT_CALLERS=["inroad-api"]`, `RESEARCH_READ_CALLERS=["inroad-api"]`, `SERVICE_AUTH_TRUSTED_ISSUERS` with the API's public key | Empty caller lists refuse every call. The API side needs `INROAD_SOURCING_BASE_URL` and the `INROAD_SERVICE_TOKEN_*` values. |
+| Company news in the report | `SIGNAL_COLLECTION_ENABLED`, `SIGNAL_PROVIDER_FIRST_PARTY_ENABLED`, `SIGNAL_COLLECT_CALLERS`, `SIGNAL_READ_CALLERS` | Without them the report says news was not collected. |
+| Openings from ATS boards | `JOB_INGESTION_ENABLED=true` | Unverified against live boards. |
+| People at a company | `PEOPLE_COLLECTION_ENABLED`, `PEOPLE_PROVIDER_FIRST_PARTY_ENABLED`, `PEOPLE_READ_ENABLED`, `PEOPLE_COLLECT_CALLERS`, `PEOPLE_READ_CALLERS`, `PEOPLE_SUPPRESSION_KEYS`, `ENV` set explicitly | **Gated.** Startup fails if any people flag is on without a valid suppression keyring. `inroad-sourcing/docs/people/DESIGN.md` section 16 lists the production gates (legal and privacy review, database roles, opt-out and erasure owner, retention purge, precision sample). Until they are met, leave people off: the report says "people collection is turned off" and the user can still use Apollo or Hunter on a named person. |
+
+Worker processes: the API worker and the sourcing worker are separate
+processes and both must run, or research and matching jobs queue and never
+start.
+
 ## 10. Budgets
 
 Research run: Olostep ≤4 calls, LLM ≤`max_calls` (runner) with input/output

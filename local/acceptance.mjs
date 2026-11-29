@@ -125,7 +125,8 @@ async function login(page, user) {
 
 // Walks the onboarding typeform: fills empty fields with test values, picks
 // the first option of a choice, uploads a dummy resume (parsing needs an LLM
-// key this environment lacks, so the "Skip for now" path is taken).
+// key this environment lacks, so the "Skip for now" path is taken), then
+// skips the optional connect steps on /onboarding/connect.
 async function completeOnboarding(page) {
   const pdf = path.join(OUT, "dummy-resume.pdf");
   fs.writeFileSync(
@@ -157,6 +158,16 @@ async function completeOnboarding(page) {
         continue;
       }
     }
+    // The career story step is optional; the dummy PDF above is not a career arc.
+    if (/career story/i.test(heading)) {
+      await page.getByRole("button", { name: /^skip for now/i }).click();
+      continue;
+    }
+    const skipConnect = page.getByRole("button", { name: /^skip for now/i });
+    if (new URL(page.url()).pathname === "/onboarding/connect" && (await skipConnect.count())) {
+      await skipConnect.click();
+      continue;
+    }
     for (const input of await page.locator("input:visible, textarea:visible").all()) {
       const type = (await input.getAttribute("type")) || "text";
       if (["checkbox", "radio", "file", "hidden"].includes(type)) continue;
@@ -169,19 +180,25 @@ async function completeOnboarding(page) {
       if (!value && /type your own/i.test(placeholder)) value = "Product Manager";
       if (value) await input.fill(value);
     }
-    const choice = page.locator(
+    // Scoped to <main>: the header's theme toggle is aria-pressed too.
+    const step = page.locator("main");
+    const choice = step.locator(
       'button[aria-pressed]:visible, [role="radio"]:visible, [role="checkbox"]:visible, input[type=radio]:visible',
     );
-    const picked = page.locator('button[aria-pressed="true"]:visible, [aria-checked="true"]:visible, input:checked');
+    const picked = step.locator('button[aria-pressed="true"]:visible, [aria-checked="true"]:visible, input:checked');
     if ((await choice.count()) && !(await picked.count())) await choice.first().click();
     const roleChip = page.getByRole("button", { name: /product manager|software engineer|designer/i });
     if (/role/i.test(heading) && (await roleChip.count())) await roleChip.first().click().catch(() => {});
     const primary = page.getByRole("button", {
       name: /^(continue|next|get started|start|let's go|submit|finish|looks good|save|create|confirm|done|complete)/i,
     });
+    // A step still animating in has no button for a moment.
+    await primary.last().waitFor({ timeout: 3000 }).catch(() => {});
     if (!(await primary.count())) {
       // The last step submits and routes away; give that navigation a moment.
-      await page.waitForURL((url) => !url.pathname.startsWith("/onboarding"), { timeout: 5000 }).catch(() => {});
+      // The launch screen runs the first match scan, then pauses before routing away.
+      const wait = /first matches/i.test(heading) ? 90000 : 5000;
+      await page.waitForURL((url) => !url.pathname.startsWith("/onboarding"), { timeout: wait }).catch(() => {});
       if (done()) break;
       throw new Error(`no way forward at step "${heading}"`);
     }
