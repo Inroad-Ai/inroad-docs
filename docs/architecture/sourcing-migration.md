@@ -216,6 +216,34 @@ openings. Decide each line on purpose.
 | Openings from ATS boards | `JOB_INGESTION_ENABLED=true` | Unverified against live boards. |
 | People at a company | `PEOPLE_COLLECTION_ENABLED`, `PEOPLE_PROVIDER_FIRST_PARTY_ENABLED`, `PEOPLE_READ_ENABLED`, `PEOPLE_COLLECT_CALLERS`, `PEOPLE_READ_CALLERS`, `PEOPLE_SUPPRESSION_KEYS`, `ENV` set explicitly | **Gated.** Startup fails if any people flag is on without a valid suppression keyring. `inroad-sourcing/docs/people/DESIGN.md` section 16 lists the production gates (legal and privacy review, database roles, opt-out and erasure owner, retention purge, precision sample). Until they are met, leave people off: the report says "people collection is turned off" and the user can still use Apollo or Hunter on a named person. |
 
+Required infrastructure and model settings (without these the service does not
+start or research cannot extract facts):
+
+| Needed for | Setting | Notes |
+|---|---|---|
+| Database and queue | `DATABASE_URL` (required when `ENV` is not `development`), `REDIS_URL`, `ARQ_QUEUE_NAME` | Sourcing and the API use separate databases. |
+| Fact extraction in research | `LLM_PROVIDER` plus that provider's API key and model name (for example `GEMINI_MODEL`; no default) | Unset: research cannot extract facts. Spends LLM calls, capped per run by `max_calls`. |
+| Open-web search in discovery | `COMPANY_DISCOVERY_OPEN_WEB_ENABLED=true` | Off by default. Needs `LLM_PROVIDER=gemini`. |
+| Discovery reading its own job index | `JOB_INDEX_REFRESH_ENABLED=true` | The index stays fresh only through this cron. `JOB_DESCRIPTION_RETENTION_*` also decides how long posting contacts can be read (default 30 days). |
+| Alert and funding feeds | `HN_INTAKE_ENABLED`, `HN_JOB_INTAKE_ENABLED`, `FUNDING_INDEX_ENABLED`, `PORTFOLIO_INTAKE_ENABLED`, `UK_SPONSOR_REGISTER_ENABLED`, `SIGNAL_DISCOVERY_FALLBACK_ENABLED`, `SIGNAL_PROVIDER_GDELT_ENABLED` | All default off. Switch on only the feeds you want. |
+
+People keyring and access, when people collection is on:
+
+- `PEOPLE_SUPPRESSION_KEYS` is a comma-separated list of
+  `<version>:<active|verify>:<base64 key, at least 32 bytes>`. The keyring must
+  contain every key version already recorded in the suppression ledger, or
+  reads and collection are refused.
+- Setting any people flag requires `ENV` to be set explicitly, or startup fails.
+- Collect and read need both the caller lists (`PEOPLE_COLLECT_CALLERS`,
+  `PEOPLE_READ_CALLERS`) and the matching `people:*` scopes on the API's service
+  token.
+- Defaults you may want to tune: `PEOPLE_QUOTA_RUN_REQUESTS_PER_HOUR=10`,
+  `PEOPLE_QUOTA_STATUS_REQUESTS_PER_MINUTE=60`,
+  `PEOPLE_QUOTA_READ_REQUESTS_PER_MINUTE=30`, `PEOPLE_MAX_LIVE_RUNS=2`, and the
+  per-caller research and signal quotas (section 10).
+- Signals: the DML-only runtime database role gate in
+  `inroad-sourcing/docs/signals/DESIGN.md` section 15 applies before production.
+
 Worker processes: the API worker and the sourcing worker are separate
 processes and both must run, or research and matching jobs queue and never
 start.
@@ -223,8 +251,8 @@ start.
 ## 10. Budgets
 
 Research run: Olostep ≤4 calls, LLM ≤`max_calls` (runner) with input/output
-caps, crawl ≤ policy pages/requests. Discovery run: ≤8 Olostep calls (≤4 query
-searches), 90 s deadline. Per caller: research 30 runs/h, discovery 20 runs/h
+caps, crawl ≤ policy pages/requests. Discovery run: ≤`COMPANY_DISCOVERY_MAX_CALLS_PER_RUN`
+Olostep calls (default 12; ≤4 query searches), 90 s deadline. Per caller: research 30 runs/h, discovery 20 runs/h
 (Redis fixed windows). Per user request: one research job per
 (user, domain, hour) and per (user, domain, 10-minute refresh window); one
 discovery run per match run (`request_id=match:{pipeline_run_id}`).
