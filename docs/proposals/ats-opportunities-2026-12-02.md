@@ -132,8 +132,31 @@ Only survivors are scored, 0 to 1.
 
 The score is computed over the signals the posting actually states and
 normalised across those, so a posting that never mentions a workplace type
-is not dragged down for it. A threshold decides what is shown; it is set
-by measuring against the stored postings before it is fixed, not guessed.
+is not dragged down for it.
+
+Four details were settled by measuring against the 673 stored engineering
+postings rather than by argument, and each corrects something that looked
+reasonable on paper:
+
+- **A saved company is added on top, outside the division.** Inside it,
+  every company the person had not saved lost a tenth of its score for no
+  fault of its own: a bonus behaving as a penalty.
+- **The technology share is shrunk by two notional unmet technologies**,
+  so 1 of 1 scores 0.33 and 5 of 5 scores 0.71. Unshrunk, a posting naming
+  a single technology the person happened to have outranked one naming
+  five and matching all five.
+- **A posting naming no technology is marked unstated and ranked below
+  everything that could be assessed**, rather than scored. Leaving the
+  dominant signal out of the division inflated what remained, and a recent
+  posting that said nothing about its stack scored 1.00. Capping those
+  instead was worse: the cap became a floor and they still outranked real
+  partial matches.
+- **A floor plus ranking, not a fixed threshold.** One threshold does not
+  work across people. At 0.5 an infrastructure profile saw 23 results and
+  a Python and Django profile saw none, because the floor interacts with
+  how common a person's skills are in the corpus. At a floor of 0.35 the
+  same three test profiles saw 15, 30 and 78. The score stays internal;
+  what the person reads is the count.
 
 Salary is displayed where stated and never scored, because there is
 nothing in the profile to compare it against.
@@ -177,8 +200,13 @@ well is kept and shown with the reason, apart from the matches:
 Staff Backend Engineer (Go)     GitLab      close, but remote in US and Canada only
 ```
 
-Postings that fail two or more gates, or fail one and score poorly, are
-not shown at all.
+A near miss is scored like any other posting and has to clear the same
+floor, so a role the person could not take and would not have wanted
+anyway stays out. Postings that fail two or more gates are never shown.
+
+The response also carries how many postings were considered and how many
+passed every gate, so a short page can account for itself instead of
+looking broken.
 
 This matters because strict gates on this data can empty the page. A
 person in Lahore with remote-only preference fails the place gate on all
@@ -190,8 +218,12 @@ your location", not show nothing.
 
 - **inroad-sourcing**: `GET /v1/jobs/feed`. Read-only, no schema change.
 - **inroad-intelligence**: the `postings` package, `intel.postings`, the
-  technology vocabulary, the gates and score, and a ranked read endpoint
-  for one user.
+  technology vocabulary, the gates and score, and
+  `GET /v1/opportunities/{user_id}`. It reuses the `matches:read` scope
+  rather than adding one, since it reads what intelligence worked out for
+  a user and a new scope would mean changing what inroad-api asks for. A
+  user with no snapshot is a 404: intelligence holds snapshots only for
+  people who opted in.
 - **inroad-api**: a route the browser may call, passing the ranked list
   through. No new storage.
 - **inroad-web**: the Opportunities page reads that route instead of
@@ -217,6 +249,11 @@ your location", not show nothing.
 - The profile contract is unchanged, so salary and sponsorship are not
   matched.
 - Reasons are shown for near misses only, not for every rejected posting.
+- A floor with ranking rather than a fixed threshold, because one
+  threshold does not hold across people with different skills.
+- Postings naming no technology rank below every posting that could be
+  assessed, instead of being scored or capped.
+- The ranked read reuses the `matches:read` scope.
 - Notifications, the daily cap and the company cooldown are untouched.
 
 ## 12. Not in this proposal
