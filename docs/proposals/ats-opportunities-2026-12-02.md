@@ -161,6 +161,12 @@ reasonable on paper:
 Salary is displayed where stated and never scored, because there is
 nothing in the profile to compare it against.
 
+A posting's technologies are worked out once, when it is ingested, and
+stored on the row. They do not depend on who is reading, and computing
+them per request cost 19ms a posting: 35 seconds for one page, over the
+API's ten second timeout. Stored, the same read takes about a second and
+does not slow down as users are added.
+
 ## 7. What the person sees
 
 The relevance breakdown is the point of the feature and is shown on the
