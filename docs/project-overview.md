@@ -2068,3 +2068,46 @@ in the working trees at the time of writing.
   approval; the web's generated `schema.d.ts` does not yet include the new
   optional fields or `/research/status`; `/api/research/history` is filled
   only by the legacy path.
+
+### First scan: three fitting companies, guaranteed to be researched (2026-12-03)
+
+- **Default of three.** A scan returns up to `MATCH_DEFAULT_COMPANY_COUNT = 3`
+  companies (cap 5). The Launch screen after onboarding waits for the first
+  researched company, not for the whole scan; the other two finish in the
+  background and show up on the dashboard.
+- **Fit is a floor, never relaxed.** Every shown company passes Stage B
+  (`match_fit`: location, seniority, role family, skills) and
+  `MIN_MATCH_SCORE = 40` (untuned). A weak fit is rejected as `fit.weak fit`.
+  Recent graduates (education `end_date` within two years) count as entry
+  level when no work history exists.
+- **Widening.** A scan that finds fewer than `INROAD_MATCH_WIDEN_BELOW` (1)
+  fitting companies searches a second time with the adjacent roles
+  (`services/role_widening.py`). Only the search request widens; the fit
+  checks keep reading the profile's own roles. A scan that still finds
+  nothing returns up to three suggestions (`services/match_suggestions.py`)
+  in words about the profile, never a lowered bar.
+- **Replacement.** Up to three spare candidates are kept. A company whose
+  research fails is dropped (never left half-saved,
+  `companies.delete_if_unresearched`) and the next spare takes its place
+  (`pipelines/research_pool.py`, `research_candidate.py`).
+  `INROAD_MATCH_RESEARCH_CONCURRENCY` (2) bounds parallel research; a people
+  run that finds sourcing at capacity waits up to 5 s.
+- **Limits and failover (sourcing).** `LLM_FALLBACK_PROVIDER` makes research
+  fall back to a second provider while the first is rate-limited or down
+  (`llm/failover_provider.py`, 60 s cooldown, shared call budget).
+  Olostep calls pass a Redis gate (`core/olostep_gate.py`): a circuit breaker
+  (3 failures, 5 min) and `OLOSTEP_MAX_CALLS_PER_DAY` (0 = no cap).
+  Per-user API limits were lowered (research 10/h, scan 5/h) so one person
+  cannot use sourcing's shared hourly quota.
+- **Server-side first scan.** The first `PUT /api/profile` starts the scan
+  (`INROAD_MATCH_START_ON_PROFILE_SAVE`); the browser's own start reuses it.
+  One email, "Your first companies are ready", goes out when the first scan
+  researched at least one company (`INROAD_MATCH_READY_EMAIL_ENABLED`).
+- **Regions.** All chosen relocation regions are searched (they share one
+  search, up to eight places). "Anywhere" stands alone: choosing it clears
+  the rest, choosing a region clears it, and the API stores it alone.
+- **Resume upload** accepts PDF and DOCX only; the picker no longer offers
+  legacy `.doc`.
+- **Left open.** No Olostep-wide fair share between users beyond the lower
+  per-user limits; no in-app notification for "ready"; no "keep looking"
+  rescan; Lahore and Dubai markets can still be empty (source shortage).

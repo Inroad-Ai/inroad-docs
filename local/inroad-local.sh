@@ -186,7 +186,7 @@ start_service() {  # each service gets exactly its own environment
       local args=(--profile "$PROFILE")
       [[ "$MOCK_OLOSTEP" == 1 || -f "$STATE/mock-olostep" ]] && args+=(--mock-olostep)
       [[ "$MOCK_OLOSTEP" == 1 ]] && touch "$STATE/mock-olostep"
-      [[ "$GEMINI" == 1 || -f "$STATE/gemini" ]] && args+=(--extraction gemini --max-llm-calls "${INROAD_MAX_LLM_CALLS:-40}")
+      [[ "$GEMINI" == 1 || -f "$STATE/gemini" ]] && args+=(--extraction llm --max-llm-calls "${INROAD_MAX_LLM_CALLS:-40}")
       [[ "$GEMINI" == 1 ]] && touch "$STATE/gemini"
       [[ "$FIXTURE" == 1 || -f "$STATE/fixture" ]] && args+=(--extraction fixture)
       [[ "$FIXTURE" == 1 ]] && touch "$STATE/fixture"
