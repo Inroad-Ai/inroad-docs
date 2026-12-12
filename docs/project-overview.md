@@ -1596,6 +1596,26 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-12-12: Notebook UI wiring (in progress)
+
+Plan: `docs/proposals/FINAL-real-wiring-plan-2026-12-12.md`. Decisions built so far:
+
+- **Integration branch.** `inroad-web` work for the new UI is cut from
+  `staging` (`feat/notebook-wiring`), PRs go to `staging`. The mock-only
+  prototype branch is not merged, its work is ported in slices.
+- **API mode.** `NEXT_PUBLIC_API_MODE` is `live` (default) or `mock`.
+  `next.config.js` validates it and fails a Vercel production build when it is
+  `mock`. Session verification uses the real `JWT_SECRET` only.
+- **New tables (`inroad-api`).** `onboarding_drafts` (one row per user:
+  `found` is what the signup lookup read, `draft` is what the user confirmed,
+  `lookup_status`, `run_id`, `expires_at`) and `goals` (`text`, `journey`,
+  `paused`, `done`). Both have a non-null `user_id` from the first migration.
+  Journeys: `job_seeker`, `founder`, `explore`, `meet_people`.
+- **Pipeline run kind** `onboarding_lookup` added to the kind CHECK.
+- **`profiles.phone` is optional.** The new onboarding does not ask for it.
+- **Not decided yet.** How the lookup reads a work domain's company name and
+  description: sourcing has no read by domain without starting a research run.
+
 ### 2026-11-14: Investor portfolios
 
 `proposals/investor-portfolios-2026-11-14.md`.
