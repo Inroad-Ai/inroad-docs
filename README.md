@@ -72,7 +72,7 @@ Migration detail, feature flags and open gaps:
 | Service auth | Ed25519 service JWTs | `inroad-api` signs, `inroad-sourcing` and `inroad-intelligence` verify; `inroad-intelligence` signs its own calls to `inroad-sourcing` |
 | Auth | JWT (HS256) + bcrypt | Native auth, alongside Google OAuth |
 | LLM access | `inroad-api`: `BaseLLMProvider` (ModelScope, Groq, OpenAI, Gemini, Claude). `inroad-sourcing`: its own budgeted extraction providers (Gemini, Anthropic) | See [`docs/llm-providers-flow.md`](docs/llm-providers-flow.md) |
-| Email | Gmail API (OAuth, `gmail.send`) | Verification, reset, and outreach email, no SMTP |
+| Email | Gmail API (OAuth): `gmail.send` for auth mail; `gmail.compose` and `gmail.metadata` for a user's own mailbox | Verification, reset, outreach and reply detection, no SMTP |
 | Frontend | Next.js 15 (App Router) + TypeScript | UI, typed API client generated from `/openapi.json` |
 | Styling | Tailwind CSS + a token file | `styles/tokens.css` in `inroad-web` is the only source of raw values |
 | Local infra | Docker Compose (Postgres, Redis) | No self-hosted infra beyond local dev |

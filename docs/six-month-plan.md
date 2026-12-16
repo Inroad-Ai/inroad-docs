@@ -130,7 +130,7 @@ Read from `docs/project-overview.md` on 2026-09-24. The plan builds on this; it 
 | People at a company | Built | Team page scrape + LinkedIn-search fallback with company-identity check |
 | Enrichment connectors | Built | Apollo (OAuth), Hunter (API key), waterfall; provider-generic `connections` table |
 | Outreach drafting | Built, runs inline | Email + LinkedIn DM in one call; follow-up cadence tiers; on-demand follow-ups |
-| Gmail | Built | User's own mailbox via `gmail.compose` (restricted scope): draft or send; guarded against double send |
+| Gmail | Built | User's own mailbox via `gmail.compose` (restricted scope): draft, send or schedule; guarded against double send. `gmail.metadata` to notice replies |
 | Company matching | Built | arq + LangGraph graph (queries → discover → research → save), `pipeline_runs`/`pipeline_steps` |
 | Pipeline boards | Built | Companies pipeline, Contacts board, Overview dashboard |
 | Not built | — | pgvector matching, shared job catalog, sent-message history, scheduling/cron, rate limiting, Stripe, cover letters, job-first flow, scoring, desktop, extension |
@@ -171,7 +171,7 @@ contradictions and new structural decisions. Each needs an explicit yes/no from 
 | D3 | Move `app/core/llm` into a shared Python package used by every Python service | "One interface, `BaseLLMProvider`, never a second client" | Keeps the one-interface rule true across services instead of copying it | Yes |
 | D4 | **Generated documents persist** (tailored resume PDF, cover letter, package) in the user's Google Drive and/or local desktop vault, not our storage. The uploaded original is still never stored | "Resume files are never written to storage" | The core flow attaches files to emails and keeps a record per application. Storing them in user-owned storage keeps the spirit of the rule | Yes |
 | D5 | **Object storage** (Cloudflare R2 or DigitalOcean Spaces) for raw crawl snapshots, compressed and content-addressed, 30–90 day lifecycle | No object storage today | Re-parse without re-fetch, debugging, dedupe. Managed, not self-hosted | Yes (pick vendor in M1) |
-| D6 | Add **`gmail.readonly`** (or `gmail.metadata`) for reply detection | `gmail.compose` only | Sequences must stop on reply. `gmail.compose` is already restricted, so the Google security assessment (CASA) is needed anyway and adding a read scope costs little extra | Yes; start verification in M1 |
+| D6 | **Decided: `gmail.metadata`** (headers only) for reply detection, built | `gmail.compose` only | Sequences must stop on reply. `gmail.compose` is already restricted, so the Google security assessment (CASA) is needed anyway and adding a read scope costs little extra | Yes; start verification in M1 |
 | D7 | **Autopilot can send without a per-message click**, within user-set policy | Today every send is an explicit click with recipient confirmation | Requested product direction. Guarded by policy, caps, undo window, kill switch (§9) | Yes, behind opt-in |
 | D8 | **A send moves the pipeline stage automatically** and is recorded (message id, thread id, body snapshot) | "Neither path moves the person's stage"; no sent history | Autopilot and analytics need a reliable event trail. Manual stage moves stay possible | Yes |
 | D9 | **Cloudflare Workers** for the edge: tracked links, public "application packet" pages, inbound webhooks | DigitalOcean only | Scale-to-zero, free/$5 tier, no always-on process for tiny traffic | Yes |
