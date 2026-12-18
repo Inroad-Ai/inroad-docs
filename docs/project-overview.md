@@ -1606,6 +1606,57 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-12-18: Founder journey asks about the product in onboarding, and works per product
+
+Mentor and team review: a founder finished onboarding and landed on an empty
+product form, so the first thing Inroad asked was to type everything again.
+
+- **Onboarding step 5, founders only.** After the path step a founder gives
+  the product's website, or four short answers (name, what it does, who buys
+  it, kind), and where the customers are. The step 1 website is only offered
+  as a suggestion; it is often a personal page. Other journeys keep 4 steps.
+- **The first work starts by itself.** With a website, the web starts Read my
+  site; when the read finishes it fills the product and starts the customer
+  search. Without one, the search starts at once. The web does this, not
+  `POST /api/onboarding/complete`, which still auto-starts only
+  `company_match` and `meet_people_find`.
+- **No empty form.** The product page shows the read in progress, then the
+  filled rows marked "From your site" (with the page) or "You told us". If the
+  read leaves a required field empty, the form opens with only that marked. If
+  the read fails, the short questions come back.
+- **Short-form defaults.** The API requires a category and a sign of need; the
+  short form does not ask for them, so both are taken from "what it does".
+  Open: make them optional in the API instead.
+- **A founder goal holds many products.** New table `founder_products`
+  (`user_id`, `goal_id`, `intent`, `brief_requested_at`), up to 10 per goal.
+  A second product is not a second goal, so it does not count against the 3
+  active goals. Routes moved under
+  `/api/goals/{goal_id}/founder/products/{product_id}/...` (customers,
+  product-read); the old goal-level founder routes are gone, so web and API
+  ship together. Runs are kept apart by `pipeline_runs.subject` = product id,
+  already part of the one-active-run key. Onboarding still saves the first
+  product on `goals.intent`; the first product list moves it into a product
+  row and clears the goal's intent. The migration does the same for existing
+  goals.
+- **Market brief per product.** The agents service keeps one brief per goal,
+  so `POST /api/founder-brief?product_id=` records which product it is for
+  (`brief_requested_at`) and the brief input reads that product. The web
+  shows a brief only on its own product's Discover page; others offer to
+  build one.
+- **Where the founder picks the product.** The goal switcher stays at the top
+  left. A product menu at the top right lists the products with a tick on the
+  one on screen, plus "Edit this product" and "Add a product"; the pick is
+  kept per goal in the browser. Every founder page follows it.
+- **Founder sidebar.** Live founder journey only: Home, Discover, Customers,
+  People, Messages, Your product. Projects and Companies are gone for founders.
+  Discover is one hub (overview cards for customers, buyers, competitors,
+  investors, partners and channels; co-founders marked Soon). People shows
+  buyers. Job seeker, explore and meet people keep the shared layout.
+- **No "Coming soon" boxes on working screens.** Unbuilt parts stay out of
+  the founder pages until their backend exists.
+- **Credits.** The automatic first search spends Olostep credits for every
+  new founder. Open: whether that is acceptable for trial sign-ups.
+
 ### 2026-11-14: Investor portfolios
 
 `proposals/investor-portfolios-2026-11-14.md`.
