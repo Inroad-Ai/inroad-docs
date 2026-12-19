@@ -1606,6 +1606,52 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-12-19: Job seeker readiness and the opportunity index
+
+Design: `docs/architecture/opportunity-index.md`.
+
+- **Separate module, wraps matching.** Job seeker code lives in
+  `pipelines/job_seeker/` in inroad-api and inroad-sourcing. It feeds the
+  existing match graph and `rank()`; it does not fork them.
+- **Opportunity index (sourcing).** New table `sourcing.opportunity_evidence`,
+  projected every 10 minutes from postings, board owners and signals already
+  collected. Three tiers with their own freshness: open role (7 days), likely
+  hiring (45), early signal (120). `POST /v1/opportunities/search`, behind
+  `OPPORTUNITY_INDEX_ENABLED`.
+- **Evidence in matching (api).** The index is asked beside discovery with the
+  same minimized request. Its companies pass the same fit check and carry a
+  proof line first in their reasons. It never fails a run.
+  `INROAD_JOB_SEEKER_EVIDENCE_ENABLED`.
+- **Readiness (api + web).** Profile strength and 1 to 3 questions worked out
+  from what the profile lacks; different with or without a resume. New
+  columns `profiles.stated_years` and `stated_years_at` (typed years, used
+  only without dated jobs, aged from when given).
+  `INROAD_JOB_SEEKER_READINESS_ENABLED`.
+- **Placement.** Questions are on the profile page only; every other page
+  can show a timed top banner pointing there (not-ready: every page, a day
+  after "Not now"; otherwise every 12 hours, 3 days after "Not now"; hides
+  after 15 s).
+- **Thin profiles and every field.** Unknown country or way of working is
+  not "no": remote openings show with a reason asking for it. Role fit
+  matches non-software targets (nurse, accountant, civil engineer) on title
+  words; GitHub counts only where the field shows work that way. The
+  default job search's goal intent is refreshed from the profile at match
+  start.
+- **Career fields.** 23 fields detected from titles, or picked by the
+  person (`profiles.career_field`), drive the questions, the profile
+  strength and the fit rules. New columns `career_field`, `specialties`,
+  `shifts`. Licences are stored as resume certificates and kept out of the
+  goal intent sent to inroad-agents. Onboarding saves the years it reads.
+- **Local `signals` profile** runs every keyless collector and live Olostep
+  under a daily cap, with a coverage report command.
+- **Left open.** Coverage is thin outside US/EU (none known-local for
+  Pakistan, UAE, Gulf); data/ML roles near zero. Healthcare, civil
+  engineering and teaching have almost no sources: plan in
+  `proposals/job-seeker-sources-every-field-2026-12-19.md`. With
+  `INROAD_AGENTS_ENABLED` on, inroad-agents runs the job search with its
+  own fit copy, which has none of this yet. LinkedIn is not scraped. Resume
+  print view, approvals and GitHub suggestions are not built yet.
+
 ### 2026-11-14: Investor portfolios
 
 `proposals/investor-portfolios-2026-11-14.md`.

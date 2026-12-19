@@ -4,7 +4,7 @@
 # API + worker (opportunity alerts), inroad-api with the sourcing research
 # backend, and inroad-web.
 #
-#   local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
+#   local/inroad-local.sh up [dev|acceptance|validation|signals] [--mock-olostep] [--gemini|--fixture-extraction]
 #   local/inroad-local.sh eval run [--profiles a,b] | eval report <run dir>
 #   local/inroad-local.sh up validation --fresh --headless --cassette record|replay|extend
 #     (the matching eval stack: sourcing API + both workers only, on its own
@@ -15,6 +15,13 @@
 #   local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker|intel-api|intel-worker> [dev|acceptance]
 #   local/inroad-local.sh up acceptance --fresh   (recreates ONLY the acceptance
 #     profile's own databases and Redis DBs, so a test run starts clean)
+#   local/inroad-local.sh up signals [--seed-from-dev]
+#     (the job seeker's evidence stack, on ports 3200/8200-8202: every free
+#     collector, the opportunity index, live Olostep discovery under a daily
+#     cap. --seed-from-dev first copies dev's sourcing data into it, reading
+#     dev only.)
+#   local/inroad-local.sh coverage [signals|dev] [--project] [--out DIR]
+#     (opportunity index coverage report for that profile's sourcing DB)
 #
 # Each profile has its own databases, Redis DBs and queues, created on first
 # use; nothing else is touched. Extraction is stubbed (no LLM calls) unless
@@ -45,6 +52,7 @@ FRESH=0
 GEMINI=0
 FIXTURE=0
 HEADLESS=0
+SEED_FROM_DEV=0
 CASSETTE=""
 prev=""
 for arg in "$@"; do
@@ -55,7 +63,14 @@ for arg in "$@"; do
   [[ "$arg" == "--mock-olostep" ]] && MOCK_OLOSTEP=1
   [[ "$arg" == "--fresh" ]] && FRESH=1
   [[ "$arg" == "--gemini" ]] && GEMINI=1
+  [[ "$arg" == "--seed-from-dev" ]] && SEED_FROM_DEV=1
 done
+# coverage passes everything after the profile to the report script.
+COVERAGE_ARGS=()
+if [[ "$CMD" == coverage ]]; then
+  PROFILE="${2:-signals}"; [[ "$PROFILE" == --* ]] && PROFILE=signals
+  for arg in "${@:2}"; do [[ "$arg" == "$PROFILE" ]] || COVERAGE_ARGS+=("$arg"); done
+fi
 
 # Company signals (company pages only: no GDELT, no unsafe discovery fallback)
 # and people, for this profile's sourcing processes only - never in .env, so
@@ -93,11 +108,16 @@ case "$PROFILE" in
     API_DB=inroad_api_validation; API_REDIS=10; API_QUEUE=arq:queue-validation
     SRC_DB=inroad_sourcing_validation; SRC_REDIS=11; SRC_QUEUE=arq:sourcing-validation
     INTEL_DB=inroad_intel_validation; INTEL_REDIS=15; INTEL_QUEUE=arq:intelligence-validation ;;
+  signals)
+    API_DB=inroad_api_signals; API_REDIS=5; API_QUEUE=arq:queue-signals
+    SRC_DB=inroad_sourcing_signals; SRC_REDIS=6; SRC_QUEUE=arq:sourcing-signals
+    INTEL_DB=inroad_intel_signals; INTEL_REDIS=8; INTEL_QUEUE=arq:intelligence-signals ;;
   *) echo "unknown profile: $PROFILE" >&2; exit 2 ;;
 esac
 # validation gets its own ports so the eval stack can run next to dev.
 PORT_BASE=0
 [[ "$PROFILE" == validation ]] && PORT_BASE=100
+[[ "$PROFILE" == signals ]] && PORT_BASE=200
 WEB_PORT=$((3000 + PORT_BASE)); API_PORT=$((8000 + PORT_BASE))
 SRC_PORT=$((8001 + PORT_BASE)); INTEL_PORT=$((8002 + PORT_BASE))
 
@@ -120,6 +140,40 @@ fi
 CASSETTE_FILE="$STATE/olostep-cassette.json"
 if [[ "$MOCK_OLOSTEP" == 1 || -f "$STATE/mock-olostep" || -f "$STATE/cassette" ]]; then
   COLLECTORS+=(COMPANY_DISCOVERY_ENABLED=true)
+fi
+# The signals profile: every keyless collector, the opportunity index and live
+# Olostep (discovery and register lead names only; research gap-filling stays
+# off). The daily cap is the hard stop on Olostep credits for the whole stack.
+# Keyed sources (Companies House, GitHub orgs, INSEE) stay off until their keys
+# are set, GDELT and the signal discovery fallback until their gates pass.
+if [[ "$PROFILE" == signals ]]; then
+  COLLECTORS+=(
+    OPPORTUNITY_INDEX_ENABLED=true
+    'RESEARCH_READ_CALLERS=["inroad-api"]' 'RESEARCH_COLLECT_CALLERS=["inroad-api"]'
+    COMPANY_DISCOVERY_ENABLED=true RUNTIME_SEARCH_ENABLED=true
+    COMPANY_DISCOVERY_OPEN_WEB_ENABLED="${INROAD_SIGNALS_OPEN_WEB:-false}"
+    OLOSTEP_COLLECTION_ENABLED=false
+    OLOSTEP_MAX_CALLS_PER_DAY="${INROAD_SIGNALS_OLOSTEP_PER_DAY:-150}"
+    JOB_INGESTION_ENABLED=true JOB_INDEX_REFRESH_ENABLED=true ATS_REFRESH_ENABLED=true
+    JOB_INDEX_REFRESH_BOARDS_PER_RUN="${INROAD_SIGNALS_BOARDS_PER_RUN:-100}"
+    JOB_DESCRIPTION_RETENTION_ENABLED=true UK_SPONSOR_REGISTER_ENABLED=true
+    REGISTER_PROCESSING_ENABLED=true
+    BLUESKY_INTAKE_ENABLED=true SEC_EDGAR_INTAKE_ENABLED=true IRELAND_CRO_INTAKE_ENABLED=true
+    SINGAPORE_ACRA_INTAKE_ENABLED=true CANADA_CORPORATIONS_INTAKE_ENABLED=true
+    NL_IND_REGISTER_ENABLED=true SBIR_INTAKE_ENABLED=true YC_INTAKE_ENABLED=true
+    BETALIST_INTAKE_ENABLED=true NORWAY_BRREG_INTAKE_ENABLED=true FINLAND_PRH_INTAKE_ENABLED=true
+    CZECH_ARES_INTAKE_ENABLED=true ESTONIA_ARIREGISTER_INTAKE_ENABLED=true
+    GLEIF_LEI_INTAKE_ENABLED=true EU_CORDIS_INTAKE_ENABLED=true US_USASPENDING_INTAKE_ENABLED=true
+    EU_TED_INTAKE_ENABLED=true ISRAEL_COMPANIES_INTAKE_ENABLED=true
+    EIC_ACCELERATOR_INTAKE_ENABLED=true ATS_BOARD_LIST_INTAKE_ENABLED=true
+    NIH_REPORTER_INTAKE_ENABLED=true INNOVATE_UK_INTAKE_ENABLED=true
+    WIKIDATA_FOUNDERS_INTAKE_ENABLED=true YC_FOUNDERS_ENABLED=true HN_HIRING_CONTACTS_ENABLED=true
+    REMOTIVE_JOBS_INTAKE_ENABLED=true REMOTEOK_JOBS_INTAKE_ENABLED=true
+    JOBBOARD_DEUTSCHLAND_INTAKE_ENABLED=true JOBTECH_SE_INTAKE_ENABLED=true
+    WEWORKREMOTELY_INTAKE_ENABLED=true HIMALAYAS_INTAKE_ENABLED=true JOBICY_INTAKE_ENABLED=true
+    WORKINGNOMADS_INTAKE_ENABLED=true MYJOBMAG_INTAKE_ENABLED=true NODESK_INTAKE_ENABLED=true
+    LANDINGJOBS_INTAKE_ENABLED=true WORKINLUXEMBOURG_JOBS_ENABLED=true
+  )
 fi
 # Eval runs measure discovery and fit: research gap-filling would spend 1-2
 # Olostep calls per company. INROAD_EVAL_RESEARCH_OLOSTEP=true keeps it.
@@ -172,6 +226,7 @@ API_FLAGS=(INROAD_RESEARCH_BACKEND=sourcing INROAD_MATCH_DISCOVERY_BACKEND=sourc
 # Repeated acceptance and eval runs sign up and match from one address far
 # faster than a person; dev keeps the limits on so they can be seen working.
 [[ "$PROFILE" == dev ]] || API_FLAGS+=(INROAD_RATE_LIMIT_ENABLED=false)
+[[ "$PROFILE" == signals ]] && API_FLAGS+=(INROAD_JOB_SEEKER_READINESS_ENABLED=true INROAD_JOB_SEEKER_EVIDENCE_ENABLED=true)
 
 # Opportunity matching: reads this profile's sourcing signal feed.
 INTEL_FLAGS=(ENV=development OPPORTUNITY_MATCHING_ENABLED=true SOURCING_BASE_URL=http://127.0.0.1:$SRC_PORT)
@@ -266,6 +321,18 @@ up() {
     [[ -d "$WEB/node_modules" ]] || { echo "run: (cd inroad-web && pnpm install --frozen-lockfile --ignore-scripts)" >&2; exit 1; }
   fi
 
+  if [[ "$SEED_FROM_DEV" == 1 ]]; then
+    [[ "$PROFILE" == signals ]] || { echo "--seed-from-dev is only for the signals profile" >&2; exit 2; }
+    exists=$(docker exec inroad-sourcing-postgres psql -U inroad -d postgres -Atc \
+      "select 1 from pg_database where datname='$SRC_DB'")
+    [[ "$exists" == 1 ]] && { echo "$SRC_DB already exists; seeding only fills a new database" >&2; exit 2; }
+    docker exec inroad-sourcing-postgres createdb -U inroad -O inroad "$SRC_DB"
+    # Schema and data of dev's sourcing schema only; dev is read, never changed.
+    docker exec inroad-sourcing-postgres sh -c \
+      "pg_dump -U inroad -d inroad_sourcing_dev -n sourcing --no-owner | psql -q -U inroad -d $SRC_DB -v ON_ERROR_STOP=1" \
+      >"$STATE/seed.log" 2>&1 || { echo "seeding failed; see $STATE/seed.log" >&2; exit 1; }
+    echo "$SRC_DB seeded from inroad_sourcing_dev"
+  fi
   if [[ "$FRESH" == 1 ]]; then
     [[ "$PROFILE" =~ ^(acceptance|validation)$ ]] || { echo "--fresh is only for the acceptance and validation profiles" >&2; exit 2; }
     for db in "$API_DB" "$SRC_DB" "$INTEL_DB"; do
@@ -347,9 +414,15 @@ case "$CMD" in
   restart) restart ;;
   stop) stop_service "$SERVICE" ;;
   start) urls; start_service "$SERVICE"; echo "started $SERVICE" ;;
+  coverage)
+    # The report reads the profile's sourcing database; --project runs one
+    # projection pass first (writes only the opportunity index tables).
+    urls
+    (cd "$SRC" && DATABASE_URL="$SRC_URL" REDIS_URL="redis://localhost:6379/$SRC_REDIS" \
+      .venv/bin/python scripts/opportunity_coverage.py ${COVERAGE_ARGS[@]+"${COVERAGE_ARGS[@]}"}) ;;
   eval)
     urls
     (cd "$API" && DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" \
       INROAD_ARQ_QUEUE_NAME="$API_QUEUE" env "${API_FLAGS[@]}" .venv/bin/python -m evals.matching.run ${EVAL_ARGS[@]+"${EVAL_ARGS[@]}"}) ;;
-  *) echo "usage: $0 up|down|status [dev|acceptance|validation] [--mock-olostep] | eval run|report" >&2; exit 2 ;;
+  *) echo "usage: $0 up|down|status [dev|acceptance|validation|signals] [--mock-olostep] | eval run|report | coverage [signals|dev]" >&2; exit 2 ;;
 esac
