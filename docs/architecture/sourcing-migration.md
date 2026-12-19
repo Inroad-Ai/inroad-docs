@@ -225,6 +225,7 @@ start or research cannot extract facts):
 | Fact extraction in research | `LLM_PROVIDER` plus that provider's API key and model name (for example `GEMINI_MODEL`; no default) | Unset: research cannot extract facts. Spends LLM calls, capped per run by `max_calls`. |
 | Open-web search in discovery | `COMPANY_DISCOVERY_OPEN_WEB_ENABLED=true` | Off by default. Needs `LLM_PROVIDER=gemini`. |
 | Discovery reading its own job index | `JOB_INDEX_REFRESH_ENABLED=true` | The index stays fresh only through this cron. `JOB_DESCRIPTION_RETENTION_*` also decides how long posting contacts can be read (default 30 days). |
+| The job seeker's opportunity index | `OPPORTUNITY_INDEX_ENABLED=true` | Off by default: the projection cron does nothing and `/v1/opportunities/*` answer 503. Holds only what the collectors above have written, so it needs `JOB_INDEX_REFRESH_ENABLED` and the hiring feeds on to be useful. See `opportunity-index.md`. |
 | Alert and funding feeds | `HN_INTAKE_ENABLED`, `HN_JOB_INTAKE_ENABLED`, `FUNDING_INDEX_ENABLED`, `PORTFOLIO_INTAKE_ENABLED`, `UK_SPONSOR_REGISTER_ENABLED`, `SIGNAL_DISCOVERY_FALLBACK_ENABLED`, `SIGNAL_PROVIDER_GDELT_ENABLED` | All default off. Switch on only the feeds you want. |
 
 People keyring and access, when people collection is on:
