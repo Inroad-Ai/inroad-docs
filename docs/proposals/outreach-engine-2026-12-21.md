@@ -193,7 +193,7 @@ I found no research cited alongside Talha's values in the code, which does not m
 
 ### Routines: the user's own schedule (opt-in, off by default)
 
-A **routine** is a saved, repeatable run a user switches on once: "every night at 9 pm, research and get my outreach ready, and send it under my rules". It is a product feature. It is not Claude Code's scheduled tasks.
+A **routine** is a saved, repeatable run a user switches on once: "every night at 9 pm, research and get my outreach ready, and send it under my rules". It is a product feature.
 
 **It extends what exists.** Today the daily review runs for every signed-in user with an active goal, unless they turned it off, at one fixed UTC hour, gated by an env flag that is off. A routine replaces that for users who opt in, with their own time and rules:
 
