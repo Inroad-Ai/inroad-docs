@@ -13,10 +13,11 @@ Date: 2026-12-21. Status: proposal, nothing built. For the whole team (api, web,
 7. **Follow-ups are decided by a governor,** not a flat number. Talha's 3 becomes the safety ceiling.
 8. **Spacing and caps:** keep Talha's floor, ramp and bounce pause. Add the soft warning, same-company rule and cool-off. Where his values have no source, the research wins.
 9. **Routines:** a per-user, opt-in, default-off schedule (research, drafting, sending) under a standing set of rules (SOP). It extends the existing daily review instead of adding a new scheduler.
-10. **Nothing in the current send path is rewritten.** Everything new sits behind flags, with additive migrations.
-11. **User choices live in the UI and database, not in env.** Env holds only operator flags, kill switches and safety ceilings.
+10. **Nothing in the current send path is rewritten.** No new env flags. New code ships dark (nothing calls it until a later phase wires it), migrations are additive, and a user's own settings switch behaviour on.
+11. **User choices live in the UI and database, not in env.** No new env flags are added for switching features on or off. Env keeps only Talha's existing safety ceilings.
 12. **One composition core in inroad-api.** inroad-agents' `message_writer` calls it. inroad-intelligence stays a signal source.
 13. **Every pipeline, existing or agent-built, qualifies by saving people rows.** A `JourneySpec` can add an `outreach` entry for better facts.
+14. **Owner of the agents' dynamic flow is Abdullah.** The contract in phase 2 is agreed with them at the end of the build. A longer page excerpt per person in sourcing is wanted, as a separate small additive change.
 
 ## Review of our own assumptions (2026-12-21, after reading inroad-agents and inroad-intelligence)
 
@@ -29,7 +30,7 @@ Before finalising, each assumption in this plan was checked against the code. Se
 | 3 | Pipelines hand over their people in a custom way | Every journey saves people into the same `people` table, and each journey is a `JourneySpec` ("a journey is added by writing its package and one line in `registry.JOURNEYS`") | The contract is simply **save people rows for the goal**. The generic adapter reads that. A journey adds an optional `outreach` entry on its `JourneySpec` to improve on it. Agent-built (dynamic) pipelines already end in a saver step, so they qualify with no extra code |
 | 4 | `draft_today` drafts for everyone | It returns nothing unless the goal is a job-seeker goal. Founder drafts come from the agents writer. Meet people has no daily drafting at all | The hand-off covers all journeys through the generic source, not through `draft_today` |
 | 5 | Follow-up logic lives in the queue | Agents' daily review picks quiet threads itself (`quiet_threads`, 7 days, 3 a day) | The governor sits in inroad-api behind `quiet_threads`. Agents then gets governed answers with no change on its side |
-| 6 | Evidence from stored data will be enough | **Measured in phase 0 on three real searches (23 people): 30% strong, 39% usable, 30% thin.** Web page quotes are page titles (an interview or event exists, its content is not kept). No team page people appeared | The ready gate passes strength 2 or more and marks the rest `thin`. A longer page excerpt per person in sourcing is an open decision. See `outreach-phase0-report-2026-12-21.md` |
+| 6 | Evidence from stored data will be enough | **Measured in phase 0 on three real searches (23 people): 30% strong, 39% usable, 30% thin.** Web page quotes are page titles (an interview or event exists, its content is not kept). No team page people appeared | The ready gate passes strength 2 or more and marks the rest `thin`. A longer page excerpt per person in sourcing is an open decision. Measurements are kept locally and summarised in the final report |
 | 7 | Settings can be env flags | The user wants choices in the UI. Env is for operators | **Two layers.** User choices (mode, routine, SOP) live in the database and the settings screen. Env keeps only operator rollout flags, kill switches and the existing safety ceilings. A user setting can only tighten a ceiling |
 
 Smaller changes: the free read of a person's own website is **dropped from v1** (sourcing owns outside reads, and phase 0 will say whether it is needed). Voice learning from edits moves later; varied shapes and code checks come first because they give more for less. Intelligence needs **no code change** in v1: it is a source of signals, and the evidence adapter reads the signals inroad-api already receives (verify in phase 0 how they are stored).
@@ -201,7 +202,7 @@ A **routine** is a saved, repeatable run a user switches on once: "every night a
 | Who | Everyone with an active goal, unless they opt out (`daily_review_enabled` defaults to true) | Only users who switch it on. Default off |
 | When | One UTC hour for all, spread by seconds | The user's time, timezone and weekdays |
 | Rules | Fixed (3, 1, 1 drafts by goal rank) | The user's SOP |
-| Control | Env flag | Settings screen. Env keeps only an operator kill switch |
+| Control | Env flag | Settings screen (database), no env flag |
 | Journeys | Job seeker drafts through `draft_today`, founder through the agents writer | Every journey through the generic hand-off |
 
 A user with a routine on is skipped by the global daily review, so nothing runs twice. The global review stays as is for now and can later become "a routine with defaults".
@@ -233,7 +234,7 @@ Sends are spread over the send window (default ordinary working hours the next d
 
 A setting can only tighten a system limit, never loosen it. If the ramp says 10 and the user says 25, 10 applies.
 
-**Operator flags (env), rollout only:** `INROAD_OUTREACH_V2_<JOURNEY>` to switch the new writer on per journey, `INROAD_ROUTINES_ENABLED` as a kill switch, plus Talha's existing ceilings. A user's choices are never in env.
+**No new env flags.** Rollout of the new writer follows eval parity, not a switch. Routines and sending mode are per-user database settings, default off or manual. Only Talha's existing send ceilings stay in env, and a user setting can never loosen them.
 
 **Cost and safety.** A routine respects the user's own LLM key and the research credit limits and never raises them. Two runs of the same routine never overlap. A run that stalls is closed by the same stale-run sweep other runs use. If Gmail is disconnected the send step is skipped and the report says why.
 
@@ -468,11 +469,11 @@ We reject, because they conflict with our research and rules:
 
 ## 11. Final build plan (revised after the review)
 
-Everything is behind operator flags, migrations are additive, the bounce, cap and ramp code is not touched, and each phase ends with the existing tests green. The order proves value on the smallest slice first (meet people, email) and puts routines last, since they only wire things that already exist.
+Nothing adds an env flag, migrations are additive, the bounce, cap and ramp code is not touched, and each phase ends with the existing tests green. The order proves value on the smallest slice first (meet people, email) and puts routines last, since they only wire things that already exist.
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0. Measure and agree (done 2026-12-21) | Coverage measured on three real searches. Baseline of stored drafts. Skill scripts, reply detection, intelligence path and Talha's numbers read. Findings in `outreach-phase0-report-2026-12-21.md`. The eval harness moved to phases 1 and 2 | Report merged. Approval rule wording and the agents-side owner still to agree |
+| 0. Measure and agree (done 2026-12-21) | Coverage measured on three real searches. Baseline of stored drafts. Skill scripts, reply detection, intelligence path and Talha's numbers read. Findings kept locally; a final report comes at the end. The eval harness moved to phases 1 and 2 | Approval rule wording and the agents-side owner still to agree |
 | 1. Evidence and compose (4 days) | `EvidencePack`, strength scoring, ready gate, generic adapter over `people`, `compose_outreach` internal endpoint, `based_on` and status in the draft API. Meet people first | A meet people draft cites stored sources. People with no strong fact come back `needs_context` |
 | 2. Writer v2 (5 days) | Angles and shapes, think-first prompt, shared checker with repair, message core and channel split (email, LinkedIn). Agents' `message_writer` delegates to compose (small change on the agents side). Flag per journey | Golden set: 0 unsupported claims, varied shapes, raters prefer new over old on two models. Flag off gives exactly today's behaviour |
 | 3. Other journeys (3 days) | Job seeker and founder adapters through `JourneySpec.outreach`. Founder's check moves into the shared checker. Retire the duplicate writers once parity is shown | One writer, three journeys |

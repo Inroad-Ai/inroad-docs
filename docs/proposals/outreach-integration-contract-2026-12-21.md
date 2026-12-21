@@ -58,7 +58,7 @@ Rules for the agents side:
 | SOP: daily budget, minimum fit and evidence, send window, follow-ups (governor or a number), quiet days | System defaults | The user, only to tighten |
 | Pause on bounces | on | Nobody |
 
-Operator env: `INROAD_OUTREACH_V2_<JOURNEY>`, `INROAD_ROUTINES_ENABLED` (kill switch), plus the existing send ceilings. A user setting can never loosen an env ceiling.
+No new env flags. User settings live in the database. The existing send ceilings stay in env, and a user setting can never loosen one.
 
 ## 5. Adding a channel
 
