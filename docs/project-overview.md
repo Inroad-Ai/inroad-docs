@@ -2125,3 +2125,26 @@ in the working trees at the time of writing.
 - **Left open.** No Olostep-wide fair share between users beyond the lower
   per-user limits; no in-app notification for "ready"; no "keep looking"
   rescan; Lahore and Dubai markets can still be empty (source shortage).
+
+## Agent-run journeys (2026-12-22)
+
+Decisions, with the detail in `docs/architecture/agentic-journeys.md` and `outreach.md`:
+
+- **Every journey is worked by agents.** The journey's tested search is a required mission the
+  planner model can never drop; the model only proposes research sessions beside it. A planner
+  failure runs the playbook alone.
+- **Live web research is bounded and grounded in code.** One allowance per run (3 rounds, 12
+  sessions, 20 searches, 40 page reads, 25 minutes). A finding is kept only when its quote is on a
+  page the session read. Search goes through a provider pool in sourcing, Olostep first; other
+  providers are one client each, added later.
+- **A shared public pool.** Pages we read and the facts and companies in them are kept in
+  sourcing (`web_pages`, `web_findings`, `register_discoveries`). Provider result lists are not
+  stored. Nothing about a user enters the pool; people a session finds stay with that user's goal.
+- **Journeys are decided at runtime.** A fifth journey, `general`, holds goals that fit none of
+  the four; the recommender names it. Explore and general goals start an agents plan when made.
+- **Agents write outreach.** The Outreach Writer agent writes through the api's brief and submit
+  routes; the api's evidence, checker, governor and sending rules are the limits. A message shown
+  with a Send card always waits. Automatic follow-ups are a separate switch, off by default.
+- **Meet people is cold outreach for now.** Introductions between users come later.
+- **Merge order:** sourcing, agents, api, web, docs.
+
