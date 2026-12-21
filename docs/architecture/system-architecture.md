@@ -212,7 +212,7 @@ graph; `core/` config, auth and the `BaseLLMProvider` interface.
 | `/api/profile`, `/api/resume` | Profile; resume parsed in process by an LLM (always the platform Gemini key), file and raw text discarded |
 | `/api/companies` | `research/stream`, `research/status`, `research`, list, overview, `{id}`, `match`, `match/{id}` |
 | `/api/research` | `/history`: in-memory research history, filled only by the legacy path |
-| `/api/people`, `/api/people/{id}/outreach` | Contacts and outreach drafts, sent through the user's Gmail |
+| `/api/people`, `/api/people/{id}/outreach` | Contacts and outreach drafts, sent through the user's Gmail. Evidence, writer, follow-up governor, batch approve, automatic sending, routines and style learning are described in `outreach.md` |
 | `/api/connections`, `/api/settings` | Apollo, Hunter, Gmail and user LLM key connections (credentials Fernet-encrypted, write-only; OAuth `return_to` is `integrations` or `onboarding`), settings, and `/api/settings/llm` (which provider and model a user's outreach drafts use) |
 
 Backend switches (defaults shown): `INROAD_RESEARCH_BACKEND=sourcing`,

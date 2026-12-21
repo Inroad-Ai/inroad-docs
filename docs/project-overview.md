@@ -1606,6 +1606,10 @@ decided and why, as of that date. The sections above describe the current
 state and win if an entry and a section disagree. Earlier dated notes live
 inline (§6 and the dated bullets in §3).
 
+### 2026-12-21: Outreach engine
+
+`architecture/outreach.md` is the current state, `proposals/outreach-engine-2026-12-21.md` the plan and `proposals/outreach-engine-report-2026-12-21.md` the report. First messages are written from an evidence pack by one shared writer and checker, follow-ups are decided by a governor, and the user chooses a sending mode (manual by default, automatic under strict rules) and an optional daily drafting routine, all stored in the database and none behind an env flag. The Email rule in `CLAUDE.md` now reads that nothing is sent unless the person chose a sending mode that allows it. This reverses the earlier rule that every message needs approval, and the user approved the change.
+
 ### 2026-11-14: Investor portfolios
 
 `proposals/investor-portfolios-2026-11-14.md`.

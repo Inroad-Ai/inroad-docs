@@ -53,8 +53,8 @@ Rules for the agents side:
 
 | Setting | Default | Who can change it |
 |---|---|---|
-| Sending mode: manual, batch, automatic | manual | The user |
-| Routine: on or off, time, timezone, weekdays | **off** | The user |
+| Sending mode: manual, automatic (batch approve is an action in manual mode, not a mode) | manual | The user |
+| Routine: on or off, hour, timezone, daily limit | **off** | The user |
 | SOP: daily budget, minimum fit and evidence, send window, follow-ups (governor or a number), quiet days | System defaults | The user, only to tighten |
 | Pause on bounces | on | Nobody |
 
@@ -67,7 +67,7 @@ One file `app/outreach/channels/<name>.py` with `render`, `check`, `deliver`, `d
 ## 6. Checklist for a new pipeline
 
 1. It saves `people` rows with `goal_id` (and ideally `person_sources`, `why`, `fit_breakdown`).
-2. Optional `outreach` entry on its `JourneySpec`.
+2. Optional `outreach` on its `JourneySpec`: a `Purpose` (see `app/outreach_writer/purpose.py`).
 3. 20 golden cases added to the eval set (real people, expected status).
 4. The generic hand-off produces `ready` drafts for at least half of the golden cases, or the gap is documented.
 5. No new env setting for anything a user should decide.
