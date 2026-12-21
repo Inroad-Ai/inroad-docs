@@ -94,6 +94,10 @@ we read ourselves are kept for 7 days (`web_pages`, `web_findings`, migration
 Deployments must set the four job seeker and index flags that are in each
 `.env.example`; they are not set by this work.
 
+Sourcing must also list `inroad-agents` in `RESEARCH_COLLECT_CALLERS` and trust its
+public key in `SERVICE_AUTH_TRUSTED_ISSUERS`, or agents gets 403 on the web routes and
+sessions work from our own data only.
+
 ## Merge order
 
 sourcing, agents, api, web, docs. Agents before api, because an old agents service
