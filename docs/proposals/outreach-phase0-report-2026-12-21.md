@@ -4,28 +4,45 @@ Date: 2026-12-21. Goes with `outreach-engine-2026-12-21.md` and `outreach-integr
 
 Phase 0 was meant to measure, baseline and agree. This report says what was done, what could not be done and why, and what changes in the plan as a result.
 
-## 1. Fact coverage: could not be measured yet
+## 1. Fact coverage: measured on real searches
 
-The question: for the people our pipelines save, what share has at least one strong, sourced fact to write from? That decides whether the "not enough to write a good email yet" gate works or holds most people back.
+The question: for the people our pipelines find, what share has at least one strong, sourced fact to write from? That decides whether the "not enough to write a good email yet" gate works.
 
-**What is available locally:**
+**How it was measured.** The local databases have the old schema and no stored meet people output, so three real searches were run in-process through the sourcing people search (`_pipeline(...).run(...)`, no database writes) with the real Olostep and Gemini keys. What the search returns is exactly what the api stores as `person_sources`.
 
-| Database | People | Person sources | Drafts | Note |
-|---|---|---|---|---|
-| `inroad_api_signals` | 40 | table missing (old schema) | 2 | Job seeker people only: 21 employees, 13 executives, 5 founders, 1 HR |
-| `inroad_api_final_test` | 0 | 0 | 0 | Empty test database |
-| all others | old schema, no `person_sources` table | | | Created before the meet people tables existed |
+| Search | Brief | People | Sources |
+|---|---|---|---|
+| A | Founders of early-stage AI startups, anywhere | 4 | 4 article pages |
+| B | Open source maintainers of Python web frameworks (GitHub path, no Olostep) | 9 | 9 GitHub profiles |
+| C | Engineering leaders at Series A SaaS companies, London | 10 | 1 event page, 9 GitHub profiles |
 
-There is no stored meet people output to measure. Producing some needs one real run, which uses Olostep credits (about 15 per search) and the Gemini free tier. Live use of both is not approved for this work yet.
+Cost: 140 Olostep credits for A and C (70 each), 0 for B, plus one 15 credit key check. About 66 to 90 seconds per search. One of about six Gemini calls failed in each of A and C (the search still finished). Raw results are kept outside git, in `~/inroad-backups/outreach-phase0-runs/`. They are real people's public data, so they are not committed, and the golden set will be anonymised.
 
-**What the sourcing code guarantees** (`inroad-sourcing/app/pipelines/people_search`):
-- Every person comes with at least one source: a page URL, a kind, a dated `seen_at`, and a `quote` of up to 300 characters.
-- For a page, the quote is one sentence copied from the page that contains the person's exact name (`quote_for`, with `name_in_quote` as a gate). Nothing is invented.
-- For GitHub, the quote is the name, the bio and up to three repositories.
+**Strength rubric** (what phase 1 will implement in code):
+- **3, strong:** names a specific piece of work or an item about them (a repository with real following, a named talk, post or episode with its topic).
+- **2, usable:** a specific item exists but only its title or a short bio shows (an interview title, an event title, a bio with a role and an employer).
+- **1, thin:** only a generic bio or a title line ("Software engineer, SaaS builder").
 
-So a fact always exists and is real. What is unknown is how many are **strong**: a team page line such as "Jane Doe, CTO" is true but weak, while a sentence from a talk or an article is strong. Only a real run shows the mix.
+| Search | Strong (3) | Usable (2) | Thin (1) |
+|---|---|---|---|
+| A, AI founders | 0 | 4 | 0 |
+| B, maintainers | 6 | 2 | 1 |
+| C, London leaders | 1 | 3 | 6 |
+| **All 23** | **7 (30%)** | **9 (39%)** | **7 (30%)** |
 
-**Decision needed from you:** approve one real meet people run, limited to 2 searches (about 30 Olostep credits, a few Gemini calls), on a disposable database. Until then the strength rule is written and unit-tested on fixtures, and phase 1 ships a read-only coverage report that can be pointed at any database. The ready gate stays off by default, so nothing is held back before the number is known.
+**So 70% of people have a usable or strong fact, and 30% have a strong one. 30% are thin.**
+
+What the data shows beyond the headline:
+
+1. **Web page quotes are page titles, not content.** In A and C every web result's `quote` is the page title ("<Name> (<Company>): Founder Interview | <site>", "Live Q&A with <Name> (CTO @ <Company>)", "Lessons for early-stage AI founders from <Company> CEO <Name>"). It proves the person did an interview, a podcast or an event, which is a real and checkable hook. It does not say what they said. A draft can honestly say "I saw your interview on X". It cannot discuss what was in it.
+2. **No team page people appeared.** All three searches returned zero companies and zero `company_site` sources. The team-page-first design did not produce anyone for these briefs.
+3. **GitHub quality varies by brief.** For maintainers (B) the bios and repositories are strong. For "engineering leaders in London" (C) the nine GitHub people are mostly junior or generic profiles, one says "Open to Global Opportunities". That is a **fit** problem for the api's scoring step, not a fact strength problem. It means "thin" and "not the right person" must stay separate checks.
+4. **Gemini and Olostep reliability.** Olostep first answered 402 `usage_limit_reached` (the key had no credits), which made all four searches fail quietly with "Web search did not answer this time". A key swap fixed it. The pipeline's note was accurate but easy to miss, so the compose step should surface "research failed" separately from "no strong fact".
+
+**Decisions from the numbers**
+- The ready gate **passes strength 2 or more** (70% today). Strength 1 becomes status `thin`: a draft is still produced but it is marked, lists its source, and is not eligible for automatic sending. The gate therefore ships on, not off.
+- **Raise the facts, not only the gate.** The biggest lever is a longer excerpt from the page than a 300 character title. That is a sourcing change (`PersonSource` would carry a short surrounding passage, within the existing "never invent, quote exactly" rule). It needs your approval and a contract update on both sides, so it is listed as a phase 1 option, not assumed.
+- Automatic sending requires strength 3, or strength 2 with a confirmed role match.
 
 ## 2. Baseline: what today's drafts look like
 
@@ -68,13 +85,15 @@ The values in #134 were not given a source in the pull request, but they agree w
 
 | Item | Owner | Blocks |
 |---|---|---|
-| One real meet people run (2 searches) for the coverage number | You | The ready gate being switched on. Not phase 1 code |
+| Longer page excerpt per person in sourcing (section 1) | You, then the sourcing owner | A stronger writer. Not needed for phase 1 |
 | `inroad-agents` contract: `message_writer` calls the api's compose, plans may end with an outreach hand-off, approval cards in automatic mode | Owner of the dynamic flow in inroad-agents | Phase 2 agents change |
 | Wording of the approval rule for automatic sending | You | Phase 4 |
 | Why the follow-up ceiling moved from 2 to 3 | Talha | Nothing (informational) |
 
 ## 6. Changes to the plan
 
-1. **The eval harness moves from phase 0 to phase 1 and 2.** It needs the checker and the evidence pack to score anything, so building it first would leave dead code. Phase 1 ships the coverage report and the check rules with tests. Phase 2 ships the golden set and the old against new comparison.
-2. **The ready gate ships off by default** until the coverage number exists. Drafts are still written, with the sources listed, and a person with only a weak fact is flagged `thin` instead of held back.
-3. Nothing else changes. The send path, queue, bounce brake and ramp stay untouched.
+1. **The eval harness moves from phase 0 to phases 1 and 2.** It needs the checker and the evidence pack to score anything, so building it first would leave dead code. Phase 1 ships the strength rubric, the coverage report and the check rules, with tests. Phase 2 ships the golden set (anonymised from the three runs above plus synthetic cases) and the old against new comparison.
+2. **The ready gate ships on**, at strength 2 or more, with a `thin` status below it (section 1).
+3. **A research failure is its own status,** separate from "no strong fact".
+4. **New open decision:** keep a longer page excerpt per person in sourcing (section 1, point 1).
+5. Nothing else changes. The send path, queue, bounce brake and ramp stay untouched.
