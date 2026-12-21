@@ -138,10 +138,11 @@ and api copies. The other repos' copies do not repeat the sentence.
 2. The routine covers the job seeker's fresh contacts only, not met people.
 3. Learning is from edits only. Learning from replies and outcomes needs send volume first.
 4. The founder journey still uses its own writer.
-5. The agents side is not built: `message_writer` calling the api, an outreach
-   hand-off tool, approval cards in automatic mode, and the governed
-   `quiet_threads` contract. The contract is written and needs agreeing with the
-   owner of `inroad-agents`.
+5. Agents, partly done (inroad-agents PR 10, depends on the api PR): Ask Inroad's
+   `write_message` now goes through the api for job seeker and meet people goals, so the
+   checks apply. Still on the agents' own prompt: the daily review's follow-ups and
+   founder messages. Not built: an outreach hand-off tool, and approval cards that
+   follow the sending mode. Needs agreeing with the owner of `inroad-agents`.
 6. Sourcing keeps a short page excerpt per person. A longer one would give the
    writer more to use. A separate small change.
 7. The web does not show evidence strength on people lists, and has no batch

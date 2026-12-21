@@ -58,11 +58,17 @@ can never loosen them.
 Settings, Outreach tab: sending mode (`SendingModeOptions`), daily drafting
 (`NightlyRoutine`) and the automatic sending log (`AutoSendLog`).
 
+## Internal routes for inroad-agents
+
+Start a draft run for one person and read it back (`internal_agents.py`), with an optional `angle` of up to 500 characters that is given to the writer as part of the sender's details. Same writer, evidence pack and checker as the app.
+
 ## Not built yet
 
 - Follow-ups are never sent automatically.
 - The routine covers job-seeker fresh contacts only, not met people.
 - Learning is from edits only. Outcome-based learning needs send volume first.
-- The agents contract (`message_writer` calling the api, an outreach hand-off
-  tool) is written down but not built.
+- Agents: only Ask Inroad's `write_message` goes through the api (internal routes
+  `.../outreach/{n}` and `.../outreach/runs/{run_id}`, optional `angle`). The daily
+  review still writes follow-ups and founder messages with the agents prompt, and
+  there is no outreach hand-off tool or mode-aware approval card yet.
 - No evidence strength shown in the people lists, and no batch approve screen.

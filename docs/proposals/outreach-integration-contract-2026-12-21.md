@@ -23,31 +23,28 @@ Without the helpful fields the person is marked `needs_context` and no draft is 
 
 Agent-planned pipelines already end in a saver step (`match_saver`, the founder saver) that writes these rows. They qualify without new code. A plan may also end with an `outreach_handoff` mission (below).
 
-## 2. Optional: improve the facts for a journey
+## 2. Optional: say what the journey's first message is for
 
-Add an `outreach` entry to the journey's `JourneySpec` (`app/journeys/spec.py`):
+Set `outreach` on the journey's `JourneySpec` (`app/journeys/spec.py`) to a `Purpose` (`app/outreach_writer/purpose.py`): an intro line for the writer and the rules for the ask. The built ones are `GENERIC`, `MEET_PEOPLE` and `JOB_SEEKER`. A journey with no `outreach` uses `GENERIC`. Founder leaves it empty and keeps its own writer.
 
-| Field | Meaning |
-|---|---|
-| `facts` | Dotted path to an adapter: stored rows to `Fact` records |
-| `research_kind` | The run kind a routine starts for this journey (one of `run_kinds`). Omit it and routines skip the research step for this journey |
-| `angles` | Default angles and asks for this journey |
-| `channels` | Channels it supports. Default: email and LinkedIn |
+Facts are not adapted per journey. They are built from what the pipeline already saves: `person_sources` quotes and the person's own fields, plus the company dossier when the person has a `company_id` (`app/outreach_evidence/`). Strength is computed in code. A fact with no source is only ever the sender's own reason, and that is never quoted.
 
-A `Fact`: `id`, `text`, `kind` (`role`, `org`, `recent_activity`, `work_sample`, `shared_background`, `company_signal`, `contact_reason`, `sender_story`), `source_url`, `seen_at`, `strength` (1 to 3), `quotable`. Strength is computed in code. A fact with no source URL is not allowed.
+## 3. Calls for inroad-agents (internal routes on inroad-api, per-user capability)
 
-## 3. Calls for inroad-agents (internal tools on inroad-api, per-user capability)
+Built:
 
-| Tool | Does | Saves anything |
+| Route | Does | Saves anything |
 |---|---|---|
-| `compose_outreach(goal_id, person_id, step)` | Returns the message core, rendered channels, `based_on` facts and a status (`ready`, `needs_context`, `needs_edit`) | No |
-| `outreach_handoff(goal_id, limit)` | Drafts for the goal's top people within the user's budget and settings. Returns what was drafted and skipped, with reasons | Drafts only. Never sends |
-| `quiet_threads` (exists) | Will return only threads the follow-up governor allows | No |
+| `POST /internal/v1/users/{u}/goals/{g}/people/{p}/outreach/{n}` with optional `{"angle": "..."}` | Starts the same draft run the app starts (evidence pack, journey writer, checker). Returns the run | Drafts, once the run completes. Never sends |
+| `GET /internal/v1/users/{u}/goals/{g}/people/{p}/outreach/runs/{run_id}` | The run's status, and its drafts when it has completed. A refused draft has `error_code` `draft_not_usable` | No |
+| `quiet_threads` (existing) | Returns only threads the follow-up governor allows | No |
 
-Rules for the agents side:
-- `message_writer` calls `compose_outreach`. It does not carry its own writing prompt once phase 2 lands.
-- Whether a draft needs an approval card depends on the user's **sending mode** (read from settings). In automatic mode the api queue sends and agents only proposes.
-- Agents never sends directly. Sending goes through `send_message` or the queue, which pass the send guard.
+`inroad-agents` uses them in `app/agents/concierge/drafts.py`: Ask Inroad's `write_message` starts a run, polls it and shows the email. Founder goals keep the agents' own writer. Agents never sends directly. Sending goes through `send_message`, which passes the send guard.
+
+Not built:
+- An outreach hand-off tool for a plan to end with drafts for the goal's top people.
+- Follow-ups written through the api. The daily review still writes them with the agents prompt (the list of who is quiet is already governed).
+- Approval cards that depend on the sending mode. A card is shown today whatever the mode.
 
 ## 4. Settings (database, UI). Not env.
 
