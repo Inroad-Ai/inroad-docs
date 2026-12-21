@@ -147,7 +147,7 @@ Automatic is opt-in and carries conditions, so a setting cannot hurt the mailbox
 - Everything lands in an audit log the user can read, with a one-tap pause.
 - A brand-new account stays on approval until the user has approved a handful of drafts themselves (proposed: 5), so a fresh connection never starts by mailing strangers unseen.
 
-**This reverses a written rule.** `CLAUDE.md` (Email section) says "Nothing is sent without the person approving it", and the trust research says no auto-send in beta. Per `CLAUDE.md` a reversal has to be explicit. It needs updating in `inroad-docs/CLAUDE.md`, the copies in `inroad-api`, `inroad-web`, `inroad-sourcing` and `inroad-intelligence`, and `project-overview.md`, with wording such as "nothing is sent unless the person approved it or has turned on automatic sending in settings". I have not edited any of them yet.
+**This reverses a written rule, and the reversal is approved (2026-12-21).** The Email section of `CLAUDE.md` now reads: "Nothing is sent unless the person chose a sending mode that allows it. Manual, where they approve each message, is the default." It is updated in `inroad-docs/CLAUDE.md` and `inroad-api/CLAUDE.md`; the other repos carry no copy of that sentence. Automatic mode itself is not built yet and ships off by default, per user.
 
 ### Follow-ups are decided by a rule, not a number
 
