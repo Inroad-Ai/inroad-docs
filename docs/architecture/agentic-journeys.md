@@ -2,7 +2,7 @@
 
 Current-state reference for how `inroad-agents` works every journey, the live web
 research it can do, and the shared pool that research feeds. Outreach is in
-`outreach.md`; the services and who owns what are in `system-architecture.md`.
+`outreach.md`; the services and who owns what are in `overview.md`.
 
 ## What runs a goal
 

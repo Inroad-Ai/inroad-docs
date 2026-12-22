@@ -1,0 +1,136 @@
+# inroad-web
+
+`inroad-web` is the Next.js frontend. It renders every screen and talks to exactly one backend, `inroad-api`, through a typed client generated from the API's OpenAPI schema. It holds no product logic that the API does not also enforce, and it never calls sourcing, intelligence or agents directly.
+
+## Tech stack
+
+Next.js 15 with the App Router, React 19, TypeScript, Tailwind CSS driven by design tokens, `openapi-fetch` and `openapi-typescript` for the API client, `jose` for token verification, Zod for form schemas, Framer Motion and Recharts for motion and charts, Vitest for unit tests. The package manager is pnpm.
+
+## Route map
+
+Routes are grouped by App Router route groups. The group name does not appear in the URL.
+
+| Group | Routes | Access |
+|---|---|---|
+| `(marketing)` | `/`, `/privacy`, `/terms` | Public |
+| `(auth)` | `/login`, `/signup`, `/check-email`, `/verify-email`, `/forgot-password`, `/reset-password`, `/auth/callback` (Google) | Public |
+| `(onboarding)` | `/onboarding` | Signed in |
+| `(dashboard)` overview | `/overview`, `/overview/welcome` | Signed in and onboarded |
+| `(dashboard)` job search | `/opportunities`, `/research`, `/research/results`, `/companies`, `/companies/[id]`, `/companies/[id]/tailor`, `/companies/pipeline`, `/saved` | Signed in and onboarded |
+| `(dashboard)` people and messages | `/contacts`, `/contacts/[id]`, `/contacts/keep-in-touch`, `/contacts/requests`, `/people`, `/messages`, `/messages/new`, `/messages/review`, `/messages/[personId]` | Signed in and onboarded |
+| `(dashboard)` founder | `/product`, `/product/new`, `/companies/customers/[rank]`, `/companies/competitors` | Signed in and onboarded |
+| `(dashboard)` explore | `/explore`, `/explore/[industry]`, `/explore/[industry]/[problem]`, `/explore/[industry]/primer`, `/explore/[industry]/people`, `/explore/[industry]/moving`, plus top-level `/primer`, `/moving` | Signed in and onboarded |
+| `(dashboard)` account | `/profile`, `/settings`, `/integrations`, `/notifications` | Signed in and onboarded |
+| `(dashboard)` assistant | `/projects`, `/projects/[id]`, `/coach` | Signed in and onboarded |
+
+Which journeys a person can choose is controlled by `lib/features.ts`, which also has switches for areas that should be hidden until their backend exists.
+
+## Auth and session handling
+
+The API issues a short-lived access token and a longer-lived refresh token. The web app stores both as cookies so server code can read the same value without an extra round trip.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant M as middleware.ts (edge)
+    participant L as (dashboard)/layout.tsx
+    participant A as inroad-api
+
+    B->>M: request /overview
+    M->>M: verify access cookie (HS256, JWT_SECRET)
+    alt access token missing or expired
+        M->>A: POST /api/auth/refresh (refresh cookie)
+        A-->>M: new access token
+        M->>M: set cookie on request and response
+    end
+    alt no valid session
+        M-->>B: redirect to /login
+    else valid
+        M->>L: continue
+        L->>L: verify token again
+        L->>A: GET /api/profile (is the user onboarded?)
+        L-->>B: dashboard, or redirect to /onboarding
+    end
+```
+
+Details:
+
+- **Cookies.** `inroad_access_token` and `inroad_refresh_token`. Their lifetimes mirror the API's token lifetimes, and a comment in `lib/auth-native/constants.ts` records that the two must be changed together.
+- **Not HttpOnly.** The tokens are written from browser code, which cannot set an HttpOnly cookie. This is a documented trade-off: HttpOnly storage would mean routing every auth call through a Next.js route handler. Keep this in mind when reasoning about XSS exposure, and note the strict link handling described below.
+- **Verification.** `middleware.ts` and the dashboard layout verify the access token's signature locally with `jose`. This needs the same `JWT_SECRET` as the API, set as a server-only variable that is never exposed to the browser.
+- **Gated prefixes.** `middleware.ts` lists the route prefixes that need a session. Anything else passes through.
+- **Onboarding gate.** The dashboard layout redirects a signed-in user with no profile to `/onboarding`.
+- **Sign-out.** Calls the API's logout route best-effort and clears both cookies regardless.
+
+## Data fetching and state
+
+There is no global data store for server data. Each piece of product data has a small module and a hook.
+
+| Layer | Location | Role |
+|---|---|---|
+| API client | `lib/api-client/` | The only way to reach the backend |
+| Data hooks | `lib/data/`, `lib/data/live/`, `hooks/` | One hook per entity, returning `loading`, `error` or `ready`. Built on `useLive`, which runs a loader with the signed-in token and supports `reload` without clearing the screen |
+| Cache invalidation | `invalidate(prefix)` in `lib/data/use-live.ts` | After a write, reloads every mounted hook whose key starts with the prefix |
+| Domain helpers | `lib/*.ts`, `lib/founder/`, `lib/journeys/`, `lib/ask/`, `lib/projects/` | Pure functions and types for fit, funding, outcomes, safe links, and so on, with unit tests beside them |
+| Local UI state | `lib/workspace/` | Per-user state kept in `localStorage` under a versioned prefix, exposed with `useSyncExternalStore` |
+| Selected goal | `lib/api-client/selected-goal.ts` | Remembers the chosen goal and sends it as an `X-Inroad-Goal` header on every request |
+
+A screen whose backend is not ready shows a `NotOpenYet` placeholder. There is no sample data and no mock mode.
+
+### Long-running work
+
+Three patterns cover work that takes more than a request:
+
+1. **Polling a run.** `lib/run-polling.ts` polls a pipeline run until it is no longer `pending` or `running`, with an interval, an attempt budget and an abort signal. Match runs, outreach draft runs and several journey runs use it.
+2. **Streaming research.** `lib/research-runs.tsx` calls `POST /api/companies/research/stream` and reads the event stream, showing per-source progress. If the API answers with a header that marks the run as resumable and the connection drops, the stream reopens and the API replays progress from the start.
+3. **Streaming chat.** Ask Inroad reads the API's server-sent event relay (`lib/ask/live.ts`) and renders answer text, tool steps, result blocks and approval cards. Only http and https links in streamed items are rendered.
+
+## Typed API client generation
+
+`lib/api-client/schema.d.ts` is generated from the running API's `/openapi.json` and is never edited by hand.
+
+```bash
+cd ../inroad-api && uv run uvicorn app.main:app --port 8000
+cd ../inroad-web && pnpm generate-api-client
+```
+
+`client.ts` is hand-written. It wraps `openapi-fetch`, exposes one function per backend call, defines the shared `ApiError`, and derives most types from `schema.d.ts`. Per-journey call files such as `meet-people.ts` use the same client. If `client.ts` stops type-checking after regeneration, a route's shape changed: fix the call site rather than bypassing the client with a raw `fetch`. `pending-paths.ts` holds hand-written types for routes that shipped before the schema was regenerated and is meant to shrink to nothing after each regeneration.
+
+## Component organisation
+
+```
+components/
+  ui/         design-system primitives (Button, Input, Card, Modal, Tabs, Chip, ...)
+  composed/   feature components built only from ui/ primitives, grouped by feature
+app/          routes, layouts and page-level composition only
+hooks/        shared React hooks
+lib/          client, data hooks, domain logic, types
+styles/       tokens.css and global styles
+```
+
+Rules enforced by convention and review:
+
+- `ui/` is the only layer allowed to reference raw design tokens. `composed/` never hardcodes a colour, spacing value or font size.
+- All tokens live in `styles/tokens.css`. A new value is added there first.
+- Feature folders under `components/composed/` include `dashboard` (shell, company report, pipeline, people, settings, integrations), `journeys` (per-journey screens), `ask` (chat panel), `onboarding`, `career-arc`, `auth`, `landing` and `progress`.
+- Every scraped or user-supplied link goes through `lib/safe-href.ts`, which allows http and https only.
+- Missing data is shown as unknown ("Not researched", "Could not tell"), never as a negative fact. Source-backed facts show their provenance.
+
+See [Design tokens](../../design/tokens.md) and [Code standards](../../engineering/code-standards.md).
+
+## Configuration
+
+| Variable | Scope | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | Browser and server | Base URL of the API. No trailing slash. The API's `ALLOWED_ORIGIN` must include the origin this app runs on |
+| `JWT_SECRET` | Server only | Same signing secret as the API, used only to verify access tokens locally |
+
+## Running and testing
+
+```bash
+pnpm install
+cp .env.example .env.local
+pnpm dev
+```
+
+CI runs `format:check`, `typecheck`, `test` (Vitest, under `lib`, `components` and `scripts`), `lint` and `build`, plus a malware scan. The repository includes deployment config for Vercel and Netlify.
