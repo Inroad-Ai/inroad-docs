@@ -28,6 +28,8 @@ flowchart TB
     governor --> draft
 ```
 
+The Outreach Writer agent (`inroad-agents`) writes through the API's brief and submit routes. The checker is the gate, so an agent cannot save a message that fails it. See [Agents write the messages](#agents-write-the-messages).
+
 ## Packages
 
 | Package or module | Job |
@@ -38,7 +40,7 @@ flowchart TB
 | `services/outreach.py`, `services/outreach_gmail.py`, `services/outreach_scheduling.py` | Draft lifecycle, putting a draft in Gmail or sending it, and scheduled sends. |
 | `services/send_guard.py` | The send-time safety checks. |
 | `services/outreach_batch.py` | Approve several drafts at once, scheduled with spread-out times. |
-| `outreach_auto` | Automatic sending rules and the decision log. |
+| `outreach_auto` | Automatic sending rules and the decision log. A follow-up also needs its own switch (see [Automatic follow-ups](#automatic-follow-ups)). |
 | `outreach_governor` | Pure rules for follow-ups. |
 | `routines` | Optional nightly drafting. |
 | `outreach_learning` | Remembers how the user edits drafts and feeds that back as style. |
@@ -78,6 +80,46 @@ The model returns a structured answer (fact id, what was noticed, the ask, subje
 
 A failed check is sent back to the model with the reason, a limited number of times. If it still fails, the API answers `422 draft_not_usable` and saves nothing. Email and LinkedIn text are rendered from the same core message, so they cannot disagree.
 
+## Agents write the messages
+
+Messages are written by the Outreach Writer agent in `inroad-agents`
+(`app/agents/outreach_writer/`), for every journey and every way in: Ask, plans,
+projects, the daily review, the app's Write button and the nightly routine. The api
+supplies the evidence, the checker, the follow-up governor and the sending rules, as
+tools and limits around it:
+
+- `GET .../people/{p}/outreach/{n}/brief`: the evidence pack, the journey's purpose, the
+  sender's background without name, email or phone, style examples from their edits and
+  earlier messages.
+- `POST .../people/{p}/outreach/{n}/submit` with `fact_id`, `subject`, `message`, `hold`:
+  runs the checker, answers 422 with the reason, or renders email and LinkedIn, saves the
+  draft and applies the sending mode. The sign-off is always the sender's. A sent draft is
+  never overwritten.
+- The checker also covers follow-ups and founder messages to customers agents saved.
+- `hold: true` for anything shown with a Send card, which always waits for the person.
+  Work without a card follows the sending mode.
+- The Write button and the routine hand their draft run to agents; the api's own writer
+  stays as the fallback when agents is off or fails, so drafting never stops.
+
+Start a draft run for one person and read it back (`internal_agents.py`), with an optional
+`angle` of up to 500 characters given to the writer as part of the sender's details.
+
+## Automatic follow-ups
+
+A switch of its own, `user_settings.auto_follow_ups` (default off, shown only in automatic
+mode). A drafted follow-up is scheduled only when the governor, asked again at that moment,
+says it is due; the first-message rules hold (strength 3 evidence, verified or published
+address, no draft warning, 5 hand approvals); and the Gmail thread, read again just before,
+shows no reply or bounce. A thread that cannot be read sends nothing. Every decision,
+including each skip and its reason, goes to `outreach_send_log`. Migration `3d94521afb37`.
+
+## Evidence chips and the batch screen
+
+People lists, meet people and Review items carry an `evidence` badge (`status` of the pack
+and the `strength` of the best quotable fact), computed from one read of their sources and
+companies (`outreach_evidence/badge.py`). Review lets the person tick drafts and approve
+them together through `POST /api/outreach/approve-batch`, with who was left out and why.
+
 ## Approval and sending
 
 Sending mode is a user setting: `manual` (default) or `automatic`.
@@ -86,7 +128,7 @@ Sending mode is a user setting: `manual` (default) or `automatic`.
 
 **Automatic.** A draft is sent without a click only when every rule passes. Otherwise it waits for manual approval. The rules, in general terms:
 
-- it is a first message, never a follow-up;
+- it is a first message, or a follow-up when the person has turned on automatic follow-ups;
 - the evidence is at the strongest level;
 - the address is verified or published, not guessed;
 - the draft has no warnings;
@@ -122,7 +164,7 @@ Other protections:
 
 ## Follow-ups
 
-`outreach_governor.next_step` is a pure function. Its decisions are `draft`, `wait` or `stop`. It stops on a reply or a closed thread, stops on a bounce, waits until a growing gap has passed, and requires a new strong fact for each follow-up, so a follow-up never repeats the first message. A strained mailbox takes a follow-up away from everyone and a paused mailbox stops them all. The user's cadence and the configured maximum are ceilings the governor cannot exceed. Follow-ups are drafted for the user to approve; they are never sent automatically.
+`outreach_governor.next_step` is a pure function. Its decisions are `draft`, `wait` or `stop`. It stops on a reply or a closed thread, stops on a bounce, waits until a growing gap has passed, and requires a new strong fact for each follow-up, so a follow-up never repeats the first message. A strained mailbox takes a follow-up away from everyone and a paused mailbox stops them all. The user's cadence and the configured maximum are ceilings the governor cannot exceed. Follow-ups are drafted for the user to approve. They are sent automatically only when the person has turned on automatic follow-ups (see [Automatic follow-ups](#automatic-follow-ups)).
 
 ## Nightly routine
 
@@ -141,6 +183,7 @@ All stored on `user_settings` and read and written through `/api/settings`:
 | `sending_mode` | `manual` or `automatic` |
 | Follow-up cadence | `light`, `standard` or `aggressive`, bounded by the configured maximum |
 | Routine | Enabled flag, hour, time zone, daily draft limit, last run time |
+| `auto_follow_ups` | Off by default. Lets automatic mode send drafted follow-ups under the same rules |
 
 ## API surface
 
@@ -163,8 +206,6 @@ Agents can start a draft run for a person through the internal routes. That path
 
 ## Known limits
 
-- Follow-ups are never sent automatically.
-- The nightly routine covers fresh job-seeker contacts, not people met through other journeys.
 - Learning is from edits only. It does not yet learn from outcomes.
 - Founder outreach keeps its own writer rather than the shared one.
-- The daily review in agents still writes follow-ups and founder messages with its own prompt. Only Ask Inroad's message tool goes through the API's writer.
+- Reading replies is by Gmail headers only, never bodies.

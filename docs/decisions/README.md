@@ -45,6 +45,7 @@ an accident before changing it.
 | [0012](0012-outreach-safety-model.md) | Outreach safety model | Grounded drafts, user-controlled sending modes, and a deterministic send guard. |
 | [0013](0013-agents-service-plan-execute-critique.md) | Agents: validated plans, waves, critic | Plans are validated against a catalog, executed in dependency waves, and filtered by rules. |
 | [0014](0014-ats-board-ingestion-with-completeness.md) | ATS board ingestion with completeness | Provider adapters plus a conservative verdict on whether a scan can prove a job closed. |
+| [0015](0015-agent-run-journeys.md) | Agent-run journeys | Every journey is worked by agents. Live web research is bounded, and agents write outreach inside the API's checks. |
 
 ## Template
 
