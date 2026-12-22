@@ -2148,3 +2148,17 @@ Decisions, with the detail in `docs/architecture/agentic-journeys.md` and `outre
 - **Meet people is cold outreach for now.** Introductions between users come later.
 - **Merge order:** sourcing, agents, api, web, docs.
 
+- **A goal change re-plans.** Editing what an explore or general goal is about cancels its unfinished
+  plans and starts a new one; a running plan stops before its next round and stores nothing about
+  the old goal. A job search or meet people edit while a search runs keeps that search.
+- **A new job search goal searches once its profile has the required facts** (roles, how and where
+  to work), spending the find-matches allowance. Without them the readiness banner asks first.
+- **Next steps on every journey.** Each run stores its suggested next steps; every goal's home shows
+  them, and pressing one starts a run on that angle. A list that changed since the page loaded is
+  refused.
+- **Ask Inroad reads the live web.** A few searches and page reads per turn, reading only addresses
+  its own search returned. Once outside text reaches the model in a turn, no more searches after a
+  page read, and company research and people lookups are limited to companies from the person's own
+  data. Ask can also add a goal on a new path and pause, resume or finish goals, each with a card.
+- **The api worker's cron hours are UTC**, so `INROAD_AGENTS_DAILY_REVIEW_HOUR_UTC` means UTC on any
+  machine.
