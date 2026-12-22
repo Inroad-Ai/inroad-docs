@@ -23,6 +23,12 @@ Routes are grouped by App Router route groups. The group name does not appear in
 | `(dashboard)` account | `/profile`, `/settings`, `/integrations`, `/notifications` | Signed in and onboarded |
 | `(dashboard)` assistant | `/projects`, `/projects/[id]`, `/coach` | Signed in and onboarded |
 
+### Founder product form
+
+A founder describes the product with one short form, `ProductBasics`: name, one sentence, what kind of product, who buys it, and where the customers are. The same form shows in three places: the last onboarding step when the founder has a website (`StepCheckProduct`, filled from the site read), the last onboarding step without one (`StepProduct`), and the top of `/product`. "Who buys it" is a list of chips picked from ideas or typed by hand, up to 6. The ideas are the site read's own suggestions first, then a fixed list for the product kind (`lib/founder/buyer-suggestions.ts`), so the kind question comes first.
+
+`/product` adds one more card below, `ProductExtras`, with the optional fields: website (and "Read my site again"), price, features, tools buyers use, existing customers, who to leave out, category and description. A site read fills what it found; the rest stays empty for the founder.
+
 Which journeys a person can choose is controlled by `lib/features.ts`, which also has switches for areas that should be hidden until their backend exists.
 
 ## Auth and session handling
