@@ -52,7 +52,7 @@ A goal is what a person is trying to do. Each goal belongs to one journey. A jou
 | Journey key | Purpose | Run kinds |
 |---|---|---|
 | `job_seeker` | Find companies that fit a job search and contact people there | `company_match`, `outreach_draft` |
-| `founder` | Find likely customers for a product and the buyer at each | `founder_customers`, `founder_product_read` |
+| `founder` | Find likely customers for a product and the buyer at each. A new search sends what earlier searches found as `already_found`, and reading a run returns every finished search of the product together (newest first, `found_in` per item, a `searches` summary), so searching again adds to the lists instead of replacing them | `founder_customers`, `founder_product_read` |
 | `explore` | Learn about an industry or area | none of its own (served by the industry and brief routes, which relay to agents) |
 | `meet_people` | Find people worth meeting | `meet_people_find` |
 

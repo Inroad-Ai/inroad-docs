@@ -18,7 +18,7 @@ Routes are grouped by App Router route groups. The group name does not appear in
 | `(dashboard)` overview | `/overview`, `/overview/welcome` | Signed in and onboarded |
 | `(dashboard)` job search | `/opportunities`, `/research`, `/research/results`, `/companies`, `/companies/[id]`, `/companies/[id]/tailor`, `/companies/pipeline`, `/saved` | Signed in and onboarded |
 | `(dashboard)` people and messages | `/contacts`, `/contacts/[id]`, `/contacts/keep-in-touch`, `/contacts/requests`, `/people`, `/messages`, `/messages/new`, `/messages/review`, `/messages/[personId]` | Signed in and onboarded |
-| `(dashboard)` founder | `/product`, `/product/new`, `/companies/customers/[rank]`, `/companies/competitors` | Signed in and onboarded |
+| `(dashboard)` founder | `/product`, `/product/new`, `/companies/customers/[rank]`, `/companies/competitors`, `/companies/investors` | Signed in and onboarded |
 | `(dashboard)` explore | `/explore`, `/explore/[industry]`, `/explore/[industry]/[problem]`, `/explore/[industry]/primer`, `/explore/[industry]/people`, `/explore/[industry]/moving`, plus top-level `/primer`, `/moving` | Signed in and onboarded |
 | `(dashboard)` account | `/profile`, `/settings`, `/integrations`, `/notifications` | Signed in and onboarded |
 | `(dashboard)` assistant | `/projects`, `/projects/[id]`, `/coach` | Signed in and onboarded |
@@ -84,6 +84,14 @@ Three patterns cover work that takes more than a request:
 1. **Polling a run.** `lib/run-polling.ts` polls a pipeline run until it is no longer `pending` or `running`, with an interval, an attempt budget and an abort signal. Match runs, outreach draft runs and several journey runs use it.
 2. **Streaming research.** `lib/research-runs.tsx` calls `POST /api/companies/research/stream` and reads the event stream, showing per-source progress. If the API answers with a header that marks the run as resumable and the connection drops, the stream reopens and the API replays progress from the start.
 3. **Streaming chat.** Ask Inroad reads the API's server-sent event relay (`lib/ask/live.ts`) and renders answer text, tool steps, result blocks and approval cards. Only http and https links in streamed items are rendered.
+
+### Founder investors page
+
+`/companies/investors` (`LiveInvestorsPage`) lists who funded the founder's competitors, from `run.investors` on the founder run. Each investor is a tile with the competitors it backs; each backing shows the round when known, the quoted words that name the investor, and a link to the funding news or the investor's own portfolio page. Investors that back more competitors come first, in the order inroad-sourcing returns them. A run saved before this field existed reads as an empty list, and the page says to search again. The Discover overview links its Investors card here, and the side navigation keeps Discover active, as it does for `/companies/competitors`.
+
+### Founder searches add up
+
+A founder run read from the API holds every finished search of the product together, and `run.searches` lists them, newest first. `SearchGate` keeps the last finished search on screen while a new one runs or after one fails, with a line above it that says so (`shownRun` in `lib/founder/searches.ts`). Leads, People, Competitors and Investors pass `bySearch`: once there are two searches, a Show picker offers all searches or one of them, kept per product in the browser (`useChosenSearch`). Leads also sorts by ready to contact or recently found, and tags the leads the newest search found first as New. Search again says new results join the lists and nothing is removed.
 
 ## Typed API client generation
 
