@@ -101,7 +101,7 @@ Three patterns cover work that takes more than a request:
 
 ### Founder investors page
 
-`/companies/investors` (`LiveInvestorsPage`) lists who funded the founder's competitors, from `run.investors` on the founder run. Each investor is a tile with the competitors it backs; each backing shows the round when known, the quoted words that name the investor, and a link to the funding news or the investor's own portfolio page. Investors that back more competitors come first, in the order inroad-sourcing returns them. A run saved before this field existed reads as an empty list, and the page says to search again. The Discover overview links its Investors card here, and the side navigation keeps Discover active, as it does for `/companies/competitors`.
+`/companies/investors` (`LiveInvestorsPage`) lists who funded the founder's competitors, from `run.investors` on the founder run. Each investor is a tile with the competitors it backs; each backing shows the round when known, the quoted words that name the investor, and a link to the funding news or the investor's own portfolio page. An angel investor (one person, `kind: "angel"`) shows an Angel badge beside the name. Investors that back more competitors come first, in the order inroad-sourcing returns them. A run saved before this field existed reads as an empty list, and the page says to search again. The Discover overview links its Investors card here, and the side navigation keeps Discover active, as it does for `/companies/competitors`.
 
 ### Founder searches add up
 
