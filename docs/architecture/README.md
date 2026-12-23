@@ -29,7 +29,8 @@ Start with the overview, then read the pages for the services you will touch.
    - [services/intelligence.md](services/intelligence.md)
    - [services/agents.md](services/agents.md)
    - [services/admin.md](services/admin.md)
-7. [outreach.md](outreach.md): drafting, scheduling and sending outreach, and the safety rules around it.
+7. [onboarding-intake.md](onboarding-intake.md): the adaptive first screen and how it decides.
+8. [outreach.md](outreach.md): drafting, scheduling and sending outreach, and the safety rules around it.
 
 ## Related documents
 

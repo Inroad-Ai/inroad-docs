@@ -59,7 +59,7 @@ Details:
 - **Not HttpOnly.** The tokens are written from browser code, which cannot set an HttpOnly cookie. This is a documented trade-off: HttpOnly storage would mean routing every auth call through a Next.js route handler. Keep this in mind when reasoning about XSS exposure, and note the strict link handling described below.
 - **Verification.** `middleware.ts` and the dashboard layout verify the access token's signature locally with `jose`. This needs the same `JWT_SECRET` as the API, set as a server-only variable that is never exposed to the browser.
 - **Gated prefixes.** `middleware.ts` lists the route prefixes that need a session. Anything else passes through.
-- **Onboarding gate.** The dashboard layout redirects a signed-in user with no profile to `/onboarding`.
+- **Onboarding gate.** The dashboard layout redirects a signed-in user with no profile to `/onboarding`. Step 2 is the intake conversation (`StepIntake`), which falls back to two fixed questions. See [../onboarding-intake.md](../onboarding-intake.md).
 - **Sign-out.** Calls the API's logout route best-effort and clears both cookies regardless.
 
 ## Data fetching and state
