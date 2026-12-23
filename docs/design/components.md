@@ -89,6 +89,8 @@ Every interactive component handles the states below. If you build a new one, co
 | `Card` | The soft elevated surface. | `variant` (default, nested, interactive), `padding`, `as` |
 | `Checkbox` | Native checkbox in the ink colour. | Native props. Always pass a label. |
 | `Chip` | Pill button, filled when chosen, dashed when it offers to add. | `selected`, `dashed` |
+| `ChipRemove` | Small round x button that sits after a `Chip` to take it away. | `label` (the accessible name, like "Remove Law firms"), `onClick` |
+| `Combobox` | Text field with a list of ideas that opens right under it and filters as you type. Arrow keys move, Enter picks, Escape closes. Typed text is always kept, so an idea is never required. With `onPick` it adds instead of filling: a picked idea, or the typed text on Enter, goes to `onPick` and the field clears. | `id`, `value`, `options`, `onChange`, `onPick`, `placeholder`, `invalid` |
 | `CompanyLogo` | Company logo with a monogram fallback if the image fails. | `logoUrl`, `seed`, `size` |
 | `DataField` | One read-only label and value pair, inside a `<dl>`. | `label`, children |
 | `Drawer` | Edge-pinned panel; closes on Escape or backdrop click; locks body scroll; restores focus. | `open`, `onClose`, `label`, `side`, `wide` |
