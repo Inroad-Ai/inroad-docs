@@ -68,7 +68,7 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 |---|---|---|
 | Health | `/health` | Liveness (no auth) |
 | Auth | `/api/auth` | Signup, verify email, resend, login, Google start and callback, current user, change password, forgot and reset password, refresh, logout |
-| Onboarding | `/api/onboarding` | Draft of facts found about a new user, free-text understanding, lookup retry and link, completion |
+| Onboarding | `/api/onboarding` | Draft of facts found about a new user, the intake conversation turn, free-text understanding, lookup retry and link, completion |
 | Profile and resume | `/api/profile`, `/api/resume`, `/api/career-arc` | Profile read and write, resume parse, career-arc parse run and document |
 | Goals | `/api/goals` | Create, list, order, update, pause, resume, finish, delete, start a run, read the latest or a specific run |
 | Companies | `/api/companies` | List, overview, insights, recently funded, detail, stage, primary contact, ratings, research stream and status, contact search |
