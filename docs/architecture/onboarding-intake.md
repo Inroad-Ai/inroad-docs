@@ -18,7 +18,9 @@ answer -> inroad-web -> POST /api/onboarding/intake/turn (inroad-api)
         question to ask  <-+->  ending: confident, assumed or options
 ```
 
-`inroad-api` keeps the card on the person's onboarding draft. `inroad-agents` stores nothing. The browser never sees the quotes, only each value and how it is known.
+`inroad-api` keeps the card and the person's answers on their onboarding draft, so a reload or a step back picks the conversation up where it was. `inroad-agents` stores nothing. The browser never sees the quotes, only each value and how it is known.
+
+A finished conversation can be rewritten. The web shows everything the person wrote in one box, and sends the edited text with `restart: true`. The API drops the stored card and ending and reads the new text as a first message. If nothing changed, the web keeps the ending it has and makes no call.
 
 ## The profile card
 
@@ -41,7 +43,7 @@ Each filled slot has a value and a basis:
 | `likely` | One source with a strict identity match, such as a GitHub account matched by email |
 | `guess` | Inferred. Never used to skip a question |
 
-A model may fill a slot only with a quote that appears in the person's newest answer, ignoring case and spacing. Code drops any update whose quote is missing. When the person has not said what they do, a role or employer from the lookup with basis `likely` or `verified` stands in for `situation`.
+A model may fill a slot only with a quote that appears in the person's newest answer as whole words, ignoring case and spacing. Text in scripts that do not put spaces between words, such as Chinese, Japanese, Thai and Khmer, is matched character by character. Korean is too, because particles attach to words. Code drops any update whose quote is missing. When the person has not said what they do, one job title (their role, or else the latest title on their resume) and their employer stand in for `situation`, if the lookup's basis is `likely` or `verified`.
 
 ## What code decides
 
@@ -49,8 +51,8 @@ A model may fill a slot only with a quote that appears in the person's newest an
 |---|---|
 | Ready | `situation`, `goal` and `field` are filled with basis `told`, `verified` or `likely` |
 | Question limit | 4 questions. The opening message does not count |
-| Which question | The model's, when it asks about an open slot not asked before, is at most 140 characters, contains a question mark, has at most 4 choices of 40 characters or fewer, and mentions no banned topic. Otherwise a plain template question for the first open slot |
-| Banned topics | Age, health, religion, family, nationality, ethnicity, politics and similar personal traits are never asked |
+| Which question | The model's, when it asks about an open slot not asked before, is at most 140 characters, contains a question mark, has at most 6 choices of 40 characters or fewer, and mentions no banned topic. Otherwise a plain template question for the first open slot |
+| Banned topics | Age, health, religion, family, nationality, ethnicity, politics and similar personal traits are never asked. Words that also name an industry, such as health tech or family business, are blocked only when the question is about the person |
 | Ending | `confident` when the card is ready and the path confidence is high. `assumed` when the path confidence is medium, or the card is incomplete after the last question. `options` when the input is unclear or the confidence is low: two or three paths, each with a reason, and no default |
 
 The path is one of `job_seeker`, `founder`, `explore`, `meet_people` or `general` (with a short label). The model proposes it, and the person can pick another.
@@ -63,15 +65,19 @@ Intake uses its own Gemini key and model, set in `inroad-agents` (`INTAKE_GEMINI
 
 | Limit | Setting | Default |
 |---|---|---|
-| Conversations per person per 24 hours | `INROAD_INTAKE_SESSIONS_PER_DAY` | 3 |
+| Conversations started per person per 24 hours | `INROAD_INTAKE_SESSIONS_PER_DAY` | 3 |
 | Model calls per conversation | `INROAD_INTAKE_MAX_TURNS_PER_SESSION` | 8 |
 | Turns per person per hour | policy `ONBOARDING_INTAKE_PER_USER` | 30 |
 
-The route always answers 200 once the request is valid. `fallback: true` means the web shows the two fixed questions. It is set when the flag `INROAD_INTAKE_ENABLED` is off, there is no draft, a limit is reached, or agents is unavailable or returns an error. A finished conversation returns its stored ending without a model call.
+The route always answers 200 once the request is valid. `fallback: true` means the web shows the two fixed questions. It is set when the flag `INROAD_INTAKE_ENABLED` is off, there is no draft, a limit is reached, or agents is unavailable or returns an error. A finished conversation returns its stored ending without a model call, unless the request says `restart`.
+
+A conversation is counted against the daily limit once, when its first turn starts. Retrying after a failure, or restarting with edited text, does not count again. Restarted turns do count toward the calls per conversation and per hour.
 
 ## Data kept
 
-The card, the pending question and the ending live on `onboarding_drafts` and are deleted with the draft. Answers, cards and quotes are not logged. Only the facts the lookup found (labels, values and basis) go to agents, never links or contact details.
+The answers, the card, the pending question and the ending live on `onboarding_drafts` and are deleted with the draft. Answers, cards and quotes are not logged.
+
+Each turn sends agents the card, the new answer, the pending question and a short list of facts with their basis: role, company and location from the draft, plus the latest job title and up to eight skills from the resume. Links and contact details are never sent.
 
 ## Where the code is
 
