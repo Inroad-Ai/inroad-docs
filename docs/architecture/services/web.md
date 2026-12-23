@@ -23,6 +23,20 @@ Routes are grouped by App Router route groups. The group name does not appear in
 | `(dashboard)` account | `/profile`, `/settings`, `/integrations`, `/notifications` | Signed in and onboarded |
 | `(dashboard)` assistant | `/projects`, `/projects/[id]`, `/coach` | Signed in and onboarded |
 
+### Founder product form
+
+A founder describes the product with one short form, `ProductBasics`: name, one sentence, what kind of product, who buys it, and where the customers are. The same form shows in three places: the last onboarding step when the founder has a website (`StepCheckProduct`, filled from the site read), the last onboarding step without one (`StepProduct`), and the top of `/product`. "Who buys it" is a list of chips picked from ideas or typed by hand, up to 6. The ideas are the site read's own suggestions first, then a fixed list for the product kind (`lib/founder/buyer-suggestions.ts`), so the kind question comes first.
+
+`/product` adds one more card below, `ProductExtras`, with the optional fields: website (and "Read my site again"), price, features, tools buyers use, existing customers, who to leave out, category and description. A site read fills what it found; the rest stays empty for the founder.
+
+### Founder leads page
+
+The founder's list of customers from a search is called Leads (`/companies`, nav label in `lib/journeys/config.ts`). Each lead gets a contact state from `lib/founder/leads.ts`: Ready (a checked email, a contact form, a join or profile page, or a phone number), Email unsure (only an unchecked email), or No contact yet. Leads that can be contacted come first, then rank order. One row of chips filters the list by contact state; message filters belong on Messages, not here. A lead with a started message shows the message status instead of the contact state.
+
+Each row is short: company and kind, the named buyer, the status, and an Open button that goes to the full lead page. Clicking a row opens `LeadPanel` beside the list, not over it, so the list keeps scrolling. While the panel is open the table drops the buyer column and shows the status under the name. The panel has a close button (Escape also closes it), "Write a message", "Open full page", and the why, proof and ways to reach the lead. On narrow screens the panel sits above the list. "Write a message" stays on every lead, because a founder can write through a contact form or copy the message too.
+
+People (`/contacts`) lists every named buyer from the latest search in a table: the person and title, their company (linking to the lead page), the best way to reach them (a saved email first, then the best found route), and a "Write a message" button. People with a way to reach them come first.
+
 Which journeys a person can choose is controlled by `lib/features.ts`, which also has switches for areas that should be hidden until their backend exists.
 
 ## Auth and session handling
