@@ -31,7 +31,7 @@ A founder describes the product with one short form, `ProductBasics`: name, one 
 
 ### Founder leads page
 
-The founder's list of customers from a search is called Leads (`/companies`, nav label in `lib/journeys/config.ts`). Each lead gets a contact state from `lib/founder/leads.ts`: Ready (a checked email, a contact form, a join or profile page, or a phone number), Email unsure (only an unchecked email), or No contact yet. Leads that can be contacted come first, then rank order. One row of chips filters the list by contact state; message filters belong on Messages, not here. A lead with a started message shows the message status instead of the contact state.
+The founder's list of customers from a search is called Leads (`/companies`, nav label in `lib/journeys/config.ts`). Each lead gets a contact state from `lib/founder/leads.ts`: Ready (a checked email, a contact form, a join or profile page, or a phone number), Email unsure (only an unchecked email), or No contact yet. Leads that can be contacted come first, then rank order. A lead with a started message shows the message status instead of the contact state. One row of chips filters the list by what the Status column shows (`leadBucket`): Ready, Email unsure and No contact yet for leads with no message, then Draft, Sent and Replied once any lead has one. The counts add up to the total.
 
 Each row is short: company and kind, the named buyer, the status, and an Open button that goes to the full lead page. Clicking a row opens `LeadPanel` beside the list, not over it, so the list keeps scrolling. While the panel is open the table drops the buyer column and shows the status under the name. The panel has a close button (Escape also closes it), "Write a message", "Open full page", and the why, proof and ways to reach the lead. On narrow screens the panel sits above the list. "Write a message" stays on every lead, because a founder can write through a contact form or copy the message too.
 
@@ -98,6 +98,12 @@ Three patterns cover work that takes more than a request:
 1. **Polling a run.** `lib/run-polling.ts` polls a pipeline run until it is no longer `pending` or `running`, with an interval, an attempt budget and an abort signal. Match runs, outreach draft runs and several journey runs use it.
 2. **Streaming research.** `lib/research-runs.tsx` calls `POST /api/companies/research/stream` and reads the event stream, showing per-source progress. If the API answers with a header that marks the run as resumable and the connection drops, the stream reopens and the API replays progress from the start.
 3. **Streaming chat.** Ask Inroad reads the API's server-sent event relay (`lib/ask/live.ts`) and renders answer text, tool steps, result blocks and approval cards. Only http and https links in streamed items are rendered.
+
+### Founder reach-out
+
+The write drawer and thread for a founder's customer (`FounderDraftEditor`) have three parts. `ReachTo` says who the message goes to: the buyer and company, the email address with its trust badge and a Change link, or a box to type one and "Find their email" (`POST /api/people/{id}/enrich`, which needs a connected Apollo, Hunter or Prospeo; without one it links to Connections). It also says whether Gmail is connected. Below the message, `ReachActions` shows one main button picked by `mainAction` in `lib/founder/outreach.ts`: Send email when there is an address and Gmail, Connect Gmail to send when Gmail is missing, or copy the message and open the contact page when there is no address. Send asks once in `SendConfirm`, with the bounce warning for an unchecked address in the same step. Gmail drafts, Send later, Open in my email app, Save draft and Write it again sit below as smaller buttons.
+
+Once sent, `SentCard` shows when and to whom, links to the Gmail thread (`gmail_thread_id` on the founder contact), and says that replies and bounces are checked every 30 minutes. `FollowUps` writes the next follow-up, which goes in the same Gmail thread, until the contact replies. The "How did it go?" outcome buttons show only once a message was sent. On `/messages`, `FounderMessagesList` has its own tabs (All, Not started, Drafts, Scheduled, Sent, Replied, with counts) and a search by company, person or subject (`filterContacts`); the older tabs show only when there are other messages.
 
 ### Founder investors page
 
