@@ -18,10 +18,24 @@ Routes are grouped by App Router route groups. The group name does not appear in
 | `(dashboard)` overview | `/overview`, `/overview/welcome` | Signed in and onboarded |
 | `(dashboard)` job search | `/opportunities`, `/research`, `/research/results`, `/companies`, `/companies/[id]`, `/companies/[id]/tailor`, `/companies/pipeline`, `/saved` | Signed in and onboarded |
 | `(dashboard)` people and messages | `/contacts`, `/contacts/[id]`, `/contacts/keep-in-touch`, `/contacts/requests`, `/people`, `/messages`, `/messages/new`, `/messages/review`, `/messages/[personId]` | Signed in and onboarded |
-| `(dashboard)` founder | `/product`, `/product/new`, `/companies/customers/[rank]`, `/companies/competitors` | Signed in and onboarded |
+| `(dashboard)` founder | `/product`, `/product/new`, `/companies/customers/[rank]`, `/companies/competitors`, `/companies/investors` | Signed in and onboarded |
 | `(dashboard)` explore | `/explore`, `/explore/[industry]`, `/explore/[industry]/[problem]`, `/explore/[industry]/primer`, `/explore/[industry]/people`, `/explore/[industry]/moving`, plus top-level `/primer`, `/moving` | Signed in and onboarded |
 | `(dashboard)` account | `/profile`, `/settings`, `/integrations`, `/notifications` | Signed in and onboarded |
 | `(dashboard)` assistant | `/projects`, `/projects/[id]`, `/coach` | Signed in and onboarded |
+
+### Founder product form
+
+A founder describes the product with one short form, `ProductBasics`: name, one sentence, what kind of product, who buys it, and where the customers are. The same form shows in three places: the last onboarding step when the founder has a website (`StepCheckProduct`, filled from the site read), the last onboarding step without one (`StepProduct`), and the top of `/product`. "Who buys it" is a list of chips picked from ideas or typed by hand, up to 6. The ideas are the site read's own suggestions first, then a fixed list for the product kind (`lib/founder/buyer-suggestions.ts`), so the kind question comes first.
+
+`/product` adds one more card below, `ProductExtras`, with the optional fields: website (and "Read my site again"), price, features, tools buyers use, existing customers, who to leave out, category and description. A site read fills what it found; the rest stays empty for the founder.
+
+### Founder leads page
+
+The founder's list of customers from a search is called Leads (`/companies`, nav label in `lib/journeys/config.ts`). Each lead gets a contact state from `lib/founder/leads.ts`: Ready (a checked email, a contact form, a join or profile page, or a phone number), Email unsure (only an unchecked email), or No contact yet. Leads that can be contacted come first, then rank order. A lead with a started message shows the message status instead of the contact state. One row of chips filters the list by what the Status column shows (`leadBucket`): Ready, Email unsure and No contact yet for leads with no message, then Draft, Sent and Replied once any lead has one. The counts add up to the total.
+
+Each row is short: company and kind, the named buyer, the status, and an Open button that goes to the full lead page. Clicking a row opens `LeadPanel` beside the list, not over it, so the list keeps scrolling. While the panel is open the table drops the buyer column and shows the status under the name. The panel has a close button (Escape also closes it), "Write a message", "Open full page", and the why, proof and ways to reach the lead. On narrow screens the panel sits above the list. "Write a message" stays on every lead, because a founder can write through a contact form or copy the message too.
+
+People (`/contacts`) lists every named buyer from the latest search in a table: the person and title, their company (linking to the lead page), the best way to reach them (a saved email first, then the best found route), and a "Write a message" button. People with a way to reach them come first.
 
 Which journeys a person can choose is controlled by `lib/features.ts`, which also has switches for areas that should be hidden until their backend exists.
 
@@ -84,6 +98,20 @@ Three patterns cover work that takes more than a request:
 1. **Polling a run.** `lib/run-polling.ts` polls a pipeline run until it is no longer `pending` or `running`, with an interval, an attempt budget and an abort signal. Match runs, outreach draft runs and several journey runs use it.
 2. **Streaming research.** `lib/research-runs.tsx` calls `POST /api/companies/research/stream` and reads the event stream, showing per-source progress. If the API answers with a header that marks the run as resumable and the connection drops, the stream reopens and the API replays progress from the start.
 3. **Streaming chat.** Ask Inroad reads the API's server-sent event relay (`lib/ask/live.ts`) and renders answer text, tool steps, result blocks and approval cards. Only http and https links in streamed items are rendered.
+
+### Founder reach-out
+
+The write drawer and thread for a founder's customer (`FounderDraftEditor`) have three parts. `ReachTo` says who the message goes to: the buyer and company, the email address with its trust badge and a Change link, or a box to type one and "Find their email" (`POST /api/people/{id}/enrich`, which needs a connected Apollo, Hunter or Prospeo; without one it links to Connections). It also says whether Gmail is connected. Below the message, `ReachActions` shows one main button picked by `mainAction` in `lib/founder/outreach.ts`: Send email when there is an address and Gmail, Connect Gmail to send when Gmail is missing, or copy the message and open the contact page when there is no address. Send asks once in `SendConfirm`, with the bounce warning for an unchecked address in the same step. Gmail drafts, Send later, Open in my email app, Save draft and Write it again sit below as smaller buttons.
+
+Once sent, `SentCard` shows when and to whom, links to the Gmail thread (`gmail_thread_id` on the founder contact), and says that replies and bounces are checked every 30 minutes. `FollowUps` writes the next follow-up, which goes in the same Gmail thread, until the contact replies. The "How did it go?" outcome buttons show only once a message was sent. On `/messages`, `FounderMessagesList` has its own tabs (All, Not started, Drafts, Scheduled, Sent, Replied, with counts) and a search by company, person or subject (`filterContacts`); the older tabs show only when there are other messages.
+
+### Founder investors page
+
+`/companies/investors` (`LiveInvestorsPage`) lists who funded the founder's competitors, from `run.investors` on the founder run. Each investor is a tile with the competitors it backs; each backing shows the round when known, the quoted words that name the investor, and a link to the funding news or the investor's own portfolio page. An angel investor (one person, `kind: "angel"`) shows an Angel badge beside the name. Investors that back more competitors come first, in the order inroad-sourcing returns them. A run saved before this field existed reads as an empty list, and the page says to search again. The Discover overview links its Investors card here, and the side navigation keeps Discover active, as it does for `/companies/competitors`.
+
+### Founder searches add up
+
+A founder run read from the API holds every finished search of the product together, and `run.searches` lists them, newest first. `SearchGate` keeps the last finished search on screen while a new one runs or after one fails, with a line above it that says so (`shownRun` in `lib/founder/searches.ts`). Leads, People, Competitors and Investors pass `bySearch`: once there are two searches, a Show picker offers all searches or one of them, kept per product in the browser (`useChosenSearch`). Leads also sorts by ready to contact or recently found, and tags the leads the newest search found first as New. Search again says new results join the lists and nothing is removed.
 
 ## Typed API client generation
 

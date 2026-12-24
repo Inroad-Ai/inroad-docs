@@ -225,7 +225,7 @@ A cron job projects postings and signals into the table in resumable batches and
 
 Two product pipelines live beside the research code. Each has its own folder, steps, limits and README under `app/pipelines/`.
 
-- **Founder customers:** given a product brief, plans search terms, finds competitors, then candidate customers (companies, local places, communities), reads their sites, and keeps those that fit. Local places come from an open map dataset read with DuckDB.
+- **Founder customers:** given a product brief, plans search terms, finds competitors and who funded them, then candidate customers (companies, local places, communities), reads their sites, and keeps those that fit. Local places come from an open map dataset read with DuckDB. Investors come from one funding news search per top competitor (an investor is kept only when the result names it word for word, under its full name as the news writes it; banks in a loan or credit facility are lenders and are dropped; one person investing is marked `kind: "angel"`) and from the investor portfolio lists this service already collects. The brief may carry `already_found` (websites and names the founder already has from earlier searches); the one-list step removes those, so a new search spends its places on new customers.
 - **People search:** described above.
 
 Both are off by default and refuse requests that carry personal identifiers.
