@@ -44,7 +44,7 @@ A **goal** is one pipeline a user is running, such as "Job search". Each goal ha
 | Job seeker | A role at a company that fits | Matches companies and open roles to the profile, researches companies, finds contacts, drafts outreach, tracks stages, tailors a resume to a company. |
 | Founder | Customers for a product | The founder describes a product. Inroad reads the product's site, finds companies that could buy it, finds people there and drafts messages. |
 | Meet people | Conversations with specific kinds of people | Finds people matching a description and drafts a first message for each. |
-| Explore | Learn about an industry | Records what the person wants to explore and shows companies for it. Search runs are not built for this journey yet. |
+| Explore | Learn about an industry | Shows one shared page per industry, refreshed daily: companies, problems, people, recent news and a primer. A person can ask for any industry, and a new one is built for them. See [Industry Explore](../architecture/industry-explore.md). |
 
 Matching for a goal can run on demand, and an opt-in opportunity feed adds notifications for new public hiring posts and company news that fit.
 
@@ -61,14 +61,14 @@ This is a summary. [Features](features.md) has the detail.
 - Outreach drafting with an evidence check, a review queue, scheduling, sending through the user's Gmail, reply and bounce detection, and follow-up suggestions.
 - Connectors: Gmail, Apollo, Hunter, Prospeo, and the user's own key for the language model.
 - Stage boards for companies and people, a daily "Today" view, and notifications.
+- Explore: shared industry pages rebuilt daily, asking for any industry, and saved and followed items at `/saved`.
 - Ask Inroad, a chat assistant that can look things up and propose actions, and a Projects area for work the user asks agents to do (both run in `inroad-agents`).
 
 ## What is not built
 
 - The Coach page is a design with sample values and no backend.
-- Several routes (Saved, People under Explore, Primer, Moving, Requests, Keep in touch) render a "not open yet" screen.
+- Several routes (the top-level People, Primer and Moving, Requests, Keep in touch) render a "not open yet" screen.
 - The admin panel is an early-stage repository with no running app on its main branch.
-- Search runs for the Explore journey.
 - Automatic sending of follow-ups.
 
 ## How the system is split

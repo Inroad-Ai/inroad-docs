@@ -55,6 +55,7 @@ In the API, `JWT_SECRET` (signs user access tokens) and `FERNET_KEY` (encrypts s
 | `INROAD_INTAKE_ENABLED` | off | The adaptive first screen. Off: onboarding shows its two fixed questions. See [onboarding-intake.md](onboarding-intake.md) |
 | `INROAD_SEND_TRUST_GATE_ENABLED` | on | Refuse guessed and bounced addresses at send time |
 | `INROAD_RATE_LIMIT_ENABLED` | on | Request limits on auth and paid routes |
+| `INROAD_EXPLORE_COPY_ENABLED` | off | Copy the Explore industries sourcing publishes. See [industry-explore.md](industry-explore.md) |
 
 User-level switches live in the database, not the environment: sending mode (manual or automatic), the nightly routine, and which LLM provider a user's drafts use. They are changed through `/api/settings`.
 
@@ -67,6 +68,7 @@ All default to off unless noted. Each gates outbound requests or writes.
 | `COMPANY_DISCOVERY_ENABLED` | Open-web company discovery for matching |
 | `CUSTOMER_SEARCH_ENABLED`, `CUSTOMER_SEARCH_PLACES_ENABLED` | Founder customer search, and local places data for it |
 | `PEOPLE_SEARCH_ENABLED` | Meet-people search |
+| `INDUSTRY_EXPLORE_ENABLED` | Industry Explore requests, seeds and daily refreshes. See [industry-explore.md](industry-explore.md) |
 | `PEOPLE_COLLECTION_ENABLED`, `PEOPLE_PROVIDER_FIRST_PARTY_ENABLED`, `PEOPLE_READ_ENABLED` | Collecting and reading public people from company pages |
 | `SIGNAL_COLLECTION_ENABLED`, `SIGNAL_PROVIDER_FIRST_PARTY_ENABLED`, `SIGNAL_PROVIDER_GDELT_ENABLED` | Company signal collection and which providers it may use |
 | `OLOSTEP_COLLECTION_ENABLED` | Optional rendered fetches and site-restricted searches that fill gaps in first-party crawling |
@@ -101,7 +103,8 @@ Numeric limits are settings, not hard-coded, so deployments can tune them. They 
 
 | Group | Where | Examples of what is capped |
 |---|---|---|
-| Request limits | API | Auth attempts per IP and per email, paid actions per user |
+| Request limits | API | Auth attempts per IP and per email, paid actions per user, Explore questions and industry requests per user |
+| Explore | API, sourcing | New industries per person and per day, saved items per person. See [industry-explore.md](industry-explore.md) |
 | Sending safety | API | Sends per rolling day, ramp for new senders, minimum gap, bounce pause, follow-ups, contact window |
 | Concurrency | API | Active goals and in-flight runs per user, match research concurrency |
 | Provider budgets | API, sourcing | Monthly enrichment lookups per user, calls per run and per day to the search provider, circuit breaker on repeated failures |
