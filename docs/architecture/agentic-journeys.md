@@ -47,6 +47,7 @@ goal added, button, Ask, daily review, a pressed next step
   then with one web search. A company whose site is not found stays as a fact.
 - **A founder's goal gets customers only.** The session says what each company is to
   the product: customer, competitor or other. Anything but a customer stays as a fact.
+  A general goal works the same way with `wanted` and `other`.
 
 ## Where a session's findings go
 
@@ -65,10 +66,34 @@ it came from.
 The Journey Recommender (`POST /v1/journey-recommendation`) answers one of the four
 journeys, or `general` with a short `label` for a goal that fits none ("Freelance
 clients"), plus what the person already said (`details`: who, where, industry,
-roles). `inroad-api` has a fifth journey, `general` (`app/journeys/general/`): no
-search of its own, the generic outreach purpose. Explore and general goals start an
-agents plan when made. The web page for them is `/goal`: live steps, what was found,
+roles). `inroad-api` has a fifth journey, `general` (`app/journeys/general/`), with the
+generic outreach purpose. Explore and general goals start an agents plan when made. The
+web page for them is `/goal`: live steps, messages waiting for a yes, what was found,
 next steps to press, and "Research again".
+
+A general goal gets a pipeline of its own (`app/planner/journey.py`). One model call says
+what the goal needs, and code builds the plan:
+
+| The model says | The plan gets |
+|---|---|
+| up to two kinds of company | `company_scout` for each, `fit_judge`, `match_saver` |
+| who the person should write to | `people_search`, then `outreach_handoff` |
+| up to four objectives | a `research_session` for each |
+| what a good result is | the goal the sessions judge against: a company marked `other` stays as a fact |
+
+- **Goals we do not serve** are listed in `app/journeys/limits.py`, each with the words
+  shown. They get research sessions and nothing else: no company or people search, no messages. A private person or a
+  harmful goal gets no plan. Each is logged as `journey.unserved` with the kind of help.
+- **The people search** opens a meet people run with the words the plan wrote
+  (`meet-people/runs` takes `who`, `why` and `where` in its body on a general goal). The
+  people are listed by `GET /api/goals/{id}/meet-people/people`, as on a meet people goal.
+- **Messages always wait** on a general goal, first messages and follow-ups, whatever the
+  sending mode (`always_ask` in the journey's spec).
+- **A later run looks elsewhere.** Company kinds already searched are left out unless the
+  person asks for something themselves.
+- **A failed model call** runs the default plan: research in the goal's own words.
+
+The reasons are in [ADR 0018](../decisions/0018-pipelines-for-goals-of-their-own-kind.md).
 
 ## Next steps
 

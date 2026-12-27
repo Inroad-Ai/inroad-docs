@@ -59,6 +59,8 @@ A validator is the single gate a model-written plan passes before anything runs.
 
 If the planner has no model key, the model errors, or the plan is invalid, the default plan for the journey runs unchanged. A model outage never stops a goal.
 
+A `general` goal has no journey pipeline to adjust. There the model describes what the goal needs and code builds the plan from the same catalogue (`app/planner/journey.py`). `app/journeys/limits.py` lists what Inroad does not do. See [agentic-journeys.md](../agentic-journeys.md#journeys-decided-at-runtime).
+
 Default plans ("playbooks") live in `app/journeys/playbooks.py`. A new journey is a new function there.
 
 ### Sub-agents
@@ -160,8 +162,9 @@ All tables are in the `agents` schema and managed by Alembic. Every table holdin
 `evals/` contains:
 
 - `failures/`: fixed cases taken from failures people saw, run with the real model over frozen pages and a frozen workspace, so they spend no search credit. `uv run python -m evals.failures.run` runs the research, Ask and customer cases, and `--actions` runs the ones where Ask is told to do something. Each case runs three times by default, and the report gives the reason for every miss.
-- `intake/`: invented people through the onboarding conversation.
-
+  The report ends with a total per journey.
+- `journeys/`: invented people whose goals fit none of the four journeys. Each goal is planned for real, and some are run on frozen pages. `uv run python -m evals.journeys.run` checks that each gets the right people, companies and research, or the right refusal.
+- `intake/`: invented people through the onboarding conversation, with goals that fit none of the four journeys among them.
 - `run_planner.py` and `people.json`: a harness that runs the planner against a fixed set of sample people.
 - `live/scenarios.py`: end-to-end scenarios that create users, a profile and a goal, then drive Ask Inroad turns and a goal run through the whole stack against a real model. Reports are written to `evals/reports/`.
 
