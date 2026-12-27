@@ -175,7 +175,7 @@ Web: `/companies/[id]/tailor`. API: `/api/companies/{company_id}/tailor`.
 
 Both run in `inroad-agents`. The person's token is checked in `inroad-api`, and the agent service receives a capability limited to that user.
 
-- **Ask Inroad** is a chat panel. It has a fixed tool list. It can read the person's pipeline and research, and write messages. Anything that changes data is only proposed, and the person approves it on an approval card. It streams its steps live.
+- **Ask Inroad** is a chat panel. It has a fixed tool list. It can read the person's pipeline and research, search the web when Inroad's own data has no answer, and write messages. Told to, it moves companies and people between stages, rates them, adds notes, handles Today, saves companies, stops a scheduled email or sends a message waiting in Review. "This" means the company or person whose page is open. Anything that changes data is only proposed, and the person approves it on an approval card. It streams its steps live.
 - **Projects** are pieces of work the person asks for. An agent plans them as missions (for example find roles, find companies, judge fit, save matches), shows a preview, and runs after approval. A project can be paused and resumed.
 
 Agents include a role scout, company scout, fit judge, match saver, message writer, resume tailor, customer scout, market mapper, industry mapper, journey recommender and concierge.

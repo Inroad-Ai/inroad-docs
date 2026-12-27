@@ -34,9 +34,19 @@ goal added, button, Ask, daily review, a pressed next step
   and 12 in all, 20 web searches, 40 page reads, 25 minutes. Each provider also has
   a daily cap in sourcing.
 - **Grounding is code, not the model.** A finding is kept only when the session read
-  its page, its quote is on that page, and, for a person, the quote names them. A
-  session reads only the exact addresses its own search returned, sees only the
-  search-relevant profile fields, and never sends anything.
+  its page, its quote is on that page, and, for a person, the quote names them. Every
+  dropped finding is counted with its reason. A session reads only the exact addresses
+  its own search returned, sees only the search-relevant profile fields, and never
+  sends anything.
+- **Findings are reported as they are found.** A model error is retried twice. After
+  that the session ends with what it had already reported, marked "stopped early". If
+  it had reported nothing, the mission fails.
+- **A company is saved only under its own website** (`app/agents/session/site.py`). The
+  site that published the page is never used unless it is named for the company. The
+  company's site is looked for on the page, in the session's searches, in our data and
+  then with one web search. A company whose site is not found stays as a fact.
+- **A founder's goal gets customers only.** The session says what each company is to
+  the product: customer, competitor or other. Anything but a customer stays as a fact.
 
 ## Where a session's findings go
 
@@ -45,6 +55,10 @@ goal added, button, Ask, daily review, a pressed next step
 | Company with its own site, public fact | sourcing's shared pool (`POST /v1/web-findings`). A company joins `register_discoveries` only when its name is on a page of its own site. |
 | Company, for founder, explore and general goals | the goal's companies (`match_source = agents`). A job-search goal keeps its own scoring: such companies are pooled and listed, not put on it unjudged. |
 | Person, for meet people and general goals | `POST /internal/v1/users/{u}/goals/{g}/people-found`: same gates as a search (named in the quote, not held, not turned down, not on do-not-contact), saved with the page and quote. Never pooled. |
+
+Findings that are not saved as a company or a person are returned with the goal's plan.
+Home, Jobs and the goal page list them, each with why it matters and a link to the page
+it came from.
 
 ## Journeys decided at runtime
 
