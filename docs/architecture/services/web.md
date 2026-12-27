@@ -29,13 +29,15 @@ A founder describes the product with one short form, `ProductBasics`: name, one 
 
 `/product` adds one more card below, `ProductExtras`, with the optional fields: website (and "Read my site again"), price, features, tools buyers use, existing customers, who to leave out, category and description. A site read fills what it found; the rest stays empty for the founder.
 
-### Founder leads page
+### Founder Companies page
 
-The founder's list of customers from a search is called Leads (`/companies`, nav label in `lib/journeys/config.ts`). Each lead gets a contact state from `lib/founder/leads.ts`: Ready (a checked email, a contact form, a join or profile page, or a phone number), Email unsure (only an unchecked email), or No contact yet. Leads that can be contacted come first, then rank order. A lead with a started message shows the message status instead of the contact state. One row of chips filters the list by what the Status column shows (`leadBucket`): Ready, Email unsure and No contact yet for leads with no message, then Draft, Sent and Replied once any lead has one. The counts add up to the total.
+The founder's list of customers from a search is called Companies (`/companies`, nav label in `lib/journeys/config.ts`, rendered by `LiveCustomersPage`). A second tab, Market brief, shows `MarketBrief`. Each company gets a contact state from `lib/founder/leads.ts`: Ready to contact (a checked email, a contact form, a join or profile page, or a phone number), Email unsure (only an unchecked email), or No contact yet. A company with a started message shows the message status instead. One row of tabs (`LeadFilters`) filters the list by that status (`leadBucket`): All, Ready to contact, Email unsure and No contact yet, then Draft, Sent and Replied once any company has one. The counts add up to the total.
 
-Each row is short: company and kind, the named buyer, the status, and an Open button that goes to the full lead page. Clicking a row opens `LeadPanel` beside the list, not over it, so the list keeps scrolling. While the panel is open the table drops the buyer column and shows the status under the name. The panel has a close button (Escape also closes it), "Write a message", "Open full page", and the why, proof and ways to reach the lead. On narrow screens the panel sits above the list. "Write a message" stays on every lead, because a founder can write through a contact form or copy the message too.
+Above the list sit a customer type picker, a search box and a sort: Ready to contact first (companies that can be contacted first, then rank) or Recently found first. The first 10 companies show, with "Show all N companies" below; a search, filter or type shows every match. Export list downloads the list as CSV.
 
-People (`/contacts`) lists every named buyer from the latest search in a table: the person and title, their company (linking to the lead page), the best way to reach them (a saved email first, then the best found route), and a "Write a message" button. People with a way to reach them come first.
+`CustomersTable` has one row per company: Company (name, kind and site), Why now, Write to (the named buyer, or "Nobody found yet"), Where it is (the status and `WriteMessage`), and Found. Companies the newest search found first carry a New badge. Clicking a row opens the company in a `Drawer` on the right (`/companies/customers/[rank]`, `LiveCustomerPage`), over the list, which stays mounted with its filters (`app/(dashboard)/companies/(list)/layout.tsx`). The drawer shows Why now, What they said (the proof), Facts, People and Competitors, with Write a message, Not a fit, and Previous and Next at the bottom. Close or Escape goes back to the list.
+
+People (`/contacts`, `BuyersTable`) lists every named buyer from the latest search: Person (name and title), Company, Best way (a saved email first, then the best found route) and Where it is, with Write a message. Clicking a row opens that person's page once a message is started, otherwise the company drawer. People with a way to reach them come first.
 
 Which journeys a person can choose is controlled by `lib/features.ts`, which also has switches for areas that should be hidden until their backend exists.
 
@@ -111,7 +113,7 @@ Once sent, `SentCard` shows when and to whom, links to the Gmail thread (`gmail_
 
 ### Founder searches add up
 
-A founder run read from the API holds every finished search of the product together, and `run.searches` lists them, newest first. `SearchGate` keeps the last finished search on screen while a new one runs or after one fails, with a line above it that says so (`shownRun` in `lib/founder/searches.ts`). Leads, People, Competitors and Investors pass `bySearch`: once there are two searches, a Show picker offers all searches or one of them, kept per product in the browser (`useChosenSearch`). Leads also sorts by ready to contact or recently found, and tags the leads the newest search found first as New. Search again says new results join the lists and nothing is removed.
+A founder run read from the API holds every finished search of the product together, and `run.searches` lists them, newest first. `SearchGate` keeps the last finished search on screen while a new one runs or after one fails, with a line above it that says so (`shownRun` in `lib/founder/searches.ts`). Companies, People, Competitors and Investors pass `bySearch`: once there are two searches, a Show picker offers all searches or one of them, kept per product in the browser (`useChosenSearch`). Companies also sorts by ready to contact or recently found, and tags the companies the newest search found first as New. Search again says new results join the lists and nothing is removed.
 
 ## Typed API client generation
 
