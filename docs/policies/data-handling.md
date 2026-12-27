@@ -1,6 +1,6 @@
 # Data handling
 
-This page explains what personal data Inroad stores, which service holds it, what is sent to other services and third parties, and how long it is kept. It describes what the code does, and it says plainly where the code does not do something (for example, there is no self-service account deletion endpoint yet). Inroad makes no compliance certification claims.
+This page explains what personal data Inroad stores, which service holds it, what is sent to other services and third parties, and how long it is kept. It describes what the code does, and it says plainly where the code does not do something (for example, there is no self-service data export yet). Inroad makes no compliance certification claims.
 
 ## Principles
 
@@ -80,9 +80,13 @@ To ask for removal, see the [crawler page](crawler.md#removal-requests-and-probl
 | Uploaded resume file | Not stored |
 | Service logs | Request logs are written by the deployment; retention is the operator's choice |
 
+### Deleting an account
+
+Settings has "Delete account" (`POST /api/auth/delete-account`). The person types their email and, when they have one, their password. `inroad-agents` is erased first; if it cannot be, nothing is deleted. The database then removes every row that belongs to the user. The opportunity sync removes their copy in `inroad-intelligence` on its next run. Shared public research stays. Access granted to Google is not revoked at Google; the person can remove it from their Google account.
+
 ### What is not implemented
 
-- There is no self-service "delete my account" or "export my data" endpoint in the API today. An operator can delete a user, and the database cascades to the user's rows, and the opportunity sync removes the user's copy in `inroad-intelligence`. Users who want a deletion or a copy of their data should write to abdulmoiz3140@gmail.com or abdul.moiz@devweekends.com.
+- There is no self-service "export my data" endpoint. Users who want a copy of their data should write to abdulmoiz3140@gmail.com or abdul.moiz@devweekends.com.
 - Retention windows for people records are provisional and may change.
 - Self-hosters are the controller of their own deployment's data and are responsible for backups and for any legal obligations that apply to them.
 

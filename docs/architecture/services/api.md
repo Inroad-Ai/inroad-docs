@@ -53,7 +53,7 @@ A goal is what a person is trying to do. Each goal belongs to one journey. A jou
 |---|---|---|
 | `job_seeker` | Find companies that fit a job search and contact people there | `company_match`, `outreach_draft` |
 | `founder` | Find likely customers for a product and the buyer at each. A new search sends what earlier searches found as `already_found`, and reading a run returns every finished search of the product together (newest first, `found_in` per item, a `searches` summary), so searching again adds to the lists instead of replacing them | `founder_customers`, `founder_product_read` |
-| `explore` | Learn about an industry or area | none of its own (served by the industry and brief routes, which relay to agents) |
+| `explore` | Learn about an industry or area | none of its own. Its router serves `/api/explore` from a copy of what sourcing publishes. See [Industry Explore](../industry-explore.md) |
 | `meet_people` | Find people worth meeting | `meet_people_find` |
 
 A person can have a limited number of goals active at once and a limited number of runs working at once. Extra runs wait as `pending` pipeline runs until a dispatcher cron finds a free slot.
@@ -68,7 +68,7 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 |---|---|---|
 | Health | `/health` | Liveness (no auth) |
 | Auth | `/api/auth` | Signup, verify email, resend, login, Google start and callback, current user, change password, forgot and reset password, refresh, logout |
-| Onboarding | `/api/onboarding` | Draft of facts found about a new user, free-text understanding, lookup retry and link, completion |
+| Onboarding | `/api/onboarding` | Draft of facts found about a new user, the intake conversation turn, free-text understanding, lookup retry and link, completion |
 | Profile and resume | `/api/profile`, `/api/resume`, `/api/career-arc` | Profile read and write, resume parse, career-arc parse run and document |
 | Goals | `/api/goals` | Create, list, order, update, pause, resume, finish, delete, start a run, read the latest or a specific run |
 | Companies | `/api/companies` | List, overview, insights, recently funded, detail, stage, primary contact, ratings, research stream and status, contact search |
@@ -79,9 +79,12 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 | Connections and settings | `/api/connections`, `/api/settings` | Provider connections and OAuth, user settings, per-purpose LLM assignment, learned preferences |
 | Do not contact | `/api/do-not-contact` | Address and domain block list |
 | Founder and explore | `/api/goals/{id}/founder/...`, `/api/founder-brief`, `/api/industries`, `/api/discover` | Founder products and customer runs, briefs, industry maps, discover queries |
+| Explore and saved | `/api/explore`, `/api/saved` | Industry pages, asking for an industry, search history, the news feed, saved and followed items. See [Industry Explore](../industry-explore.md) |
 | Journey-specific | `/api/goals/{id}/meet-people/...` | Meet-people search runs and people |
 | Agents relay | `/api/ask`, `/api/projects`, `/api/tailor`, `/api/journey-recommendation` | Thin relays to inroad-agents. The user's token is checked here, then the call is forwarded with a service token. |
 | Internal | `/internal/v1` | Tools for inroad-agents. Hidden from the OpenAPI schema. Service token and user capability required. |
+
+A founder can say a company is not a fit (`PUT /api/goals/{id}/founder/products/{product_id}/not-a-fit`, with a reason) and put it back (`DELETE` with `?name=`). The list is kept on the product. The company leaves the results, later searches are told to leave it out, emails waiting to go to it are cancelled, and automatic sending skips it. The reason can also leave out its whole kind, such as agencies.
 
 The interactive schema is served at `/docs` and `/openapi.json`. The web app's typed client is generated from it.
 
@@ -107,6 +110,7 @@ The worker is a separate process: `arq app.jobs.worker.WorkerSettings`. It is no
 | `draft_outreach_job` | on demand | Write outreach drafts for a person |
 | `parse_career_arc_job`, `onboarding_lookup_job` | on demand | Parse a career document; look up public facts for a new signup |
 | `research_agent_matches` | on demand | Research matches that agents saved |
+| `copy_industries` | cron and on demand | Copy newer Explore industries from sourcing. Off unless `INROAD_EXPLORE_COPY_ENABLED` |
 | `sync_ratings`, `sync_opportunities` | on demand and cron | Exchange ratings and opportunity matches with intelligence |
 | `send_user_due_job`, `check_user_replies_job` | fan-out | Per-user send and reply-check work |
 | crons | scheduled | Sync opportunities, expire stale runs, dispatch pending runs, daily agents review, scheduled sends, reply checks, nightly routines |

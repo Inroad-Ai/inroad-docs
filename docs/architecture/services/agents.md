@@ -119,6 +119,7 @@ The API is the only caller. Each call is signed with a service token whose audie
 | Projects | `/v1/projects` (preview, create, list, get, pause, resume, approve) | Longer multi-step requests |
 | Reviews | `/v1/reviews` | The daily review: new matches and the day's drafts, which wait for approval |
 | Tailor, founder brief, industries, journey recommendation | `/v1/tailor`, `/v1/founder-brief`, `/v1/industries`, `/v1/journey-recommendation` | Background jobs relayed from the matching `/api` routes |
+| Intake | `/v1/intake/turn` | One turn of the onboarding conversation, relayed by the API as `/api/onboarding/intake/turn`. See [onboarding-intake.md](../onboarding-intake.md) |
 | Users | `/v1/users/{id}` (delete) | Erase a user, including conversation checkpoints |
 | Health | `/health` | Liveness |
 

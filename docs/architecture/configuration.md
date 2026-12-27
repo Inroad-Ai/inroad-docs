@@ -52,8 +52,10 @@ In the API, `JWT_SECRET` (signs user access tokens) and `FERNET_KEY` (encrypts s
 | `INROAD_MATCH_READY_EMAIL_ENABLED` | on | One email when the first scan is ready |
 | `INROAD_ONBOARDING_LOOKUP_ENABLED` | on | Look up public facts for a verified signup address |
 | `INROAD_ONBOARDING_PERSON_LOOKUP_ENABLED` | on | Also use Gravatar and GitHub for that lookup |
+| `INROAD_INTAKE_ENABLED` | off | The adaptive first screen. Off: onboarding shows its two fixed questions. See [onboarding-intake.md](onboarding-intake.md) |
 | `INROAD_SEND_TRUST_GATE_ENABLED` | on | Refuse guessed and bounced addresses at send time |
 | `INROAD_RATE_LIMIT_ENABLED` | on | Request limits on auth and paid routes |
+| `INROAD_EXPLORE_COPY_ENABLED` | off | Copy the Explore industries sourcing publishes. See [industry-explore.md](industry-explore.md) |
 
 User-level switches live in the database, not the environment: sending mode (manual or automatic), the nightly routine, and which LLM provider a user's drafts use. They are changed through `/api/settings`.
 
@@ -66,6 +68,7 @@ All default to off unless noted. Each gates outbound requests or writes.
 | `COMPANY_DISCOVERY_ENABLED` | Open-web company discovery for matching |
 | `CUSTOMER_SEARCH_ENABLED`, `CUSTOMER_SEARCH_PLACES_ENABLED` | Founder customer search, and local places data for it |
 | `PEOPLE_SEARCH_ENABLED` | Meet-people search |
+| `INDUSTRY_EXPLORE_ENABLED` | Industry Explore requests, seeds and daily refreshes. See [industry-explore.md](industry-explore.md) |
 | `PEOPLE_COLLECTION_ENABLED`, `PEOPLE_PROVIDER_FIRST_PARTY_ENABLED`, `PEOPLE_READ_ENABLED` | Collecting and reading public people from company pages |
 | `SIGNAL_COLLECTION_ENABLED`, `SIGNAL_PROVIDER_FIRST_PARTY_ENABLED`, `SIGNAL_PROVIDER_GDELT_ENABLED` | Company signal collection and which providers it may use |
 | `OLOSTEP_COLLECTION_ENABLED` | Optional rendered fetches and site-restricted searches that fill gaps in first-party crawling |
@@ -88,6 +91,8 @@ The full list is the boolean fields of `Settings` in `inroad-sourcing/app/core/s
 
 No feature flags. Whether agents is used at all is decided by the API's `INROAD_AGENTS_ENABLED`. Platform model choice is configuration (`PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, and optional per-role models). A user's own key, if connected, overrides it for that call.
 
+Onboarding intake has its own key and model, `INTAKE_GEMINI_API_KEY` and `INTAKE_GEMINI_MODEL`. They are separate from the platform settings and never replaced by a user's key. Empty key: intake answers 503 and the web falls back to the fixed questions.
+
 ### inroad-web
 
 `lib/features.ts` is a code-level switch for areas that should stay hidden until their backend exists. It is compiled in, not an environment variable. The journeys a person may choose are listed in the same file.
@@ -98,7 +103,8 @@ Numeric limits are settings, not hard-coded, so deployments can tune them. They 
 
 | Group | Where | Examples of what is capped |
 |---|---|---|
-| Request limits | API | Auth attempts per IP and per email, paid actions per user |
+| Request limits | API | Auth attempts per IP and per email, paid actions per user, Explore questions and industry requests per user |
+| Explore | API, sourcing | New industries per person and per day, saved items per person. See [industry-explore.md](industry-explore.md) |
 | Sending safety | API | Sends per rolling day, ramp for new senders, minimum gap, bounce pause, follow-ups, contact window |
 | Concurrency | API | Active goals and in-flight runs per user, match research concurrency |
 | Provider budgets | API, sourcing | Monthly enrichment lookups per user, calls per run and per day to the search provider, circuit breaker on repeated failures |

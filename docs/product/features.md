@@ -18,6 +18,7 @@ A reference for what Inroad does, feature by feature. Each section says what the
 - [Resume tailor](#resume-tailor)
 - [Ask Inroad and Projects](#ask-inroad-and-projects)
 - [Founder journey](#founder-journey)
+- [Explore journey](#explore-journey)
 - [Settings](#settings)
 - [Admin](#admin)
 - [Not built yet](#not-built-yet)
@@ -187,6 +188,12 @@ A founder adds a product and its website. Inroad can read the site and prefill t
 
 Web: `/product`, `/product/new`, `/research`, `/companies`, `/companies/competitors`, `/companies/customers/[rank]`. API: `/api/goals/{goal_id}/founder/*`.
 
+## Explore journey
+
+Each industry has one shared page, rebuilt daily from public data: the companies in it, the problems they work on, who to follow, what is moving (funding, hiring, launches) and a short primer with numbered sources. A person can type any industry, with an optional place. One Inroad has opens at once. A new one is built for them and the page shows its progress. People and communities can be followed, and industries, problems, companies and people can be saved.
+
+Web: `/explore`, `/explore/[industry]` and its pages, `/saved`. API: `/api/explore/*`, `/api/saved`. See [Industry Explore](../architecture/industry-explore.md).
+
 ## Settings
 
 - Account and password.
@@ -204,7 +211,6 @@ Web: `/settings`, `/integrations`. API: `/api/settings`.
 ## Not built yet
 
 - The Coach page is a design with sample values and no backend.
-- Saved, Primer, Moving, Requests and Keep in touch routes show a "not open yet" screen.
-- Search runs for the Explore journey.
+- The top-level People, Primer, Moving, Requests and Keep in touch routes show a "not open yet" screen.
 - Automatic sending of follow-ups.
 - Vector matching.

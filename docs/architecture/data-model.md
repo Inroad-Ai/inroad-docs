@@ -79,6 +79,7 @@ erDiagram
 | Outreach | `outreach_drafts`, `outreach_edits`, `outreach_send_log`, `contact_ledger` | Drafts, send state and the guard that limits sending |
 | Pipelines | `pipeline_runs`, `pipeline_steps`, `research_runs` | Every background run writes progress as it executes |
 | Integrations | `connections`, `llm_assignments`, `enrichment_usage` | Provider credentials are encrypted. See [LLM providers](llm-providers.md) |
+| Explore | `industries`, `industry_companies`, `industry_problems`, `industry_events`, `explore_primers`, `explore_industry_requests`, `saved_items` | The industry tables are a public copy with no `user_id`. Requests and saved items belong to a user. See [Industry Explore](industry-explore.md) |
 | Notifications and sync | `notifications`, `opportunity_snapshots`, `sync_cursors`, `match_ratings`, `rating_syncs` | `opportunity_snapshots` and `sync_cursors` carry no foreign key to `users`, so a deleted account's copy in intelligence is still deleted |
 
 ## inroad-sourcing
@@ -122,6 +123,7 @@ erDiagram
 | Leads and reference | `register_discoveries`, `uk_licensed_sponsors`, `hn_hiring_threads`, `bluesky_intake_state`, `company_discovery_runs`, `api_quota_usage` |
 | Opportunity index | `opportunity_evidence`, `opportunity_index_progress` |
 | Pipelines | `customer_searches`, `product_reads`, `people_searches`, `places`, `place_areas` |
+| Industry Explore | `industry_definitions`, `industry_aliases`, `industry_refreshes`, `industry_companies_raw`, `industry_labels`, `industry_news_hits` |
 
 Notes:
 

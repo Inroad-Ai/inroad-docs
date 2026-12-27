@@ -19,7 +19,7 @@ Routes are grouped by App Router route groups. The group name does not appear in
 | `(dashboard)` job search | `/opportunities`, `/research`, `/research/results`, `/companies`, `/companies/[id]`, `/companies/[id]/tailor`, `/companies/pipeline`, `/saved` | Signed in and onboarded |
 | `(dashboard)` people and messages | `/contacts`, `/contacts/[id]`, `/contacts/keep-in-touch`, `/contacts/requests`, `/people`, `/messages`, `/messages/new`, `/messages/review`, `/messages/[personId]` | Signed in and onboarded |
 | `(dashboard)` founder | `/product`, `/product/new`, `/companies/customers/[rank]`, `/companies/competitors`, `/companies/investors` | Signed in and onboarded |
-| `(dashboard)` explore | `/explore`, `/explore/[industry]`, `/explore/[industry]/[problem]`, `/explore/[industry]/primer`, `/explore/[industry]/people`, `/explore/[industry]/moving`, plus top-level `/primer`, `/moving` | Signed in and onboarded |
+| `(dashboard)` explore | `/explore`, `/explore/map`, `/explore/[industry]`, `/explore/[industry]/[problem]`, `/explore/[industry]/primer`, `/explore/[industry]/people`, `/explore/[industry]/moving`, `/explore/people`, `/explore/primer`, `/explore/moving`. Top-level `/primer` and `/moving` show a "not open yet" screen. See [Industry Explore](../industry-explore.md) | Signed in and onboarded |
 | `(dashboard)` account | `/profile`, `/settings`, `/integrations`, `/notifications` | Signed in and onboarded |
 | `(dashboard)` assistant | `/projects`, `/projects/[id]`, `/coach` | Signed in and onboarded |
 
@@ -73,7 +73,7 @@ Details:
 - **Not HttpOnly.** The tokens are written from browser code, which cannot set an HttpOnly cookie. This is a documented trade-off: HttpOnly storage would mean routing every auth call through a Next.js route handler. Keep this in mind when reasoning about XSS exposure, and note the strict link handling described below.
 - **Verification.** `middleware.ts` and the dashboard layout verify the access token's signature locally with `jose`. This needs the same `JWT_SECRET` as the API, set as a server-only variable that is never exposed to the browser.
 - **Gated prefixes.** `middleware.ts` lists the route prefixes that need a session. Anything else passes through.
-- **Onboarding gate.** The dashboard layout redirects a signed-in user with no profile to `/onboarding`.
+- **Onboarding gate.** The dashboard layout redirects a signed-in user with no profile to `/onboarding`. Step 2 is the intake conversation (`StepIntake`), which falls back to two fixed questions. See [../onboarding-intake.md](../onboarding-intake.md).
 - **Sign-out.** Calls the API's logout route best-effort and clears both cookies regardless.
 
 ## Data fetching and state

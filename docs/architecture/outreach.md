@@ -136,6 +136,10 @@ Sending mode is a user setting: `manual` (default) or `automatic`.
 
 Every automatic decision, sent or not, is written to `outreach_send_log` with a plain reason code, and the user can read it at `GET /api/outreach/auto-log`.
 
+**Undo.** Gmail cannot take an email back, so the web app holds an approved send for ten seconds before it calls the API, with Undo on every screen. Closing the tab in that time drops the send unsent. The confirm step shows the address and the connected Gmail account.
+
+**Stopping.** Settings lists every email waiting to go out, with who it is to and when, and each can be cancelled. Switching sending back to `manual` cancels what automatic sending had queued (turning off automatic follow-ups cancels queued follow-ups). Emails the person scheduled stay. A queued email counts as automatic while the send log has a `scheduled` entry for the same draft and time.
+
 **Scheduling.** The database is the queue. A draft with a scheduled time is picked up by a cron that runs every minute and fans out one job per user with something due. A send is claimed before it starts and never repeated: if a send does not finish, the user is told to check their Sent folder rather than risking a second copy. Anything that stops a send (a reply, a bounce, a limit, a missed time) is written on the draft so it can be shown.
 
 ## Safety rules
@@ -197,7 +201,10 @@ All stored on `user_settings` and read and written through `/api/settings`:
 | `POST /api/people/{id}/outreach/send/{n}` | Send now |
 | `POST` and `DELETE /api/people/{id}/outreach/send/{n}/schedule` | Schedule or cancel |
 | `POST /api/outreach/approve-batch` | Approve and schedule many drafts |
-| `GET /api/outreach/auto-log` | Automatic sending decisions |
+| `GET /api/outreach/auto-log` | Automatic sending decisions, with who each was about |
+| `GET /api/outreach/scheduled` | Every email waiting to go out, across goals |
+| `DELETE /api/outreach/scheduled/{draft_id}` | Cancel one |
+| `GET /api/connections/gmail/mailbox` | The account email goes out from |
 | `GET /api/people/{id}/outreach-evidence` | Evidence pack |
 | `GET /api/outreach/domain-check` | Sender domain DNS check |
 | `/api/do-not-contact` | Manage the block list |

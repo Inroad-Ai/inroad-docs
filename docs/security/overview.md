@@ -139,7 +139,7 @@ These are real, and we would rather you read them here.
 3. **No startup check on secret strength.** The API does not refuse to start with an empty or weak `JWT_SECRET` or `FERNET_KEY`. Deployers must set both (see the checklist). The web middleware also holds `JWT_SECRET` to verify access tokens.
 4. **Per-user isolation relies on application code.** There is no database row-level security.
 5. **The rate limiter fails open** when Redis is unreachable.
-6. **No self-service account deletion or data export** endpoint exists yet. See [data handling](../policies/data-handling.md).
+6. **No self-service data export** endpoint exists yet. Account deletion is in Settings. See [data handling](../policies/data-handling.md).
 7. **DNS rebinding window** in the fetcher, described above.
 8. **CI coverage is uneven.** Secret scanning and automated dependency updates are not yet configured in every repository, notably `inroad-intelligence` and `inroad-docs`.
 9. **Development compose files are not production configurations.** They use a known database password, and some publish ports to all interfaces.
