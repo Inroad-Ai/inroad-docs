@@ -107,8 +107,9 @@ A proposal does not change anything. It creates a pending approval record in Red
 
 The rules that hold them are code, not the prompt:
 
-- An id is accepted only when it is in the workspace that `inroad-api` returned for this user and goal. The card's text is written from those stored records, never from the model's words.
-- When a name fits more than one record, the lookup says so and tells the model to ask which one.
+- An id is accepted only when it is in the workspace that `inroad-api` returned for this user and goal. The card names them from those stored records. What the person asked to add (a note, a role, an address to block) is shown on the card as it will be saved.
+- A company is saved only under an address that was in this turn's web results or pages, in the person's own message, or in our data. An address the model only remembers is refused.
+- When a name fits more than one record, the lookup says so and tells the model to ask which one. When a name matches nothing, it returns the whole goal with a note saying so.
 - An approved change goes to `POST /internal/v1/users/{u}/goals/{g}/actions` in `inroad-api`, which runs the same service as the app's own button and refuses what that journey does not have.
 
 The page the person has open is sent as an id with each message. `inroad-api` looks it up among that user's own records and passes its name on, so "move this" means that company or person.
