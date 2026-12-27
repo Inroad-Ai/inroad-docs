@@ -79,6 +79,8 @@ All default to off unless noted. Each gates outbound requests or writes.
 | `RUNTIME_SEARCH_ENABLED` | Search over data already held (default on) |
 | `LLM_PROVIDER`, `LLM_FALLBACK_PROVIDER` | Which model extracts facts, and an optional second provider used only while the first is rate-limited or down |
 
+The founder customer search's own limits, including how early it shows results, are constants in code, not environment variables. See [sourcing](services/sourcing.md#customer-search-status-and-early-results).
+
 The full list is the boolean fields of `Settings` in `inroad-sourcing/app/core/settings.py`.
 
 ### inroad-intelligence

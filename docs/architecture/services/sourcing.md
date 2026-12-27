@@ -231,6 +231,33 @@ Two product pipelines live beside the research code. Each has its own folder, st
 
 Both are off by default and refuse requests that carry personal identifiers.
 
+### Customer search status and early results
+
+While a customer search has status `running`, `GET /v1/customer-searches/{search_id}` returns in `customers` what the search has so far. A finished search returns the final list, and the stored result never holds an unchecked row. The list of a running search has two kinds of row.
+
+| Row | `checking` | Meaning |
+|---|---|---|
+| Early list | `true` | Found by a source, not yet researched or decided. Built only from what the source gave (name, website if known, kind, which search found it), with no model call and no extra request |
+| Decided | `false` | Researched and kept |
+
+- Company sources, places and groups add rows as they answer, up to `early_list_size`. One source takes at most half.
+- Places and companies of a trade show as each city is read, and saved data runs its need phrase and job title searches, without waiting for competitor names. A row that turns out to be a competitor leaves the list.
+- Web search results, competitors' customer pages and job boards do not appear early.
+- After the shortlist step only shortlisted rows stay, filled up from the shortlist.
+- When research decides, decided customers come first and rejected ones leave the list.
+- Research reads all sites and companies together, best ranked first. The first wave (`first_wave`) is decided as soon as it is read. After `first_wave_read_seconds` the best ranked customers already read take the places of slow ones, with at least `first_wave_min` in the wave. A slow read is not dropped: it is decided with the rest. The model call for the rest does not wait for the first one.
+
+The limits are in `app/pipelines/founder_customers/core/policy.py`. They are code, not environment variables.
+
+| Limit | Value | Meaning |
+|---|---|---|
+| `early_list_size` | 10 | Unchecked rows shown while sources search. 0 turns the early list off |
+| `first_wave` | 8 | Best ranked customers decided first. 0 turns the first wave off |
+| `first_wave_read_seconds` | 8 | How long the first wave waits for slow reads |
+| `first_wave_min` | 3 | Fewest customers in a first wave |
+
+`timings` in the result includes `first_live` (with `first_live_seconds`, from search start to the first customer shown), `first_wave_read` and `first_wave` (from research start). The pipeline's own README has the full step list.
+
 A third pipeline, Industry Explore, builds one shared package per industry each day. See [Industry Explore](../industry-explore.md).
 
 ## Network safety and politeness

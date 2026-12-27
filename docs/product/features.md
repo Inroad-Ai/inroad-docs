@@ -184,7 +184,7 @@ Web: the Ask panel, `/projects`. API: `/api/ask/*`, `/api/projects/*`.
 
 ## Founder journey
 
-A founder adds a product and its website. Inroad can read the site and prefill the details. The founder lists customer types and places to include or leave out. A search finds companies that could buy, ranks them, and finds people there. Competitors are shown on their own page. Messages use the founder's own writer, and the founder confirms what was sent.
+A founder adds a product and its website. Inroad can read the site and prefill the details. The founder lists customer types and places to include or leave out. A search finds companies that could buy, ranks them, and finds people there. While the search runs, companies appear as soon as they are found, marked as being checked, and fill in or drop out once researched. Competitors are shown on their own page. Messages use the founder's own writer, and the founder confirms what was sent.
 
 Web: `/product`, `/product/new`, `/research`, `/companies`, `/companies/competitors`, `/companies/customers/[rank]`. API: `/api/goals/{goal_id}/founder/*`.
 
