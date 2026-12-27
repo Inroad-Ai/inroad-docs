@@ -78,13 +78,37 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 | Today, review, messages, notifications | `/api/today`, `/api/review`, `/api/messages`, `/api/notifications` | Daily queue and its actions, items waiting for review, message threads, opportunity notifications |
 | Connections and settings | `/api/connections`, `/api/settings` | Provider connections and OAuth, user settings, per-purpose LLM assignment, learned preferences |
 | Do not contact | `/api/do-not-contact` | Address and domain block list |
-| Founder and explore | `/api/goals/{id}/founder/...`, `/api/founder-brief`, `/api/industries`, `/api/discover` | Founder products and customer runs, briefs, industry maps, discover queries |
+| Founder and explore | `/api/goals/{id}/founder/...` (see [Founder replies, calls and decisions](#founder-replies-calls-and-decisions)), `/api/founder-brief`, `/api/industries`, `/api/discover` | Founder products and customer runs, briefs, industry maps, discover queries |
 | Explore and saved | `/api/explore`, `/api/saved` | Industry pages, asking for an industry, search history, the news feed, saved and followed items. See [Industry Explore](../industry-explore.md) |
 | Journey-specific | `/api/goals/{id}/meet-people/...` | Meet-people search runs and people |
 | Agents relay | `/api/ask`, `/api/projects`, `/api/tailor`, `/api/journey-recommendation` | Thin relays to inroad-agents. The user's token is checked here, then the call is forwarded with a service token. |
 | Internal | `/internal/v1` | Tools for inroad-agents. Hidden from the OpenAPI schema. Service token and user capability required. |
 
 A founder can say a company is not a fit (`PUT /api/goals/{id}/founder/products/{product_id}/not-a-fit`, with a reason) and put it back (`DELETE` with `?name=`). The list is kept on the product. The company leaves the results, later searches are told to leave it out, emails waiting to go to it are cancelled, and automatic sending skips it. The reason can also leave out its whole kind, such as agencies.
+
+### Founder replies, calls and decisions
+
+These routes are under `/api/goals/{goal_id}/founder`. The goal must be the caller's founder goal. A customer is a person the founder started a message to. In the `/customers/{person_id}` routes, the id of a saved company the founder wrote to also works.
+
+| Route | What it does |
+|---|---|
+| `POST /outreach/{person_id}/reply` | Drafts a reply to a message the customer sent. Takes `their_message`, and optionally `wish` and `current_reply`. Saves and sends nothing |
+| `GET /calls` | Customers with a call or a decision: `person_id`, `starts_at`, `meeting_status`, `result` |
+| `GET /customers/{person_id}/call` | One customer: proof, meeting, decision and timeline, plus days to yes, customer number and similar companies not yet written to when the answer was yes |
+| `PUT /customers/{person_id}/meeting` | Books or moves the call. Booking again after a finished call clears the preparation |
+| `DELETE /customers/{person_id}/meeting` | Removes a planned call. A finished one answers 409 |
+| `POST /customers/{person_id}/meeting/prep` | Writes the preparation from the saved proof and the product. Answers 409 when nothing with a source is known |
+| `PUT /customers/{person_id}/meeting/prep` | Changes the aim or the checklist while the call is planned |
+| `POST /customers/{person_id}/meeting/summary` | Turns notes into promises, a next step, a quote and things to remember. Saves nothing |
+| `PUT /customers/{person_id}/meeting/outcome` | Saves the notes and what was agreed, and marks the call done. Stages do not change |
+| `PUT /customers/{person_id}/result` | Records `won`, `not_yet` or `no`, with an optional `agreed` text |
+| `DELETE /customers/{person_id}/result` | Removes the decision. Undoing `won` puts the earlier stages back |
+
+`won` moves the person, and the saved company of the same website, to closed, and cancels scheduled emails to that person that are not already sending. Changing `won` to another result puts the earlier stages back.
+
+The reply, the preparation and the summary use the user's drafting model (`services/model_call.py`) and are checked in code. A reply that claims a relation no fact states, adds a number or weekday that nothing given holds, or tells the reader not to write is asked for once more, then refused with 422 (`services/reply_writer.py`, `services/claims.py`). Preparation lines with no saved fact behind them are dropped. A quote is kept only when it is in the notes word for word. These three `POST` routes share one per-user hourly limit (`FOUNDER_WRITE_PER_USER`).
+
+The meeting logic (`services/meetings/`) and the `meetings` table are shared with meet people.
 
 The interactive schema is served at `/docs` and `/openapi.json`. The web app's typed client is generated from it.
 

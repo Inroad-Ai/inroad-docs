@@ -63,6 +63,8 @@ erDiagram
     companies ||--o{ people : employs
     people ||--o{ outreach_drafts : receives
     people ||--o{ person_outcomes : records
+    people ||--o| meetings : has
+    people ||--o| founder_deals : decided
     goals ||--o{ pipeline_runs : runs
     pipeline_runs ||--o{ pipeline_steps : logs
     companies ||--o{ research_runs : researched_by
@@ -76,11 +78,24 @@ erDiagram
 | Profile | `profiles`, `onboarding_drafts` | Parsed resume and career history as structured JSON. Raw resume files and text are not stored |
 | Goals | `goals`, `today_item_states` | A goal scopes companies, people and pipelines |
 | Companies and people | `companies`, `people`, `person_outcomes`, `do_not_contact` | `companies` holds the per-user copy of research mapped from sourcing's dossier |
+| Founder customers | `founder_products`, `founder_results`, `founder_contacts`, `founder_deals` | A founder's products, search results, customers written to and what each decided |
+| Calls | `meetings` | One per person: time, preparation, notes, promises, next step, quote and things to remember. Meet people and founder both use it |
 | Outreach | `outreach_drafts`, `outreach_edits`, `outreach_send_log`, `contact_ledger` | Drafts, send state and the guard that limits sending |
 | Pipelines | `pipeline_runs`, `pipeline_steps`, `research_runs` | Every background run writes progress as it executes |
 | Integrations | `connections`, `llm_assignments`, `enrichment_usage` | Provider credentials are encrypted. See [LLM providers](llm-providers.md) |
 | Explore | `industries`, `industry_companies`, `industry_problems`, `industry_events`, `explore_primers`, `explore_industry_requests`, `saved_items` | The industry tables are a public copy with no `user_id`. Requests and saved items belong to a user. See [Industry Explore](industry-explore.md) |
 | Notifications and sync | `notifications`, `opportunity_snapshots`, `sync_cursors`, `match_ratings`, `rating_syncs` | `opportunity_snapshots` and `sync_cursors` carry no foreign key to `users`, so a deleted account's copy in intelligence is still deleted |
+
+`founder_deals` holds one row per person:
+
+| Column | Holds |
+|---|---|
+| `id`, `created_at`, `updated_at` | Row id and times |
+| `user_id`, `goal_id`, `person_id` | Owner, goal and customer. Each cascades on delete. `person_id` is unique |
+| `result` | `won`, `not_yet` or `no` (a `CHECK` constraint) |
+| `agreed` | What they agreed to, in the founder's words. Optional |
+| `previous_stage`, `previous_company_stage` | Stages before the decision, to restore when `won` is undone. The company one is empty when there is no saved company |
+| `decided_at` | When the decision was made |
 
 ## inroad-sourcing
 
@@ -181,6 +196,7 @@ All carry `user_id` with no foreign key to the API. Foreign keys exist only betw
 | Name, phone, location, profile links | api | `profiles` | User-entered |
 | Parsed resume and career history | api | `profiles` (structured JSON) | Resume file and raw text are discarded after parsing. Only the validated structure is saved |
 | Contacts the user saves, with emails found through the user's own enrichment connections | api | `people` | Per user. Email carries status, confidence, provider and check time |
+| Call preparation, notes and decisions about a contact | api | `meetings`, `founder_deals` | Per user. Removed with the account, goal or person |
 | Outreach drafts and send log | api | `outreach_drafts`, `outreach_send_log` | Per user |
 | Provider and mail credentials | api | `connections` | Encrypted before storage. Write-only through the API |
 | Email and reset tokens, refresh tokens | api | `auth_tokens`, `refresh_tokens` | Stored as hashes only |

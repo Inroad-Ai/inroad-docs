@@ -123,7 +123,7 @@ Sending mode is `manual` by default: the person approves every message. An `auto
 
 | Journey | Entry points | API area |
 | --- | --- | --- |
-| Founder | `/product` and `/product/new` (the product), `/research` (find customers), `/companies` (customers), `/companies/competitors`, `/contacts` (people at customers), `/messages` | `/api/goals/{goal_id}/founder/*` |
+| Founder | `/product` and `/product/new` (the product and website report), `/research` (find customers), `/companies` (customers), `/companies/competitors`, `/contacts` (people at customers), `/messages`, `/deals` (from first email to customer) | `/api/goals/{goal_id}/founder/*` |
 | Meet people | `/contacts` and `/messages` for the goal | `/api/goals/{goal_id}/meet-people/*` |
 | Explore | `/explore`, `/explore/[industry]` and its pages, `/saved` | `/api/explore/*`, `/api/saved` |
 
