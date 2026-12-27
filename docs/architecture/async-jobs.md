@@ -43,6 +43,7 @@ On-demand jobs:
 | `onboarding_lookup_job` | Looks up public facts for a verified signup |
 | `parse_career_arc_job` | Parses a career document in sections, with a long limit |
 | `research_agent_matches` | Researches matches saved by agents |
+| `copy_industries` | Copies newer Explore industries from sourcing. Also queued when a person waits on a build that just published |
 | `sync_opportunities`, `sync_ratings` | Exchange data with intelligence |
 | `send_user_due_job` | Sends one user's due scheduled emails. Single try |
 | `check_user_replies_job` | Checks one user's sent threads for replies and bounces |
@@ -60,6 +61,7 @@ Cron jobs:
 | Send scheduled | Every minute | Find users with due scheduled emails and queue one job each |
 | Check replies | Every 30 minutes | Queue one reply check per user with sent threads to watch |
 | Run routines | Every 15 minutes | Start each opted-in user's nightly drafting at their local hour |
+| Copy industries | 06:20, 12:20 and 18:20 UTC | Copy Explore industries sourcing published. Off unless `INROAD_EXPLORE_COPY_ENABLED` |
 
 ## inroad-sourcing
 
@@ -76,6 +78,8 @@ The rest of the schedule is intake and index maintenance. Each of these cron job
 | Open-data intakes | A family of keyless public datasets, each behind its own flag |
 | Enrichment | Lead enrichment from public founder and hiring-post data |
 | Projection | Building the opportunity index that matching reads |
+
+Industry Explore adds `seed_industry` and `refresh_industry` on demand, a daily start at 03:15 UTC that queues one refresh per open industry 2 minutes apart (all within 90 minutes, so other work is not stuck behind them), and a recovery sweep every 10 minutes. All re-check `INDUSTRY_EXPLORE_ENABLED`. See [Industry Explore](industry-explore.md).
 
 The exact list and flag names are in `app/jobs/worker.py` and `app/core/settings.py` in `inroad-sourcing`. See [services/sourcing.md](services/sourcing.md).
 

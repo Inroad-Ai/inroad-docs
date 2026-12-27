@@ -19,7 +19,7 @@ Routes are grouped by App Router route groups. The group name does not appear in
 | `(dashboard)` job search | `/opportunities`, `/research`, `/research/results`, `/companies`, `/companies/[id]`, `/companies/[id]/tailor`, `/companies/pipeline`, `/saved` | Signed in and onboarded |
 | `(dashboard)` people and messages | `/contacts`, `/contacts/[id]`, `/contacts/keep-in-touch`, `/contacts/requests`, `/people`, `/messages`, `/messages/new`, `/messages/review`, `/messages/[personId]` | Signed in and onboarded |
 | `(dashboard)` founder | `/product`, `/product/new`, `/companies/customers/[rank]`, `/companies/competitors` | Signed in and onboarded |
-| `(dashboard)` explore | `/explore`, `/explore/[industry]`, `/explore/[industry]/[problem]`, `/explore/[industry]/primer`, `/explore/[industry]/people`, `/explore/[industry]/moving`, plus top-level `/primer`, `/moving` | Signed in and onboarded |
+| `(dashboard)` explore | `/explore`, `/explore/map`, `/explore/[industry]`, `/explore/[industry]/[problem]`, `/explore/[industry]/primer`, `/explore/[industry]/people`, `/explore/[industry]/moving`, `/explore/people`, `/explore/primer`, `/explore/moving`. Top-level `/primer` and `/moving` show a "not open yet" screen. See [Industry Explore](../industry-explore.md) | Signed in and onboarded |
 | `(dashboard)` account | `/profile`, `/settings`, `/integrations`, `/notifications` | Signed in and onboarded |
 | `(dashboard)` assistant | `/projects`, `/projects/[id]`, `/coach` | Signed in and onboarded |
 

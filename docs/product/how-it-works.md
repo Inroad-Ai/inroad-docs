@@ -125,7 +125,7 @@ Sending mode is `manual` by default: the person approves every message. An `auto
 | --- | --- | --- |
 | Founder | `/product` and `/product/new` (the product), `/research` (find customers), `/companies` (customers), `/companies/competitors`, `/contacts` (people at customers), `/messages` | `/api/goals/{goal_id}/founder/*` |
 | Meet people | `/contacts` and `/messages` for the goal | `/api/goals/{goal_id}/meet-people/*` |
-| Explore | `/companies` for the goal | goal only, no search run yet |
+| Explore | `/explore`, `/explore/[industry]` and its pages, `/saved` | `/api/explore/*`, `/api/saved` |
 
 A person can switch between goals from the goal switcher in the dashboard. Each goal has its own companies, people and drafts.
 

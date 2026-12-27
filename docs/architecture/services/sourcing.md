@@ -37,7 +37,7 @@ app/
   ats/          one adapter per applicant tracking system
   signals/      signal providers, classification, dates
   people/       first-party people extraction
-  pipelines/    product pipelines: founder_customers, people_search, job_seeker
+  pipelines/    product pipelines: founder_customers, people_search, job_seeker, industry_explore
   net/          SafeFetcher and the other outbound HTTP clients
   llm/          model provider adapters
   db/           all SQL
@@ -63,6 +63,7 @@ All routes are under `/v1` and, except health checks, require a service token wi
 | Opportunity index | `POST /v1/opportunities/search`, `GET /v1/opportunities/coverage` | `research:read` |
 | Founder pipeline | `POST /v1/customer-searches`, `POST /v1/product-reads` and their `GET` routes | research scopes |
 | People-search pipeline | `POST /v1/people-searches`, `GET /{id}` | research scopes |
+| Industry Explore | `POST /v1/industries/requests`; `GET /v1/industries`, `GET /{slug}`, `GET /{slug}/status` | `research:collect` to request, `signals:read` to read |
 | Health | `GET /health`, `GET /ready` | none |
 
 Runs belong to the verified calling service. Another service asking for the run gets a 404. If no trusted key is configured, every authenticated route answers 503 rather than running open.
@@ -230,6 +231,8 @@ Two product pipelines live beside the research code. Each has its own folder, st
 
 Both are off by default and refuse requests that carry personal identifiers.
 
+A third pipeline, Industry Explore, builds one shared package per industry each day. See [Industry Explore](../industry-explore.md).
+
 ## Network safety and politeness
 
 - **One fetcher.** `SafeFetcher` is the only HTTP client for site traffic. It checks DNS and IP ranges on every hop (SSRF protection), pins allowed hosts, caps response size while streaming, and counts every attempt against the run's budget.
@@ -253,6 +256,7 @@ All collection features are off by default. A queued job re-checks its flag and 
 | `RUNTIME_SEARCH_ENABLED` | Also search the job index and register leads during discovery (on by default) |
 | `CUSTOMER_SEARCH_ENABLED`, `CUSTOMER_SEARCH_PLACES_ENABLED` | Founder customer pipeline and its local places |
 | `PEOPLE_SEARCH_ENABLED` | People-search pipeline |
+| `INDUSTRY_EXPLORE_ENABLED` | Industry Explore requests, seeds and daily refreshes |
 | `SIGNAL_COLLECTION_ENABLED` plus `SIGNAL_PROVIDER_FIRST_PARTY_ENABLED`, `SIGNAL_PROVIDER_GDELT_ENABLED` | Signal collection (global flag and provider flag both required) |
 | `HN_INTAKE_ENABLED`, `HN_JOB_INTAKE_ENABLED` | Hacker News hiring threads and job stories |
 | `FUNDING_INDEX_ENABLED`, `PORTFOLIO_INTAKE_ENABLED` | Merge funding signals into rounds; read investor portfolio pages |
@@ -281,6 +285,8 @@ See [configuration](../configuration.md) for the full reference.
 | `discover_companies` | on demand | One discovery run |
 | `collect_company_signals`, `collect_company_people` | on demand | Signal and people runs |
 | `find_customers`, `read_product`, `find_people` | on demand | Founder and people-search pipelines |
+| `seed_industry`, `refresh_industry` | on demand | Industry Explore seed and refresh |
+| `start_industry_refreshes`, `recover_industry_refreshes` | cron | Daily Explore start at 03:15 UTC, and its recovery sweep |
 | `recover_*` | cron | Re-offer expired runs and fail lost ones for each run type |
 | HN hiring and job-story intakes | cron | Public Hacker News data, one run at a time |
 | Funding index, portfolio intake | cron | Merge funding signals, read investor pages |
@@ -305,6 +311,7 @@ All tables live in the `sourcing` schema and no table has a foreign key to anoth
 | People | `people_runs`, `people_pages`, `people_page_revisions`, `people_page_observations`, `persons`, `person_affiliations`, `person_roles`, `contact_channels`, `people_evidence`, `people_provider_attempts`, `people_collection_states`, `person_listing_absences`, `people_suppressions`, `people_erasure_requests` |
 | Opportunity index | `opportunity_evidence`, `opportunity_index_progress` |
 | Pipelines | `customer_searches`, `product_reads`, `people_searches`, `places`, `place_areas` |
+| Industry Explore | `industry_definitions`, `industry_aliases`, `industry_refreshes`, `industry_companies_raw`, `industry_labels`, `industry_news_hits` |
 
 ## Testing
 

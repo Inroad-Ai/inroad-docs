@@ -106,7 +106,7 @@ Each is read once a day by its own cron job, produces one lead per employer, and
 |---|---|---|---|---|
 | Startup accelerator public company directory | directory | None (a short-lived public search credential is read from the page on each run) | Company names, sites, batch, size, hiring flag | Leads, and a separate enrichment job for founder names and titles |
 | BetaList | directory | None | New startups | Leads |
-| Wikidata, through the QLever public endpoint | directory | None | CC0 data: companies founded recently with website and founder or CEO names | Leads with founders from a clean licence |
+| Wikidata, through the QLever public endpoint | directory | None | CC0 data: companies founded recently with website and founder or CEO names | Leads with founders from a clean licence. Also the first companies of a new Explore industry, found by industry field |
 | GitHub search API | directory | Optional token (`GITHUB_TOKEN`) for rate limit headroom | Organisations found by repository search, kept when the repository names a homepage. Public profiles and repositories for the people-search pipeline | Leads, and developer finding in the people-search pipeline |
 | Overture Maps public places data | directory | None | Local places by city | Founder customer pipeline. Read with DuckDB and copied once per city |
 
@@ -116,7 +116,7 @@ These are services sourcing calls on purpose, not data sources in themselves.
 
 | Provider | Key | Used for | Notes |
 |---|---|---|---|
-| Rendering and search provider (Olostep) | Required (`OLOSTEP_API_KEY`) | Rendering pages that need a browser, site-restricted and open-web search, domain resolution for register leads | Off unless `OLOSTEP_COLLECTION_ENABLED` or a feature flag that needs it is set. Per-run and per-day call caps, a circuit breaker and a cache bound its use. Only pages the site's robots rules allow are sent for rendering |
+| Rendering and search provider (Olostep) | Required (`OLOSTEP_API_KEY`) | Rendering pages that need a browser, site-restricted and open-web search, domain resolution for register leads, the one-time seed of a new Explore industry | Off unless `OLOSTEP_COLLECTION_ENABLED` or a feature flag that needs it is set. Per-run and per-day call caps, a circuit breaker and a cache bound its use. Only pages the site's robots rules allow are sent for rendering |
 | Language-model providers | Required for the chosen provider | Structured extraction and the product pipelines | See [LLM providers](llm-providers.md) |
 
 ## Keys

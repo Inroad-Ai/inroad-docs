@@ -14,7 +14,7 @@ Terms used in the Inroad codebase and interface. Each entry names where the term
 | **Job seeker** | The journey for a person looking for a role. |
 | **Founder** | The journey for finding customers for a product. |
 | **Meet people** | The journey for finding people to talk to and drafting a first message. |
-| **Explore** | The journey for learning about an industry. No search run yet. |
+| **Explore** | The journey for learning about an industry. It reads shared industry pages that sourcing builds daily, and has no run kind of its own. See [Industry Explore](../architecture/industry-explore.md). |
 | **Onboarding draft** | Saved progress of the onboarding flow, so a person can leave and resume. |
 
 ## Profile
