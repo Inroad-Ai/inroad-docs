@@ -184,9 +184,23 @@ Web: the Ask panel, `/projects`. API: `/api/ask/*`, `/api/projects/*`.
 
 ## Founder journey
 
-A founder adds a product and its website. Inroad can read the site and prefill the details. The founder lists customer types and places to include or leave out. A search finds companies that could buy, ranks them, and finds people there. Competitors are shown on their own page. Messages use the founder's own writer, and the founder confirms what was sent.
+A founder adds a product and its website. Inroad can read the site and prefill the details. The founder lists customer types and places to include or leave out. A search finds companies that could buy, ranks them, and finds people there. Companies can be compared side by side. Competitors and their investors have their own pages. A website report says what a buyer can find on the founder's site. Messages use the founder's own writer, and the founder confirms what was sent. When a customer answers, the founder pastes the answer and gets a reply to edit and send. A deals board follows each customer from first email to yes or no, with help before and after a call.
 
-Web: `/product`, `/product/new`, `/research`, `/companies`, `/companies/competitors`, `/companies/customers/[rank]`. API: `/api/goals/{goal_id}/founder/*`.
+The founder also has:
+
+- **Tasks and reminders.** What waits today and later, with reminders the founder sets.
+- **Notifications.** In-app news of answers, finished searches, booked calls and due reminders, with a switch per group.
+- **History and Reports.** What happened day by day, with a download, and simple weekly numbers that can be saved as PDF.
+- **How we write.** Rules and tone for every email, a trial email, and a choice never to send on a Friday.
+- **Change how it sounds.** Make one email shorter or warmer, or say what to change, without adding new facts.
+- **Send my answer.** Send a reply from the founder's own Gmail after one more yes.
+- **Your checks and fit.** Each company is rated and marked against the founder's own must-haves.
+- **Search when you like.** Stop a search and keep what it found, search for companies like a named one, repeat daily or weekly, and hear about new ones.
+- **Website check.** How fast the founder's site opens, basic safety checks and which pages AI assistants can read.
+- **Talk and files.** Ask Inroad by voice where the browser supports it, or add a file to fill in the product. The browser does the listening.
+- **What we learnt.** After a yes or a no, what is saved about why.
+
+Web: `/tasks`, `/notifications`, `/history`, `/reports`, `/writing`, `/rules`, `/product`, `/product/new`, `/research`, `/companies`, `/companies/compare`, `/companies/competitors`, `/companies/investors`, `/companies/customers/[rank]`, `/companies/[id]/prep`, `/companies/[id]/done`, `/messages`, `/messages/[personId]/reply`, `/deals`. API: `/api/goals/{goal_id}/founder/*`.
 
 ## Explore journey
 

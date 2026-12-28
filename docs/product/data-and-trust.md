@@ -36,6 +36,10 @@ This document explains, at the product level, what data Inroad handles, how it s
 
 If the person connects Gmail, Inroad uses it to save drafts, send messages the person approved, and read **message headers** to detect replies and bounces. It does not read message bodies for tracking. Automatic replies are ignored. Threads older than a set window are no longer watched.
 
+### From the microphone
+
+The person can talk instead of type. The browser turns speech into text, and in Chrome that means the audio goes to Google. Inroad never receives or stores the audio, only the text. See [third-party services](../policies/third-party-services.md#browser-speech-recognition).
+
 ### At sign-up
 
 Onboarding looks the person up using their verified account email and a fixed chain of free public sources, without a language model. The person sees what was found and can correct or discard it before anything reaches their profile.
