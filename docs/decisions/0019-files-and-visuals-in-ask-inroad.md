@@ -12,7 +12,7 @@ Until now Inroad kept no text from an upload. A resume is read, turned into prof
 
 **Files**
 
-- **`inroad-api` reads the file and never stores it.** PDF, Word, text, Markdown, CSV, Excel, PNG and JPG, up to 10 MB each and 5 a message. What was read waits in Redis for two hours under the person's id. The browser gets only a file id.
+- **`inroad-api` reads the file and never stores it.** PDF, Word, text, Markdown, CSV, Excel, PNG and JPG, up to 10 MB each, 5 a message and 10 every 6 hours (counted only when a file is read). What was read waits in Redis for two hours under the person's id. The browser gets only a file id.
 - **The text read from a file is kept with the chat.** `inroad-agents` holds it in `agents.conversation_files`, linked to the conversation with a cascading delete. It goes when the chat is deleted, when the account is deleted, and when a chat has not been used for 30 days.
 - **A picture is read once, by a model.** `inroad-api` makes it smaller, which also drops its location data, and `inroad-agents` turns it into text with the model set for reading: the person's own key when they chose one, otherwise the platform's. The picture is then gone. A PDF with no text is treated the same way, up to 8 pages.
 - **Code does the sums.** Totals, averages and counts come from the `work_out` tool, not from the model.
