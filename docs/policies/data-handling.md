@@ -94,7 +94,7 @@ Settings has "Delete account" (`POST /api/auth/delete-account`). The person type
 
 ## Logs and analytics
 
-The API logs requests with a request ID and the authenticated user ID. Rate-limit and send-guard events are logged by limit name, not by address. Errors from providers are logged without echoing stored credentials. The web app includes no analytics or advertising code. The project's privacy page states that user information is not sold and is not used for advertising, and nothing in the code contradicts that: there is no integration that exports user data to a data buyer or ad network.
+The API logs requests with a request ID and the authenticated user ID. Rate-limit and send-guard events are logged by limit name, not by address. A refused request is logged with its error code and path, never with what was sent. Errors from providers are logged without echoing stored credentials. The web app includes no analytics or advertising code. The project's privacy page states that user information is not sold and is not used for advertising, and nothing in the code contradicts that: there is no integration that exports user data to a data buyer or ad network.
 
 ## Contact
 
