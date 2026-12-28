@@ -150,11 +150,13 @@ Sizes and line heights are paired tokens. Use the Tailwind class, which sets bot
 
 ## Spacing
 
-Spacing uses Tailwind's default 4px scale (`p-4` is 16px). One named token exists.
+Spacing uses Tailwind's default 4px scale (`p-4` is 16px). These are the named tokens.
 
 | Token | Value | Use |
 | --- | --- | --- |
 | `--space-page` (`p-page`) | clamp(1.25rem, 3vw, 2.5rem) | Page side gutter: 20px on a 360px phone, up to 40px on wide screens. |
+| `--space-safe` (`pb-safe`) | `env(safe-area-inset-bottom)` | The part of the screen the phone's home bar covers. |
+| `--space-tabbar` (`bottom-tabbar`, `h-tabbar`) | 3.25rem plus `--space-safe` | Height of the bottom tab bar, for anything that sits above it. |
 
 Common patterns in the primitives:
 

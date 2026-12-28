@@ -32,6 +32,7 @@ Defined in `tailwind.config.ts`. Use these rather than writing new keyframes.
 | `animate-fade-up` | Opacity 0 to 1 and 6px rise over 350ms. | The check mark that appears when a research step finishes. |
 | `animate-pop-in` | Opacity, 8px rise and a scale from 0.98 over 160ms. | `Modal`, `Menu` panels. |
 | `animate-slide-in-left`, `animate-slide-in-right` | Slide from the edge over 360ms. | `Drawer`. |
+| `animate-slide-in-up` | Comes up from the bottom edge over 360ms. | `Modal` on a phone. |
 | `animate-pulse-dot` | Dot fades to 45% and shrinks to 82%, loops every 1.4s. | `StatusDot` in the pending state: "still checking". |
 | `animate-ring-pulse` | An amber ring breathes out and fades, loops every 1.6s. | `Eyebrow` with `dot="live"`: something is still running. |
 | `animate-shimmer` | Opacity 100% to 55% and back, loops every 1.6s. | `Skeleton`. |
@@ -118,5 +119,5 @@ Rules for new components:
 ## Touch and pointer
 
 - Menus and dialogs close on `pointerdown` outside, so they work for touch and mouse.
-- Buttons have 44px (`md`) and 48px (`lg`) heights for the main actions on touch screens.
+- Every button size is at least 44px tall below 640px.
 - Do not rely on double click, right click or long press.

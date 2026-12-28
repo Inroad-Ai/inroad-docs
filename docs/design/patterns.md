@@ -97,7 +97,7 @@ Built from `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `TagInp
 
 | Component | Use it when |
 | --- | --- |
-| `Modal` | A short, focused decision or small form: confirm, enter a key, name a goal. Centred, max width 28rem. |
+| `Modal` | A short, focused decision or small form: confirm, enter a key, name a goal. Centred, max width 28rem. On a phone it is a sheet at the bottom edge, full width and at most 85% of the screen high. |
 | `Drawer` side `right` | Editing or reading beside the page: the message writer, a contact, the Ask panel. `wide` for a workspace with its own history rail. |
 | `Drawer` side `left` | Navigation on small screens. |
 | `Menu` | A short list of actions from a button. |
@@ -222,7 +222,12 @@ Each fact should say where it came from.
 
 ## Mobile
 
-- Everything works at 360px wide. Stacked layouts first, columns from `lg`.
-- Touch targets: `Button` sizes `md` and `lg` are 44px and 48px tall, which meet the usual touch guidance. `xs` (32px) and `sm` (36px) are for dense desktop areas. Prefer `md` for the main action on a page.
+- Everything works at 320px wide. Stacked layouts first, columns from `lg`.
+- Touch targets: below 640px every `Button` size, `Tabs`, `Menu` trigger and row, `IconButton`, `Input` and `Select` is at least 44px tall. The smaller sizes apply from 640px up. Do not add `max-sm:h-11` at the call site.
+- Text fields: 16px text below 640px, because iOS zooms the page into any field with smaller text.
+- `Tabs` stay on one line that scrolls sideways below 640px, and the chosen tab scrolls into view.
+- Filters: up to one search box and one Filter button in the page. The rest go in a sheet, with the number of filters that are on shown on the button (`MeetFilterSheet`).
+- A board shows one stage at a time, picked from tabs that carry the counts (`BoardColumns`).
+- A bar fixed to the bottom sits above the tab bar (`bottom-tabbar`) and leaves room for the phone's home bar (`pb-safe`).
 - A wide table scrolls inside its own container, or switches to cards. The page itself must not scroll sideways.
 - Menus use a portal and flip near the bottom of the viewport, so they work in small windows.

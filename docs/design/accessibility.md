@@ -60,7 +60,7 @@ This page lists the accessibility requirements every contributor must meet, and 
 
 ### Touch and size
 
-- Main actions on touch screens are at least 44px tall (`Button` sizes `md` and `lg`).
+- Controls are at least 44px tall below 640px (`Button`, `Tabs`, `Input`, `Select`, `Menu`, `IconButton`).
 - Layouts work at 360px wide and when text is zoomed to 200%. Use rem-based sizes from tokens, and `minmax(0, 1fr)` so content reflows.
 - Do not disable zoom.
 
@@ -99,7 +99,7 @@ This page lists the accessibility requirements every contributor must meet, and 
 
 These are real gaps in the current code. Fixing one is a welcome contribution.
 
-1. **Modal focus.** `Modal` closes on `Escape` and sets `aria-modal`, but it does not move focus into the dialog on open and does not restore focus on close. `Drawer` does both. `Modal` should use `useRestoreFocus` and focus its panel the way `Drawer` does.
+1. **Modal focus on close.** `Modal` moves focus into the dialog on open and hands it back on close, except when a field inside takes focus by itself (`autoFocus`).
 2. **No focus trap.** Neither `Modal` nor `Drawer` keeps `Tab` inside the dialog. Focus can move to the page behind it.
 3. **Tabs keyboard.** `Tabs` uses tab roles but not the arrow-key pattern, and every tab is in the tab order. Either add roving tabindex with arrow keys, or drop the tab roles.
 4. **Tab panels.** `Tabs` renders the strip only. The panel that the caller renders has no `role="tabpanel"` or `aria-controls` link unless the caller adds it.

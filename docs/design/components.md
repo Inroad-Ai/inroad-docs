@@ -50,7 +50,7 @@ Guidance for contributors:
 These patterns repeat across the primitives. Follow them in new components.
 
 - **Variants are string unions with a default.** `variant?: "primary" | "quiet" | "ghost"` with `"primary"` as the default. Map each value to a class string in a `Record`, as `Button`, `Card`, `Badge` and `Tabs` do.
-- **Sizes are `xs`, `sm`, `md`, `lg`.** `Button` is `xs` 32px, `sm` 36px, `md` 44px, `lg` 48px tall. Avatars and monograms use `xs` to `xl`.
+- **Sizes are `xs`, `sm`, `md`, `lg`.** `Button` is `xs` 28px, `sm` 32px, `md` 36px, `lg` 44px tall, and at least 44px below 640px. Avatars and monograms use `xs` to `xl`.
 - **Extend native props.** A control takes the props of the element it renders (`InputHTMLAttributes`, `ButtonHTMLAttributes`) and spreads the rest onto it.
 - **`className` is for layout only.** Callers use it for margins and width. It is appended after the component's own classes. A few components send it to a wrapper rather than the control: `PasswordInput`, `UrlInput`, `Select`. That is stated in their comments.
 - **Polymorphism by prop.** `Button` renders a Next `Link` when given `href`. `IconButton` does the same. `Card` takes `as` (`div`, `section`, `article`, `li`). `Eyebrow` takes `as` for the heading level.
