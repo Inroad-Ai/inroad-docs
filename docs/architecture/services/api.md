@@ -12,7 +12,7 @@
 - Connections: Gmail and Apollo over OAuth, and API keys for Hunter, Prospeo, OpenAI, Groq, ModelScope and Gemini, encrypted at rest.
 - The internal tool surface that agents calls (`/internal/v1`).
 
-It does not crawl the web. Reading the outside world is sourcing's job: [sourcing.md](sourcing.md).
+It does not crawl the web. Reading the outside world is sourcing's job: [sourcing.md](sourcing.md). One narrow exception is the founder's [website check](#founder-website-check), which fetches the founder's own site.
 
 ## Tech stack
 
@@ -78,7 +78,7 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 | Today, review, messages, notifications | `/api/today`, `/api/review`, `/api/messages`, `/api/notifications` | Daily queue and its actions, items waiting for review, message threads, opportunity notifications |
 | Connections and settings | `/api/connections`, `/api/settings` | Provider connections and OAuth, user settings, per-purpose LLM assignment, learned preferences |
 | Do not contact | `/api/do-not-contact` | Address and domain block list |
-| Founder and explore | `/api/goals/{id}/founder/...` (see [Founder replies, calls and decisions](#founder-replies-calls-and-decisions)), `/api/founder-brief`, `/api/industries`, `/api/discover` | Founder products and customer runs, briefs, industry maps, discover queries |
+| Founder and explore | `/api/goals/{id}/founder/...` (see [Founder replies, calls and decisions](#founder-replies-calls-and-decisions) and the sections after it), `/api/founder/product-file`, `/api/founder-brief`, `/api/industries`, `/api/discover` | Founder products and customer runs, briefs, industry maps, discover queries |
 | Explore and saved | `/api/explore`, `/api/saved` | Industry pages, asking for an industry, search history, the news feed, saved and followed items. See [Industry Explore](../industry-explore.md) |
 | Journey-specific | `/api/goals/{id}/meet-people/...` | Meet-people search runs and people |
 | Agents relay | `/api/ask`, `/api/projects`, `/api/tailor`, `/api/journey-recommendation` | Thin relays to inroad-agents. The user's token is checked here, then the call is forwarded with a service token. |
@@ -101,14 +101,68 @@ These routes are under `/api/goals/{goal_id}/founder`. The goal must be the call
 | `PUT /customers/{person_id}/meeting/prep` | Changes the aim or the checklist while the call is planned |
 | `POST /customers/{person_id}/meeting/summary` | Turns notes into promises, a next step, a quote and things to remember. Saves nothing |
 | `PUT /customers/{person_id}/meeting/outcome` | Saves the notes and what was agreed, and marks the call done. Stages do not change |
-| `PUT /customers/{person_id}/result` | Records `won`, `not_yet` or `no`, with an optional `agreed` text |
+| `PUT /customers/{person_id}/result` | Records `won`, `not_yet` or `no`, with an optional `agreed` text. With `no`, an optional `reason` (up to 200 characters) is kept. Leaving it out keeps the saved one and an empty string clears it |
 | `DELETE /customers/{person_id}/result` | Removes the decision. Undoing `won` puts the earlier stages back |
+
+`GET /calls` also returns `lost_reason`. For a `won` customer, the call page carries `learnt`: why the company was chosen, what the founder noted from the call, and how each kind of customer has answered, all counted from saved rows with no model call.
 
 `won` moves the person, and the saved company of the same website, to closed, and cancels scheduled emails to that person that are not already sending. Changing `won` to another result puts the earlier stages back.
 
 The reply, the preparation and the summary use the user's drafting model (`services/model_call.py`) and are checked in code. A reply that claims a relation no fact states, adds a number or weekday that nothing given holds, or tells the reader not to write is asked for once more, then refused with 422 (`services/reply_writer.py`, `services/claims.py`). Preparation lines with no saved fact behind them are dropped. A quote is kept only when it is in the notes word for word. These three `POST` routes share one per-user hourly limit (`FOUNDER_WRITE_PER_USER`).
 
 The meeting logic (`services/meetings/`) and the `meetings` table are shared with meet people.
+
+### Founder search controls
+
+| Route | What it does |
+|---|---|
+| `POST /products/{product_id}/customers/{run_id}/stop` | Ends a pending or running search and keeps what it has found. Sourcing has no cancel call, so its search finishes there, and the API reads nothing more. Stopping an ended search changes nothing |
+| `POST /products/{product_id}/customers/like` | Starts a search for companies like the one named (`company`, a name or website, not an email address). Answers 409 `search_running` when a search is already working |
+| `GET`, `PUT /products/{product_id}/search-settings` | `frequency` (`off`, `daily`, `weekly`), `watching` and `next_run_at`. Turning on `watching` while the frequency is off sets it to weekly |
+| `GET /search-alerts` | The in-app notices for watched products: a later search found companies that no earlier search had and that the founder has not left out. Up to 50, newest first |
+
+The `founder_scheduled_searches` cron starts the searches that are due. They use the same hourly limit and one-search-per-product rule as the button. A founder with no session issued in the last 14 days gets none.
+
+### Founder reminders and notifications
+
+| Route | What it does |
+|---|---|
+| `GET`, `POST /reminders` | Open reminders and those done in the last two weeks, soonest first. A reminder has a note and a date, and may name a customer or company. At most 300 can be open |
+| `PATCH`, `DELETE /reminders/{reminder_id}` | Marks done or not done, changes the date or note, or removes it |
+| `GET /notifications` | `items` (up to 50 from the last 60 days), `upcoming` (up to 10), `unread_count` and `muted` |
+| `POST /notifications/read` | Marks everything read |
+| `PUT /notifications/settings` | Sets which groups are muted: `answers`, `companies`, `everything` |
+
+Notifications are not stored. They are built on each read from answers, finished searches, booked calls, due reminders and scheduled sends. Only the read time and the muted groups are saved. These are in-app only and separate from the opportunity `/api/notifications`.
+
+### Founder history, reports and checks
+
+| Route | What it does |
+|---|---|
+| `GET /history` | What happened in the pipeline, newest first |
+| `GET /report` | Totals and six weeks of found, written, sent, answered, calls and won, plus answers by customer kind, answer times and why companies were left out. All counted from saved rows |
+| `GET /products/{product_id}/site-check` | The [website check](#founder-website-check) |
+| `GET`, `PUT /products/{product_id}/checks` | The founder's own checks for a product, at most 5. Before any are saved, starting checks are returned with `saved: false` |
+
+Reading a search result adds to each customer a `fit` (`strong`, `good` or `partial`, a score and reasons) and the answer to each check (`pass`, `fail` or `unknown`). Rules in `services/fit.py` work these out on each read, with no model call. A check answers `unknown` when the pages read do not say.
+
+### Founder writing, answers and files
+
+| Route | What it does |
+|---|---|
+| `GET`, `PUT /writing` | The goal's rules (up to 10), tone (`like_me`, `friendly`, `direct`, `formal`) and the never-on-Friday switch, plus what the founder's edits changed. A goal with nothing saved follows the user's writing settings |
+| `POST /writing/sample` | Writes one email with the given rules to try them. Saves and sends nothing |
+| `POST /outreach/{person_id}/sound` | Rewrites the middle of an email (`shorter`, `warmer` or an instruction). The greeting and sign-off stay, and a rewrite that adds a fact, name, number, day or link is refused. Saves nothing |
+| `POST /outreach/{person_id}/reply/send` | Sends the founder's answer from their Gmail, in the same thread when there is one, after the outreach send guard. The same text cannot go to the same person twice. Stops follow-ups still waiting |
+| `POST /api/founder/product-file` | Reads a PDF, DOCX or text file (up to 5 MB) and suggests product fields, each checked against a quote from the file. No goal is needed and the file is not stored |
+
+The never-on-Friday rule refuses a schedule on a Friday in the user's time zone (`schedule_on_quiet_day`), and the send worker moves a due send that falls on a Friday by one day. The sample, sound, send and file routes share the `FOUNDER_WRITE_PER_USER` hourly limit with the reply and call drafting routes, as does saving checks. Reminder and notification writes have their own limit.
+
+### Founder website check
+
+`services/site_check.py` fetches the founder's own website, taken from the product or the last site read, and measures three things: how long the home page takes to arrive, six safety checks (https and response headers), and which of up to 8 pages AI assistants can read (`robots.txt` for GPTBot, ClaudeBot and PerplexityBot, `noindex`, and text that shows only after scripts run). No model is used.
+
+It uses the public-only HTTP client, which refuses private addresses on every redirect hop, with a time limit per request and for the whole check and a cap on page size. A finished result is kept in process memory for one hour, and reading the site again makes a new check. Only real fetches count against the per-user hourly limit (`FOUNDER_SITE_CHECK_PER_USER`).
 
 The interactive schema is served at `/docs` and `/openapi.json`. The web app's typed client is generated from it.
 
@@ -134,10 +188,11 @@ The worker is a separate process: `arq app.jobs.worker.WorkerSettings`. It is no
 | `draft_outreach_job` | on demand | Write outreach drafts for a person |
 | `parse_career_arc_job`, `onboarding_lookup_job` | on demand | Parse a career document; look up public facts for a new signup |
 | `research_agent_matches` | on demand | Research matches that agents saved |
+| `founder_scheduled_searches` | cron | Start founder searches whose daily or weekly time has come. Runs at minutes 5, 20, 35 and 50 |
 | `copy_industries` | cron and on demand | Copy newer Explore industries from sourcing. Off unless `INROAD_EXPLORE_COPY_ENABLED` |
 | `sync_ratings`, `sync_opportunities` | on demand and cron | Exchange ratings and opportunity matches with intelligence |
 | `send_user_due_job`, `check_user_replies_job` | fan-out | Per-user send and reply-check work |
-| crons | scheduled | Sync opportunities, expire stale runs, dispatch pending runs, daily agents review, scheduled sends, reply checks, nightly routines |
+| crons | scheduled | Sync opportunities, expire stale runs, dispatch pending runs, daily agents review, scheduled sends, reply checks, nightly routines, founder scheduled searches |
 
 Every goal run is a row in `pipeline_runs` with a status. A shared job wrapper claims the run before doing work, so an arq retry of the same job finds it claimed and does nothing. A sweep fails runs left pending or running past their time limit.
 

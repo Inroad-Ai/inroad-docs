@@ -129,9 +129,19 @@ Sending mode is `manual` by default: the person approves every message. An `auto
 
 A person can switch between goals from the goal switcher in the dashboard. Each goal has its own companies, people and drafts.
 
+In the founder journey a person also:
+
+- says what they sell by typing, speaking or adding a file;
+- keeps track of the day on `/tasks` and `/notifications`, with their own reminders;
+- sets how emails should sound on `/writing`, and changes one email to be shorter or warmer;
+- sends an answer to a customer from their own Gmail after confirming it;
+- sets their own checks on `/rules`, and sees how well each company fits;
+- stops a search, searches for companies like one they name, or lets it repeat daily or weekly;
+- looks back on `/history` and `/reports`.
+
 ## Assistants
 
 Two surfaces run in `inroad-agents` and are reached through `inroad-api`:
 
-- **Ask Inroad**, a chat panel (`/api/ask/*`). It can read the person's pipeline, answer questions, and propose actions such as writing a message. Actions that change anything wait for the person's approval.
+- **Ask Inroad**, a chat panel (`/api/ask/*`). It can read the person's pipeline, answer questions, and propose actions such as writing a message. Actions that change anything wait for the person's approval. Where the browser supports it, the person can talk instead of type. The browser turns speech into text, and Inroad gets only the text.
 - **Projects** (`/projects`, `/api/projects/*`), work the person asks for that an agent plans and runs. The person can preview, approve, pause and resume.

@@ -14,6 +14,7 @@ Inroad calls a number of external services. This page lists each one, what Inroa
 | Applicant-tracking systems | `inroad-sourcing` | Public job listings | Part of the public-data service |
 | Open data (Hacker News, GDELT, Bluesky, Wikidata, news RSS) | `inroad-api`, `inroad-sourcing` | Hiring and news signals | Optional per source |
 | Google public DNS | `inroad-api` | Checking a sender domain's mail setup | Optional |
+| Browser speech recognition | `inroad-web`, in the user's browser | Talking instead of typing | Optional, only when the user presses the microphone |
 
 Nothing here is a statement that a provider endorses Inroad. Each provider's own terms govern its API. Users who connect their own account or key accept that provider's terms directly.
 
@@ -82,6 +83,10 @@ These sources are queried with a company name or domain, never with user data. S
 ## Google public DNS
 
 The sender-domain check looks up SPF, DMARC and DKIM records for the user's own sending domain through Google's DNS-over-HTTPS service. Only the domain name is sent.
+
+## Browser speech recognition
+
+Talk to Inroad and the spoken product description use the speech recognition built into the user's browser (the Web Speech API). The browser, not Inroad, processes the sound. In Chrome the audio is sent to Google to be turned into text, and other browsers may use their own vendor's service under that vendor's terms. Inroad never receives or stores the audio, only the text. The microphone is hidden in browsers without this feature. See [ADR 0017](../decisions/0017-browser-speech-recognition.md).
 
 ## Logos and trademarks
 

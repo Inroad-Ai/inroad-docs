@@ -47,6 +47,7 @@ an accident before changing it.
 | [0014](0014-ats-board-ingestion-with-completeness.md) | ATS board ingestion with completeness | Provider adapters plus a conservative verdict on whether a scan can prove a job closed. |
 | [0015](0015-agent-run-journeys.md) | Agent-run journeys | Every journey is worked by agents. Live web research is bounded, and agents write outreach inside the API's checks. |
 | [0016](0016-adaptive-onboarding-intake.md) | Adaptive onboarding intake | A short model-led conversation fills a quote-checked profile card. Code sets the limits, and fixed questions remain the fallback. |
+| [0017](0017-browser-speech-recognition.md) | Browser speech recognition for Talk to Inroad | The browser turns speech into text. Inroad receives only the text, never the audio. |
 
 ## Template
 

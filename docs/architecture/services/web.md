@@ -18,26 +18,43 @@ Routes are grouped by App Router route groups. The group name does not appear in
 | `(dashboard)` overview | `/overview`, `/overview/welcome` | Signed in and onboarded |
 | `(dashboard)` job search | `/opportunities`, `/research`, `/research/results`, `/companies`, `/companies/[id]`, `/companies/[id]/tailor`, `/companies/pipeline`, `/saved` | Signed in and onboarded |
 | `(dashboard)` people and messages | `/contacts`, `/contacts/[id]`, `/contacts/keep-in-touch`, `/contacts/requests`, `/people`, `/messages`, `/messages/new`, `/messages/review`, `/messages/[personId]` | Signed in and onboarded |
-| `(dashboard)` founder | `/product`, `/product/new`, `/deals`, `/companies/customers/[rank]`, `/companies/compare`, `/companies/[id]/prep`, `/companies/[id]/done`, `/companies/competitors`, `/companies/investors`, `/messages/[personId]/reply` | Signed in and onboarded |
+| `(dashboard)` founder | `/product`, `/product/new`, `/deals`, `/companies/customers/[rank]`, `/companies/compare`, `/companies/[id]/prep`, `/companies/[id]/done`, `/companies/competitors`, `/companies/investors`, `/messages/[personId]/reply`, `/tasks`, `/history` | Signed in and onboarded |
 | `(dashboard)` explore | `/explore`, `/explore/map`, `/explore/[industry]`, `/explore/[industry]/[problem]`, `/explore/[industry]/primer`, `/explore/[industry]/people`, `/explore/[industry]/moving`, `/explore/people`, `/explore/primer`, `/explore/moving`. Top-level `/primer` and `/moving` show a "not open yet" screen. See [Industry Explore](../industry-explore.md) | Signed in and onboarded |
 | `(dashboard)` account | `/profile`, `/settings`, `/integrations`, `/notifications` | Signed in and onboarded |
 | `(dashboard)` assistant | `/projects`, `/projects/[id]`, `/coach` | Signed in and onboarded |
 
 ### Founder navigation and Home
 
-For a founder goal the side navigation lists Companies, Emails, Deals, Website report, People, Competitors and Investors, with counts from `lib/founder/menu.ts`. The pipeline card shows progress toward the first ten customers. Entries with nothing behind them yet (Tasks, Notifications, History, Reports, How we write) show a Soon tag and are not links. On a phone, `FounderTabBar` adds a bottom bar with Home, Companies, Deals and More; its talk button is disabled and marked Soon.
+For a founder goal the side navigation lists Home, Tasks and Notifications, then Companies, Emails, Deals, Website report, People, Competitors and Investors, then Live work, History and Reports, then How we choose and How we write. Counts come from `lib/founder/menu.ts` and `menu/TaskCounts.tsx`. The pipeline card shows progress toward the first ten customers. On a phone, `FounderTabBar` adds a bottom bar with Home, Companies, Deals and More; its talk button is disabled and marked Soon.
 
-Home (`/overview`, `FounderHomePage`) shows the next step until a search has companies. Then it shows the companies with a reason to buy and the emails that need a yes. Once an email is sent it also shows a funnel, any answer and this week's work (`lib/founder/daily.ts`).
+Home (`/overview`, `FounderHomePage`) shows the next step until a search has companies. Then it shows the companies with a reason to buy and the emails that need a yes. Once an email is sent it also shows a funnel, any answer and this week's work (`lib/founder/daily.ts`). Home also has due reminders, up to three questions about missing product facts, the choice of how often to search again and, when a later search found something, New since you asked.
 
 ### Founder setup and results
 
 The last onboarding step for a founder is the short product form. If there is a website, the site is read first and `StepCheckProduct` asks the founder to check what was filled. Setup then ends on a "See results" screen (`SearchResults`) that shows the search as it runs: what it is doing, what it knows, the companies so far and a first email. When nothing or only a few companies fit, it offers to change the request, or to look anywhere when the search is limited to a place.
 
+A running search can be stopped from the results screen, which keeps the companies found so far, and Tell me when one shows up asks for later notices. When there are no companies, the founder can name one they would love to have and search for others like it.
+
+The product form also takes input two other ways (`ProductInputs`): the founder can say what the product does (shown only where the browser has speech recognition, see [Talk to Inroad](#talk-to-inroad)), or Add a file (PDF, DOCX or text), which fills the answers from what the file says.
+
+### Founder daily pages
+
+| Route | What it shows |
+|---|---|
+| `/tasks` | Answers, emails, calls and reminders that wait, split into Today and Later, with scheduled sends, the week ahead and what was done lately |
+| `/notifications` | For a founder goal: answers, finished searches, booked calls and reminders, what comes next, mark all as read and a switch per group. Other journeys keep their own page |
+| `/history` | What happened in the pipeline by day, filtered to the founder or Inroad, with a CSV download |
+| `/reports` | For a founder goal: weekly numbers, answers by kind of customer, answer times, what was left out and next steps. Download as PDF uses the browser's print |
+| `/writing` | How we write: rules, tone, never on Friday, a trial email and what the founder's edits changed |
+| `/rules` | How we choose, with Your checks: the founder's own must-haves and how important each is |
+
+Customer rows and the company drawer show the check marks that come with each search result.
+
 ### Founder website report and product form
 
 A founder describes the product with one short form, `ProductBasics`: name, one sentence, what kind of product, who buys it, and where the customers are. "Who buys it" is a list of chips picked from ideas or typed by hand, up to 6. The ideas are the site read's own suggestions first, then a fixed list for the product kind (`lib/founder/buyer-suggestions.ts`), so the kind question comes first.
 
-`/product` is titled Website report. Above the form, `SiteReport` says which of four things a buyer looks for the last site read found: what the product does, who it is for, a price and a named customer. It lists what to add for each missing one. It reports only what the read found and scores nothing (`lib/founder/site-report.ts`). Below it is the product form with its optional fields (website, price, features, tools buyers use, existing customers, who to leave out, category and description).
+`/product` is titled Website report. Above the form, `SiteReport` says which of four things a buyer looks for the last site read found: what the product does, who it is for, a price and a named customer. It lists what to add for each missing one. It reports only what the read found (`lib/founder/site-report.ts`). Three rings above come from the API's website check: how fast the site opens, its safety checks and which pages AI assistants can read (`lib/founder/site-check.ts`). Below it is the product form with its optional fields (website, price, features, tools buyers use, existing customers, who to leave out, category and description).
 
 ### Founder Companies page
 
@@ -119,7 +136,9 @@ In the letter (`FounderDraftEditor`), `ReachTo` says who the message goes to and
 
 Once sent, `SentCard` shows when and to whom, links to the Gmail thread and links to the reply page. `FollowUps` writes the next follow-up in the same thread until the contact replies.
 
-`/messages/[personId]/reply` (`FounderReplyPage`) is for an answer. The founder pastes what the customer wrote and the API drafts a reply, with what the customer asks for and what each line rests on. The founder can edit it or say what to change. Nothing is saved or sent from this page.
+`/messages/[personId]/reply` (`FounderReplyPage`) is for an answer. The founder pastes what the customer wrote and the API drafts a reply, with what the customer asks for and what each line rests on. The founder can edit it or say what to change. Send my answer (`FounderReplySend`) asks once more and then sends it from the founder's Gmail. Nothing goes without the second click.
+
+In the letter editor, `SoundChange` rewrites the email as Shorter, Warmer or as the founder says, and the founder keeps the new text or undoes it.
 
 ### Founder deals and calls
 
@@ -127,9 +146,15 @@ Once sent, `SentCard` shows when and to whom, links to the Gmail thread and link
 
 `/companies/[id]/prep` is the page before a call. `id` is the customer's person id (a saved company id also works). The founder books the time, then prepares: an aim, lines to say, questions the customer may ask and a checklist. It can save the call to a calendar file.
 
-`/companies/[id]/done` asks how the call went. Notes are turned into promises and a next step for the founder to confirm, then the founder records the decision. A yes shows the new customer page with what to do next.
+`/companies/[id]/done` asks how the call went. Notes are turned into promises and a next step for the founder to confirm, then the founder records the decision. A yes shows the new customer page with what to do next and what was learnt. For a no, the founder can pick or type a reason, there and on the deals board.
 
 The call and conversation parts that meet people also uses live in `components/composed/call/` and `components/composed/conversation/`.
+
+### Talk to Inroad
+
+The Ask panel has a voice view (`components/composed/ask/TalkView.tsx`), opened from the microphone beside Ask Inroad or from inside the panel. It listens through the browser's Web Speech API (`hooks/useSpeechInput.ts`, `lib/ask/speech.ts`), shows the words, and sends them as an ordinary Ask question when the founder presses That is all. It can read the answer aloud with the browser's speech synthesis. Anything that changes data still needs a yes on screen. Where the browser has no speech recognition, the microphone buttons are hidden. Inroad receives only the words. See [ADR 0017](../../decisions/0017-browser-speech-recognition.md).
+
+For a founder, an empty Ask panel on Home, Companies, Emails or Deals offers quick questions and actions for that page (`lib/ask/page-actions.ts`).
 
 ### Founder investors and competitors pages
 

@@ -65,6 +65,12 @@ erDiagram
     people ||--o{ person_outcomes : records
     people ||--o| meetings : has
     people ||--o| founder_deals : decided
+    people ||--o{ founder_sent_replies : answered
+    goals ||--o| founder_writing : styles
+    goals ||--o{ founder_reminders : has
+    founder_products ||--o| founder_search_settings : repeats
+    founder_products ||--o| founder_check_sets : judged_by
+    founder_products ||--o{ founder_alerts : announces
     goals ||--o{ pipeline_runs : runs
     pipeline_runs ||--o{ pipeline_steps : logs
     companies ||--o{ research_runs : researched_by
@@ -79,6 +85,7 @@ erDiagram
 | Goals | `goals`, `today_item_states` | A goal scopes companies, people and pipelines |
 | Companies and people | `companies`, `people`, `person_outcomes`, `do_not_contact` | `companies` holds the per-user copy of research mapped from sourcing's dossier |
 | Founder customers | `founder_products`, `founder_results`, `founder_contacts`, `founder_deals` | A founder's products, search results, customers written to and what each decided |
+| Founder daily work | `founder_reminders`, `founder_notice_states`, `founder_writing`, `founder_search_settings`, `founder_alerts`, `founder_check_sets`, `founder_sent_replies` | Reminders, notification read state, email style, repeat searches and their notices, the founder's own checks and answers sent |
 | Calls | `meetings` | One per person: time, preparation, notes, promises, next step, quote and things to remember. Meet people and founder both use it |
 | Outreach | `outreach_drafts`, `outreach_edits`, `outreach_send_log`, `contact_ledger` | Drafts, send state and the guard that limits sending |
 | Pipelines | `pipeline_runs`, `pipeline_steps`, `research_runs` | Every background run writes progress as it executes |
@@ -94,8 +101,23 @@ erDiagram
 | `user_id`, `goal_id`, `person_id` | Owner, goal and customer. Each cascades on delete. `person_id` is unique |
 | `result` | `won`, `not_yet` or `no` (a `CHECK` constraint) |
 | `agreed` | What they agreed to, in the founder's words. Optional |
+| `lost_reason` | Why they said no, as the founder picked or typed it. Only with `no`. Optional |
 | `previous_stage`, `previous_company_stage` | Stages before the decision, to restore when `won` is undone. The company one is empty when there is no saved company |
 | `decided_at` | When the decision was made |
+
+The founder daily work tables. Every one carries `user_id`, and rows are removed with the user, goal, product or person they belong to.
+
+| Table | Key columns | Holds |
+|---|---|---|
+| `founder_reminders` | `goal_id`, optional `person_id`, `customer_key`, `company` | `note`, `due_at`, `done_at` |
+| `founder_notice_states` | Primary key `(user_id, goal_id)` | `read_at` and the `muted` groups. The notices themselves are not stored |
+| `founder_writing` | Primary key `goal_id` | `rules`, `tone` (a `CHECK` constraint), `never_friday` |
+| `founder_search_settings` | Primary key `product_id` | `frequency` (`off`, `daily`, `weekly`), `next_run_at`, `watching` |
+| `founder_alerts` | Unique `run_id` | `product_id`, how many companies were `found` and the first five `names` |
+| `founder_check_sets` | Primary key `product_id` | `checks` as JSON |
+| `founder_sent_replies` | Unique `(person_id, body_hash)` | `subject`, `body`, Gmail thread and message ids, `sent_at`. The unique hash stops a double send |
+
+Fit ratings and check answers are not stored. They are worked out when a search result is read.
 
 ## inroad-sourcing
 
@@ -198,6 +220,7 @@ All carry `user_id` with no foreign key to the API. Foreign keys exist only betw
 | Contacts the user saves, with emails found through the user's own enrichment connections | api | `people` | Per user. Email carries status, confidence, provider and check time |
 | Call preparation, notes and decisions about a contact | api | `meetings`, `founder_deals` | Per user. Removed with the account, goal or person |
 | Outreach drafts and send log | api | `outreach_drafts`, `outreach_send_log` | Per user |
+| Answers sent to customers, reminders and writing rules | api | `founder_sent_replies`, `founder_reminders`, `founder_writing` | Per user, free text written by the founder. Removed with the account, goal or person |
 | Provider and mail credentials | api | `connections` | Encrypted before storage. Write-only through the API |
 | Email and reset tokens, refresh tokens | api | `auth_tokens`, `refresh_tokens` | Stored as hashes only |
 | Minimal profile snapshot (roles, skills, place, saved company domains, years, excluded countries) | intelligence | `profiles` | Only for users who opted in. Removed on opt-out or account deletion |

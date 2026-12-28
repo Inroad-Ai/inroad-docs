@@ -61,6 +61,7 @@ Cron jobs:
 | Send scheduled | Every minute | Find users with due scheduled emails and queue one job each |
 | Check replies | Every 30 minutes | Queue one reply check per user with sent threads to watch |
 | Run routines | Every 15 minutes | Start each opted-in user's nightly drafting at their local hour |
+| Founder scheduled searches | At minutes 5, 20, 35 and 50 | Start founder searches whose daily or weekly time has come. Skips users with no session issued in 14 days |
 | Copy industries | 06:20, 12:20 and 18:20 UTC | Copy Explore industries sourcing published. Off unless `INROAD_EXPLORE_COPY_ENABLED` |
 
 ## inroad-sourcing
