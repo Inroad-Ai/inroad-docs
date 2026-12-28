@@ -99,7 +99,7 @@ Three patterns cover work that takes more than a request:
 
 1. **Polling a run.** `lib/run-polling.ts` polls a pipeline run until it is no longer `pending` or `running`, with an interval, an attempt budget and an abort signal. Match runs, outreach draft runs and several journey runs use it.
 2. **Streaming research.** `lib/research-runs.tsx` calls `POST /api/companies/research/stream` and reads the event stream, showing per-source progress. If the API answers with a header that marks the run as resumable and the connection drops, the stream reopens and the API replays progress from the start.
-3. **Streaming chat.** Ask Inroad reads the API's server-sent event relay (`lib/ask/live.ts`) and renders answer text, tool steps, result blocks and approval cards. Only http and https links in streamed items are rendered.
+3. **Streaming chat.** Ask Inroad reads the API's server-sent event relay (`lib/ask/live.ts`) and renders answer text, tool steps, result blocks and approval cards. Only http and https links in streamed items are rendered. Tables, charts and diagrams are checked in `lib/ask/visuals.ts` before they are drawn, and one that does not hold together is skipped.
 
 ### Founder reach-out
 

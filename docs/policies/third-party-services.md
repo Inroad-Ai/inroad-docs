@@ -49,7 +49,7 @@ What a model receives depends on the feature:
 | Matching and fit | Company facts and the profile fields needed to judge fit |
 | Drafting outreach | The user's relevant profile facts and public facts about the company and person |
 | Public-data extraction (`inroad-sourcing`) | Text from public company pages. No user data |
-| Agents and Ask Inroad | The user's question and the context tools return, scoped to that user |
+| Agents and Ask Inroad | The user's question and the context tools return, scoped to that user. This includes text from files the user attached. A picture or scan is sent once so its text can be read, without its location data |
 
 Providers retain and use API data under their own terms, which a deployer should read before choosing one. Passwords, tokens and keys are never put in a prompt.
 

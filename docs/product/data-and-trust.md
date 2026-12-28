@@ -20,6 +20,7 @@ This document explains, at the product level, what data Inroad handles, how it s
 | Account email, password hash or Google identity | Sign-in | `inroad-api` database |
 | Profile: name, contact details, links, location, work history, education, projects, skills, summary | Matching and drafting | `inroad-api` database |
 | Resume file contents (parsed text and fields) | Fill the profile | Parsed fields are stored in the profile. The upload is read, parsed and not kept as a file store. |
+| Files attached in Ask Inroad (the text read from them) | Answer questions about them | `inroad-agents` database, with the chat. Deleted with the chat, with the account, or after 30 days without use. The file itself is not kept. |
 | Career document | Deeper context for drafts and matching | `inroad-api` database |
 | Search preferences, places to leave out | Matching and filtering | `inroad-api` database |
 | Goals and their intent | Decide what each pipeline does | `inroad-api` database |

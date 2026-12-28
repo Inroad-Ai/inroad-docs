@@ -89,9 +89,13 @@ The Concierge is a LangGraph chat agent with a checkpointer. Its tools:
 
 - **Look things up:** search companies, search jobs, get a company, search the web, read a page, research a company, read a goal's results.
 - **Read the workspace** (`get_workspace`): what the person already has in a goal, with ids: saved companies and their stage and notes, people, a founder's found customers, Today, messages waiting in Review, scheduled emails, do not contact.
+- **Read an attached file:** `read_file` (a part of the text, or the places a word appears) and `work_out` (totals, averages, counts or rows of a sheet, worked out in code).
+- **Draw:** `show_table`, `show_chart`, `show_diagram`. Each sends one block with a title and a source, which the browser draws and the chat keeps.
 - **Propose a change:** a goal, a goal update, goal order, search preferences, profile details, a remembered fact, a search or project to start, a message to send, and the workspace changes below.
 
 A proposal does not change anything. It creates a pending approval record in Redis with an expiry. The browser shows an approval card, and the person's decision comes back through a resume call that carries the action out once. Approvals are bound to the user who owns them. The decision is also written to the conversation so later turns know it.
+
+**Files.** `inroad-api` reads a file and sends its text or sheets with the message. They are kept in `conversation_files`, which is deleted with the conversation. A chat holds up to 20. The prompt lists their names, and the content comes only through the tools. A file is outside text, like a web page. See [ADR 0019](../../decisions/0019-files-and-visuals-in-ask-inroad.md).
 
 **Our data first, then the web.** When a search of our own data finds nothing, or finds something only after dropping the country or the hiring filter, the tool's result tells the model to search the web in the same turn. The prompt does not allow an answer of "none" before that.
 
@@ -144,6 +148,7 @@ The API is the only caller. Each call is signed with a service token whose audie
 |---|---|---|
 | Plans | `/v1/plans` (start, events, steps by run) | Hand-off of a goal run, progress events |
 | Conversations | `/v1/conversations` (list, messages, send, turn events, resume, delete) | Ask Inroad, relayed by the API as `/api/ask` |
+| Files | `/v1/files/read-images` | Turns pictures attached in Ask into text, once |
 | Projects | `/v1/projects` (preview, create, list, get, pause, resume, approve) | Longer multi-step requests |
 | Reviews | `/v1/reviews` | The daily review: new matches and the day's drafts, which wait for approval |
 | Tailor, founder brief, industries, journey recommendation | `/v1/tailor`, `/v1/founder-brief`, `/v1/industries`, `/v1/journey-recommendation` | Background jobs relayed from the matching `/api` routes |

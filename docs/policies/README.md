@@ -25,7 +25,7 @@ Inroad is several services. The split matters for privacy, because each service 
 | `inroad-api` | Accounts, profiles, outreach, orchestration | Accounts, profiles, parsed resumes, drafts, send history, encrypted provider keys |
 | `inroad-sourcing` | Reads public company websites and open data | Public company facts; people named on company sites, with retention and suppression |
 | `inroad-intelligence` | Scores public signals against opted-in profile snapshots | A minimal snapshot per opted-in user |
-| `inroad-agents` | Agent runtime behind goals and Ask Inroad | No long-term user store of its own; calls back into `inroad-api` |
+| `inroad-agents` | Agent runtime behind goals and Ask Inroad | Plans and their results, remembered facts, and Ask Inroad chats with the text read from attached files. Calls back into `inroad-api` for everything else |
 | `inroad-admin` | Operator interface | Whatever an operator is permitted to view |
 
 ## Contact

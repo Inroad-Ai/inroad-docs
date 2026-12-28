@@ -93,6 +93,7 @@ Every interactive component handles the states below. If you build a new one, co
 | `Combobox` | Text field with a list of ideas that opens right under it and filters as you type. Arrow keys move, Enter picks, Escape closes. Typed text is always kept, so an idea is never required. With `onPick` it adds instead of filling: a picked idea, or the typed text on Enter, goes to `onPick` and the field clears. | `id`, `value`, `options`, `onChange`, `onPick`, `placeholder`, `invalid` |
 | `CompanyLogo` | Company logo with a monogram fallback if the image fails. | `logoUrl`, `seed`, `size` |
 | `DataField` | One read-only label and value pair, inside a `<dl>`. | `label`, children |
+| `Diagram` | A flow or mind map drawn from Mermaid text and shown as an image. Loads on demand. | `code`, `label`, `alt`, `fallback` |
 | `Drawer` | Edge-pinned panel; closes on Escape or backdrop click; locks body scroll; restores focus. | `open`, `onClose`, `label`, `side`, `wide` |
 | `EmptyState` | A muted sentence for an empty list. | `className`, children |
 | `Eyebrow` | Mono uppercase label, optional amber dot. | `as`, `dot` (static, live) |
@@ -101,6 +102,7 @@ Every interactive component handles the states below. If you build a new one, co
 | `IconButton` | Round icon-only button. | `label` (required), `href` |
 | `Icons`, `icons/` | Inline SVG icon set. | `IconProps` |
 | `Input` | Text input. | Native props |
+| `LineChart` | Lines over time or any order. Hidden from assistive tech: show the figures as a table beside it. | `rows`, `series`, `format` |
 | `Logo` | The mark, or mark plus wordmark. | `variant` (mark, full) |
 | `Menu` | Dropdown of actions. Portal, flips near the viewport edge, arrow-key navigation. | `trigger`, `label`, `items`, `align`, `size`, `block` |
 | `Modal` | Centred dialog. Escape and backdrop close it. | `open`, `onClose`, `title` |
@@ -109,6 +111,7 @@ Every interactive component handles the states below. If you build a new one, co
 | `Pagination` | "Showing 11 to 20 of 34" with previous, next and page numbers. | `page`, `pageCount`, `total`, `pageSize`, `onChange` |
 | `PasswordInput` | Password with show and hide toggle. Used for every password field. | Native props except `type` |
 | `PersonStageBadge` | Badge for a contact stage: Found, Contacted, Replied, Closed. | `stage` |
+| `PieChart` | Parts of a whole. Hidden from assistive tech: list names and figures beside it. | `values` |
 | `ProgressBar` | Thin filled track. Announced as a progressbar when given a label. | `value` (0 to 1), `tone`, `thick`, `pulse`, `label` |
 | `Provenance` | Dot and words naming where a fact came from. | `kind`, `label` |
 | `RepeatableList` | Add and remove rows of whatever the caller renders. | `items`, `onChange`, `newItem`, `addLabel`, `emptyLabel` |

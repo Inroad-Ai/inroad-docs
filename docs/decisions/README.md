@@ -48,6 +48,7 @@ an accident before changing it.
 | [0015](0015-agent-run-journeys.md) | Agent-run journeys | Every journey is worked by agents. Live web research is bounded, and agents write outreach inside the API's checks. |
 | [0016](0016-adaptive-onboarding-intake.md) | Adaptive onboarding intake | A short model-led conversation fills a quote-checked profile card. Code sets the limits, and fixed questions remain the fallback. |
 | [0018](0018-pipelines-for-goals-of-their-own-kind.md) | Pipelines for goals of their own kind | A model describes the goal, code builds the plan, and a list in code says what Inroad does not do. |
+| [0019](0019-files-and-visuals-in-ask-inroad.md) | Files, tables, charts and diagrams in Ask Inroad | The text read from a file is kept with its chat, code does the sums, and the model describes what code draws. |
 
 ## Template
 
