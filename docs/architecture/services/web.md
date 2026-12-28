@@ -17,7 +17,7 @@ Routes are grouped by App Router route groups. The group name does not appear in
 | `(onboarding)` | `/onboarding` | Signed in |
 | `(dashboard)` overview | `/overview`, `/overview/welcome` | Signed in and onboarded |
 | `(dashboard)` job search | `/opportunities`, `/research`, `/research/results`, `/companies`, `/companies/[id]`, `/companies/[id]/tailor`, `/companies/pipeline`, `/saved` | Signed in and onboarded |
-| `(dashboard)` people and messages | `/contacts`, `/contacts/[id]`, `/contacts/keep-in-touch`, `/contacts/requests`, `/people`, `/messages`, `/messages/new`, `/messages/review`, `/messages/[personId]` | Signed in and onboarded |
+| `(dashboard)` people and messages | `/contacts`, `/contacts/[id]`, `/contacts/keep-in-touch`, `/contacts/requests`, `/people`, `/compare`, `/messages`, `/messages/new`, `/messages/review`, `/messages/[personId]` | Signed in and onboarded |
 | `(dashboard)` founder | `/product`, `/product/new`, `/companies/customers/[rank]`, `/companies/competitors`, `/companies/investors` | Signed in and onboarded |
 | `(dashboard)` explore | `/explore`, `/explore/map`, `/explore/[industry]`, `/explore/[industry]/[problem]`, `/explore/[industry]/primer`, `/explore/[industry]/people`, `/explore/[industry]/moving`, `/explore/people`, `/explore/primer`, `/explore/moving`. Top-level `/primer` and `/moving` show a "not open yet" screen. See [Industry Explore](../industry-explore.md) | Signed in and onboarded |
 | `(dashboard)` account | `/profile`, `/settings`, `/integrations`, `/notifications` | Signed in and onboarded |
@@ -38,6 +38,12 @@ Above the list sit a customer type picker, a search box and a sort: Ready to con
 `CustomersTable` has one row per company: Company (name, kind and site), Why now, Write to (the named buyer, or "Nobody found yet"), Where it is (the status and `WriteMessage`), and Found. Companies the newest search found first carry a New badge. Clicking a row opens the company in a `Drawer` on the right (`/companies/customers/[rank]`, `LiveCustomerPage`), over the list, which stays mounted with its filters (`app/(dashboard)/companies/(list)/layout.tsx`). The drawer shows Why now, What they said (the proof), Facts, People and Competitors, with Write a message, Not a fit, and Previous and Next at the bottom. Close or Escape goes back to the list.
 
 People (`/contacts`, `BuyersTable`) lists every named buyer from the latest search: Person (name and title), Company, Best way (a saved email first, then the best found route) and Where it is, with Write a message. Clicking a row opens that person's page once a message is started, otherwise the company drawer. People with a way to reach them come first.
+
+### Side by side (Meet people)
+
+On the Meet people list, picking two or three people shows Compare in the bulk bar. It opens `/compare?people=id,id,id` (`ComparePage`), which asks the same six questions about each person: what you share, whether you can help them, whether they like messages, who could introduce you, how to reach them, and how well they match. The page has no endpoint of its own. The answers come from the goal's people and its connections (`lib/data/compare-people.ts`), and a fact nobody found is shown as not known.
+
+"Start here" marks who to write to first, in the same order the list uses for "Best reason first". People already written to, turned down, or who said not now are skipped. When the top two rank the same, nobody is marked. The API stores no time zone and no best time to write for a person, so the page does not ask about either.
 
 Which journeys a person can choose is controlled by `lib/features.ts`, which also has switches for areas that should be hidden until their backend exists.
 
