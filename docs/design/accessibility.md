@@ -60,8 +60,8 @@ This page lists the accessibility requirements every contributor must meet, and 
 
 ### Touch and size
 
-- Controls are at least 44px tall below 640px (`Button`, `Tabs`, `Input`, `Select`, `Menu`, `IconButton`).
-- Layouts work at 360px wide and when text is zoomed to 200%. Use rem-based sizes from tokens, and `minmax(0, 1fr)` so content reflows.
+- Controls are at least 44px tall below 640px and on any touch screen (`Button`, `Tabs`, `Input`, `Select`, `Menu`, `IconButton`). Use the `touch` variant for this. See [Breakpoints](foundations.md#breakpoints).
+- Layouts work at 320px wide and when text is zoomed to 200%. Use rem-based sizes from tokens, and `minmax(0, 1fr)` so content reflows.
 - Do not disable zoom.
 
 ### Content
@@ -90,6 +90,7 @@ This page lists the accessibility requirements every contributor must meet, and 
 | Menus | Portal, arrow keys, Home and End, `Escape`, focus returns to the trigger. |
 | Command palette | `role="combobox"` with `aria-activedescendant` and a `listbox`. |
 | Drawer | Focus moves in, focus returns to the opener, body scroll locked, `Escape` closes. |
+| Side menu below 1024px | Focus moves in and returns to the opener, `Escape` closes. The page behind is `inert`, so `Tab` cannot reach it. A closed menu is out of the tab order. |
 | Decorative marks | Dots, avatars, logos tiles, node field and skeletons are `aria-hidden` or `alt=""`. |
 | Status not by colour | `Provenance` always pairs a dot with words. `EmailTrust` adds spoken meaning. Notification bell names the unread count. |
 | Nav | Side rail is an `aside` labelled "Main". The current item has `aria-current="page"`. |
@@ -108,7 +109,7 @@ These are real gaps in the current code. Fixing one is a welcome contribution.
 7. **No skip link.** There is no "Skip to content" link before the side rail.
 8. **Unlabelled navigation.** The `nav` inside the side rail has no label of its own. The `aside` around it is labelled "Main".
 9. **Command palette focus.** The palette opens with `aria-modal`, focuses its input with `autoFocus`, but it does not restore focus to the opener on close. It holds `Tab` inside the input, so focus does not escape while it is open.
-10. **Dashboard kit sizes.** The `.dash` kit uses fixed pixel sizes, such as 12.5px and 13.5px text and a 30px small button. Fixed pixel text does not follow a changed browser font size. Touch targets there are below 44px.
+10. **Dashboard kit sizes.** The `.dash` kit uses fixed pixel sizes, such as 12.5px and 13.5px text and a 30px small button. Fixed pixel text does not follow a changed browser font size. Rail rows and icon buttons grow to 44px on a phone or touch screen. Check the size of any other kit control you use there.
 11. **Automated checks.** `package.json` lists no accessibility test tooling such as axe. Checks today are manual.
 
 ## How to check your change

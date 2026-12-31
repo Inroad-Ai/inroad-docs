@@ -50,7 +50,7 @@ Guidance for contributors:
 These patterns repeat across the primitives. Follow them in new components.
 
 - **Variants are string unions with a default.** `variant?: "primary" | "quiet" | "ghost"` with `"primary"` as the default. Map each value to a class string in a `Record`, as `Button`, `Card`, `Badge` and `Tabs` do.
-- **Sizes are `xs`, `sm`, `md`, `lg`.** `Button` is `xs` 28px, `sm` 32px, `md` 36px, `lg` 44px tall, and at least 44px below 640px. Avatars and monograms use `xs` to `xl`.
+- **Sizes are `xs`, `sm`, `md`, `lg`.** `Button` is `xs` 28px, `sm` 32px, `md` 36px, `lg` 44px tall. Below 640px and on touch screens every size is 44px. Avatars and monograms use `xs` to `xl`.
 - **Extend native props.** A control takes the props of the element it renders (`InputHTMLAttributes`, `ButtonHTMLAttributes`) and spreads the rest onto it.
 - **`className` is for layout only.** Callers use it for margins and width. It is appended after the component's own classes. A few components send it to a wrapper rather than the control: `PasswordInput`, `UrlInput`, `Select`. That is stated in their comments.
 - **Polymorphism by prop.** `Button` renders a Next `Link` when given `href`. `IconButton` does the same. `Card` takes `as` (`div`, `section`, `article`, `li`). `Eyebrow` takes `as` for the heading level.
@@ -103,7 +103,7 @@ Every interactive component handles the states below. If you build a new one, co
 | `Input` | Text input. | Native props |
 | `Logo` | The mark, or mark plus wordmark. | `variant` (mark, full) |
 | `Menu` | Dropdown of actions. Portal, flips near the viewport edge, arrow-key navigation. | `trigger`, `label`, `items`, `align`, `size`, `block` |
-| `Modal` | Centred dialog. Escape and backdrop close it. | `open`, `onClose`, `title` |
+| `Modal` | Centred dialog, or a sheet at the bottom edge on a phone. Escape and backdrop close it. | `open`, `onClose`, `title` |
 | `NodeField` | Canvas of nodes behind landing, auth and onboarding. Pauses off-screen and under reduced motion. | Types in `lib/node-field` |
 | `Notice` | Short message about something that just happened. | `tone` (error, success, neutral), `boxed`, `size` |
 | `Pagination` | "Showing 11 to 20 of 34" with previous, next and page numbers. | `page`, `pageCount`, `total`, `pageSize`, `onChange` |
@@ -124,7 +124,7 @@ Every interactive component handles the states below. If you build a new one, co
 | `StatusBadge` | Badge for a pipeline stage: Researched, Contacted, Responded, Interviewing, Closed, Rejected. | `stage` |
 | `StatusDot` | Coloured dot for idle, pending, done, failed. Renders no text. | `state` |
 | `Switch` | On and off control that saves itself. `role="switch"`. | `checked`, `onChange`, `label` |
-| `Tabs` | Tab strip only; the caller renders the panel. | `items`, `activeId`, `onChange`, `variant` (segmented, underline) |
+| `Tabs` | Tab strip only; the caller renders the panel. On a phone it is one line that scrolls sideways, or equal columns with `phoneColumns`. | `items`, `activeId`, `onChange`, `variant` (segmented, underline), `phoneColumns` (2, 3) |
 | `TagInput` | Free-form tags. Enter or comma adds, Backspace on empty removes the last. | `value`, `onChange`, `placeholder` |
 | `Textarea` | Multi-line input. | Native props |
 | `TextLink` | Inline teal link. `external` opens a new tab. | `href`, `external` |
@@ -172,7 +172,7 @@ These are grouped by feature. Not every file is listed. Look in the folder for t
 3. Use token classes only. No hex, no arbitrary pixel values, no inline fonts.
 4. Cover the states table: rest, hover, focus, disabled, loading, empty, error as they apply.
 5. Give it a role, a name and keyboard behaviour. See [Accessibility](accessibility.md).
-6. Test in light and dark, and at 360px wide.
+6. Test in light and dark, and at 320px wide.
 
 ## Known inconsistencies
 

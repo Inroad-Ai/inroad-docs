@@ -156,14 +156,16 @@ Spacing uses Tailwind's default 4px scale (`p-4` is 16px). These are the named t
 | --- | --- | --- |
 | `--space-page` (`p-page`) | clamp(1.25rem, 3vw, 2.5rem) | Page side gutter: 20px on a 360px phone, up to 40px on wide screens. |
 | `--space-safe` (`pb-safe`) | `env(safe-area-inset-bottom)` | The part of the screen the phone's home bar covers. |
-| `--space-tabbar` (`bottom-tabbar`, `h-tabbar`) | 3.25rem plus `--space-safe` | Height of the bottom tab bar, for anything that sits above it. |
+| `--space-gutter` (`-mx-gutter`) | 1.25rem, 1rem in Find customers below 768px | Side margin of a dashboard page below 1024px. Use the negative class for a strip that runs to the edges of the screen. |
+| `--size-tabbar` (`bottom-tabbar`, `h-tabbar`) | 4rem plus `--space-safe` | Height of both bottom tab bars, for anything that sits above one. |
+| `--size-over-tabbar` (`bottom-over-tabbar`) | `--size-tabbar` plus 2rem | The same, for Find customers, whose Talk button stands above the bar. |
 
 Common patterns in the primitives:
 
 - Card padding: `sm` 16px, `md` 20px (24px from the `sm` breakpoint), `lg` 24px (32px from `sm`).
 - Field: label, 8px gap, control, 8px gap, hint or error.
 - Dialog panel: 28px padding, 16px between title and body.
-- Dashboard content: 28px top and 56px sides on desktop, 20px on screens below 1024px.
+- Dashboard content: 28px top and 56px sides on desktop, 20px on screens below 1024px (`--space-gutter`). Find customers uses 16px below 768px.
 
 Use the scale. Do not write arbitrary values such as `mt-[13px]`.
 
@@ -220,7 +222,7 @@ Always use `minmax(0, 1fr)` rather than bare `1fr` so long text can shrink inste
 
 ## Breakpoints
 
-Tailwind's defaults apply, plus one custom variant.
+Tailwind's defaults apply, plus three custom variants.
 
 | Name | Width | Notes |
 | --- | --- | --- |
@@ -230,8 +232,10 @@ Tailwind's defaults apply, plus one custom variant.
 | `xl` | 1280px | |
 | `2xl` | 1536px | |
 | `short` | height up to 760px | Custom variant for phones held in landscape. Used by the landing page. |
+| `touch` | width up to 639px, or a coarse pointer | Custom variant for finger sizes: 44px controls and 16px typed text. It covers touch tablets as well as phones. |
+| `tiny` | width up to 374px | Custom variant for the narrowest phones, where a bar has room for icons only. |
 
-The dashboard has its own switch at 1023px (CSS `max-width: 1023px`). Below it, the side rail becomes an off-canvas drawer opened from a menu button, the scrim covers the page, and content padding shrinks to 20px. Design mobile first: a layout must work at 360px wide.
+The dashboard has its own switch at 1023px (CSS `max-width: 1023px`). Below it, the side rail becomes an off-canvas drawer opened from a menu button, the scrim covers the page, and content padding shrinks to 20px. Below 768px, Find customers and Meet people have a bottom tab bar, and its More button opens the drawer instead. Design mobile first: a layout must work at 320px wide.
 
 On devices without hover (`@media (hover: none)`), controls that normally appear on hover, such as the stage-move button, are always visible.
 

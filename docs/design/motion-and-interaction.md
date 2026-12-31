@@ -88,7 +88,7 @@ What exists in the code today.
 | Component | Keys |
 | --- | --- |
 | Everything native (buttons, links, inputs, selects, checkboxes) | Standard browser behaviour. Use the native element when you can. |
-| `Modal` | `Escape` closes. |
+| `Modal` | `Escape` closes. Focus moves to the panel on open, unless a field inside takes it, and returns to the opener on close. Body scroll is locked. |
 | `Drawer` | `Escape` closes. Focus moves to the panel on open and returns to the opener on close. Body scroll is locked. |
 | `Menu` | `Enter` or `Space` opens. Focus moves to the first enabled item. `ArrowDown`, `ArrowUp`, `Home`, `End` move between items. `Escape` closes. `Tab` closes and returns focus to the trigger. It closes on outside click, scroll and resize. |
 | Command palette | `Ctrl K` or `Cmd K` opens from anywhere. `ArrowUp` and `ArrowDown` move through results, `Enter` runs the selected one, `Escape` closes, `Tab` is held inside the input. |
@@ -113,11 +113,11 @@ Rules for new components:
 - **Cards** with `interactive` take the stronger ring on `focus-within`.
 - **Selection colour** is amber with `on-amber` text, so highlighted text stays readable.
 - **Focus order** follows the DOM. Do not use positive `tabIndex` values.
-- **Programmatic focus** is used when a drawer opens and when a menu opens. A short list of other places call `.focus()` after an action, such as returning to a trigger.
+- **Programmatic focus** is used when a dialog, a drawer or a menu opens. A short list of other places call `.focus()` after an action, such as returning to a trigger.
 - **Scroll margin.** `html` has `scroll-padding-top: 5rem`, so jump links and focus do not land under the sticky header.
 
 ## Touch and pointer
 
 - Menus and dialogs close on `pointerdown` outside, so they work for touch and mouse.
-- Every button size is at least 44px tall below 640px.
+- Every button size is at least 44px tall below 640px and on touch screens.
 - Do not rely on double click, right click or long press.
