@@ -119,6 +119,13 @@ There is no global data store for server data. Each piece of product data has a 
 | Local UI state | `lib/workspace/` | Per-user state kept in `localStorage` under a versioned prefix, exposed with `useSyncExternalStore` |
 | Selected goal | `lib/api-client/selected-goal.ts` | Remembers the chosen goal and sends it as an `X-Inroad-Goal` header on every request |
 
+Two options of `useLive` cut waiting, and each has a case where it must stay off:
+
+- `shared`: components that ask for the same key at the same time get one request between them. Use it only for a loader that does nothing but read, because one component's loader runs for all of them.
+- `kept`: a page that was open before shows its last answer at once while it is read again. Leave it off for data that fills in a form. The form would start from old values and save them over newer ones, so `PersonGate`, which feeds the call and reply forms, waits for a fresh read.
+
+The requests on their way and the kept answers live in `lib/data/live-store.ts`, in memory only, at most 40 answers. Each one belongs to the person who was signed in when it was read, and signing out empties the store. Any `invalidate` drops every kept answer, not only those under its prefix, because one change shows in several places: a sent message moves a card, a count in the menu and a number in the report. An empty answer is never kept, because a Meet people goal without a search starts a paid one.
+
 A screen whose backend is not ready shows a `NotOpenYet` placeholder. There is no sample data and no mock mode.
 
 ### Long-running work
@@ -128,6 +135,18 @@ Three patterns cover work that takes more than a request:
 1. **Polling a run.** `lib/run-polling.ts` polls a pipeline run until it is no longer `pending` or `running`, with an interval, an attempt budget and an abort signal. Match runs, outreach draft runs and several journey runs use it.
 2. **Streaming research.** `lib/research-runs.tsx` calls `POST /api/companies/research/stream` and reads the event stream, showing per-source progress. If the API answers with a header that marks the run as resumable and the connection drops, the stream reopens and the API replays progress from the start.
 3. **Streaming chat.** Ask Inroad reads the API's server-sent event relay (`lib/ask/live.ts`) and renders answer text, tool steps, result blocks and approval cards. Only http and https links in streamed items are rendered.
+
+### Live work
+
+`/live` shows what a goal's searches are doing and what they did. What runs now comes from `GET /api/goals/{id}/work`. The history comes from `GET /api/goals/{id}/work/history`, which covers 7, 30 or 90 days: totals, a chart by day, and each run with what it looked for and the first five people, customers or companies it found.
+
+The search words, filters, period, page and the choice of list or table are kept in the address (`useWorkQuery`), so a reload, a shared link or the back button shows the same view. If the history cannot be read, the page says so, offers to try again and still lists the last few runs.
+
+### Results of a goal's research
+
+`useGoalResearch` reads a goal's research every four seconds while it runs, and new results join the top of the list as each step ends. After a run is started, the page counts it as running until a read that inroad-agents answered says otherwise. Without that rule, one lost read would show the previous run's "Done" while the new one is still working.
+
+A result can be saved, asked about, opened at its source, or written to. Writing is offered only when the API names the person (`person_id`), which it does when the goal already holds exactly one person of that name whose organization does not contradict the finding.
 
 ### Founder reach-out
 

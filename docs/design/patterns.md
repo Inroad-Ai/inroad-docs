@@ -39,6 +39,7 @@ Other route groups have their own frames: marketing (`PublicLayout`, landing sec
 
 - Primary navigation is the side rail. Its items depend on the active goal type.
 - Switching between a few views of the same page uses `Tabs`. `underline` is the quiet style for page-level views. `segmented` is for compact switches inside a section.
+- Put `ListTools` above a list that can grow long. Keep the box on screen while something is typed in it, even if the list has become short, or the person cannot clear the search.
 - Use `Pagination` for long lists. It says "Showing 11 to 20 of 34" and renders nothing when one page is enough.
 - Menus use `Menu`. Use it for actions, not for choosing a form value. For form values use `Select`.
 
@@ -151,7 +152,8 @@ Distinguish the reasons for emptiness. "We did not look", "we looked and found n
 | First load of a known layout | Skeleton that matches the final layout. `CompanyReportSkeleton`, `TodaySkeleton`, `IntegrationsSkeleton`. Skeleton blocks are `aria-hidden`; the container sets `aria-busy`. |
 | Action in a button | `Button loading`. |
 | Inline wait | `Spinner`, announced as "Working". |
-| A step list for a background job | `LiveSteps` or `ResearchSteps`. |
+| A background job with steps | `PipelineLoader`: `list` where the results will be, `strip` above results that are already there, `inline` for one line. `LiveSteps` wraps it for steps read from the API. Pass `working` when the page knows the job is still going, because between two steps every listed step is done. A failed step stays open with its reason. |
+| A step list for one company's research | `ResearchSteps`. |
 | Measured progress | `ProgressBar` with a `label`. |
 | Upload or parse with no real percentage | `FileUpload` cycles honest phrases and shows an indeterminate bar. It does not fake a percentage. |
 
