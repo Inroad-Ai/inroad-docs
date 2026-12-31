@@ -1,6 +1,6 @@
-# inroad-api
+# introlee-api
 
-`inroad-api` is the FastAPI backend and its arq worker. It owns every user's data, authenticates users, runs matching and outreach, and is the only service the web app calls. It delegates public company data to sourcing, opportunity alerts to intelligence, and planning and chat to agents, and it signs every one of those calls with a service token.
+`introlee-api` is the FastAPI backend and its arq worker. It owns every user's data, authenticates users, runs matching and outreach, and is the only service the web app calls. It delegates public company data to sourcing, opportunity alerts to intelligence, and planning and chat to agents, and it signs every one of those calls with a service token.
 
 ## Responsibilities
 
@@ -81,8 +81,8 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 | Founder and explore | `/api/goals/{id}/founder/...`, `/api/founder-brief`, `/api/industries`, `/api/discover` | Founder products and customer runs, briefs, industry maps, discover queries |
 | Explore and saved | `/api/explore`, `/api/saved` | Industry pages, asking for an industry, search history, the news feed, saved and followed items. See [Industry Explore](../industry-explore.md) |
 | Journey-specific | `/api/goals/{id}/meet-people/...` | Meet-people search runs and people |
-| Agents relay | `/api/ask`, `/api/projects`, `/api/tailor`, `/api/journey-recommendation` | Thin relays to inroad-agents. The user's token is checked here, then the call is forwarded with a service token. |
-| Internal | `/internal/v1` | Tools for inroad-agents. Hidden from the OpenAPI schema. Service token and user capability required. |
+| Agents relay | `/api/ask`, `/api/projects`, `/api/tailor`, `/api/journey-recommendation` | Thin relays to introlee-agents. The user's token is checked here, then the call is forwarded with a service token. |
+| Internal | `/internal/v1` | Tools for introlee-agents. Hidden from the OpenAPI schema. Service token and user capability required. |
 
 A founder can say a company is not a fit (`PUT /api/goals/{id}/founder/products/{product_id}/not-a-fit`, with a reason) and put it back (`DELETE` with `?name=`). The list is kept on the product. The company leaves the results, later searches are told to leave it out, emails waiting to go to it are cancelled, and automatic sending skips it. The reason can also leave out its whole kind, such as agencies.
 
@@ -121,9 +121,9 @@ Every goal run is a row in `pipeline_runs` with a status. A shared job wrapper c
 
 | Integration | Used for | Notes |
 |---|---|---|
-| inroad-sourcing | Research, discovery, people and signal runs | `SourcingClient` signs each call, retries rate-limit and server errors with backoff, never follows redirects, and never logs tokens |
-| inroad-intelligence | Opt-in profile snapshots, ratings, opportunity matches | Sync is a no-op when unconfigured |
-| inroad-agents | Hand-off of runs, Ask Inroad relay | Off by default. Disabled means fixed pipelines run and Ask answers 503 |
+| introlee-sourcing | Research, discovery, people and signal runs | `SourcingClient` signs each call, retries rate-limit and server errors with backoff, never follows redirects, and never logs tokens |
+| introlee-intelligence | Opt-in profile snapshots, ratings, opportunity matches | Sync is a no-op when unconfigured |
+| introlee-agents | Hand-off of runs, Ask IntroLee relay | Off by default. Disabled means fixed pipelines run and Ask answers 503 |
 | Gmail | Create drafts, send, and read message headers for reply and bounce detection | The user's own account over OAuth. Scopes are compose and metadata, never message bodies |
 | Apollo, Hunter, Prospeo | Contact lookup and email checks | The user's own credentials. Lookups are capped per user per month |
 | LLM providers | Resume parsing, outreach drafts, legacy research paths | See [LLM providers](../llm-providers.md) |

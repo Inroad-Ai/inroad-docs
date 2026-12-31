@@ -1,4 +1,4 @@
-// Browser acceptance for the local Inroad stack (local/inroad-local.sh up
+// Browser acceptance for the local IntroLee stack (local/introlee-local.sh up
 // acceptance --fresh --mock-olostep --fixture-extraction). Drives the real
 // frontend, API, API worker and sourcing in Chromium. No paid providers:
 // extraction is the "[fixture]" provider (no model), Olostep (gap-filling and
@@ -23,7 +23,7 @@ const { chromium } = require(
 );
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
-const LAUNCHER = path.join(HERE, "inroad-local.sh");
+const LAUNCHER = path.join(HERE, "introlee-local.sh");
 const STATE = path.join(os.homedir(), ".inroad-local", "acceptance");
 const OUT = path.join(STATE, "report");
 const SHOTS = path.join(OUT, "shots");

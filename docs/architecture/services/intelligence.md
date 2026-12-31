@@ -1,6 +1,6 @@
-# inroad-intelligence
+# introlee-intelligence
 
-`inroad-intelligence` is the matching and recommendation service. It reads public company signals from `inroad-sourcing`, scores them against the profile snapshots of users who opted in, and keeps the resulting matches with the reasons behind each one. It also answers catalogue queries over stored opportunities and learns simple preferences from a user's ratings. Only `inroad-api` calls it.
+`introlee-intelligence` is the matching and recommendation service. It reads public company signals from `introlee-sourcing`, scores them against the profile snapshots of users who opted in, and keeps the resulting matches with the reasons behind each one. It also answers catalogue queries over stored opportunities and learns simple preferences from a user's ratings. Only `introlee-api` calls it.
 
 - Stack: Python, FastAPI, SQLAlchemy 2.0 (async), PostgreSQL, Redis, arq worker.
 - Database: its own tables in the `intel` schema, with its own Alembic migrations.
@@ -14,7 +14,7 @@ Related documents: [data model](../data-model.md), [service authentication](../s
 |---|---|
 | Pull sourcing's public signal feed and store opportunities | Crawl or read the outside world |
 | Hold a minimal profile snapshot for each opted-in user | Hold resume text, work history, names or contact details |
-| Score opportunities against snapshots and explain every match | Call `inroad-api` (there is no cycle) |
+| Score opportunities against snapshots and explain every match | Call `introlee-api` (there is no cycle) |
 | Apply caps so alerts stay few | Send notifications (the API turns matches into notifications) |
 | Run catalogue queries and rank results for a user | Use a language model. Scoring is deterministic |
 | Learn countable preferences from ratings | Decide on its own what to show in the product |
@@ -90,7 +90,7 @@ The goal is precision over recall, never a claim of a perfect match.
 
 ## Ratings and learned preferences
 
-A user can rate roles up or down with reasons. `inroad-api` replaces the user's ratings with `PUT /v1/ratings/{user_id}` and reads what they imply with `GET /v1/preferences/{user_id}`.
+A user can rate roles up or down with reasons. `introlee-api` replaces the user's ratings with `PUT /v1/ratings/{user_id}` and reads what they imply with `GET /v1/preferences/{user_id}`.
 
 | Reason | What it teaches |
 |---|---|
@@ -104,7 +104,7 @@ Learning is deterministic and countable. A pattern becomes a preference only whe
 
 ## HTTP API
 
-All routes except health need a service token. The user id in a path or body is trusted only from an authenticated `inroad-api`.
+All routes except health need a service token. The user id in a path or body is trusted only from an authenticated `introlee-api`.
 
 | Route | Scope | Purpose |
 |---|---|---|
@@ -215,7 +215,7 @@ See [service authentication](../service-auth.md) and [configuration](../configur
 - Only opted-in users have a snapshot. Opting out or deleting an account removes the snapshot, matches and feedback.
 - Snapshots are minimal by construction. The service has no endpoint that accepts resume or contact data.
 - Scoring uses no model, so no user data is sent to a model provider from this service.
-- Every user table is keyed by `user_id`, and the id is trusted only from an authenticated `inroad-api`.
+- Every user table is keyed by `user_id`, and the id is trusted only from an authenticated `introlee-api`.
 
 ## Testing
 

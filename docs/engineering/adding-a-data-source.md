@@ -1,6 +1,6 @@
 # Adding a data source
 
-This guide shows how to add a new public data source to `inroad-sourcing`. A source here means something that finds companies or hiring evidence on the open web or in an open dataset: a company register, a startup directory, a jobs feed. The guide follows the two patterns the service already uses, names the real files to copy, and lists every place a new source must be registered. Read the [crawling and data policy](https://github.com/Inroad-Ai/inroad-sourcing#crawling-and-data-policy) in the sourcing README first. It is binding for every source.
+This guide shows how to add a new public data source to `introlee-sourcing`. A source here means something that finds companies or hiring evidence on the open web or in an open dataset: a company register, a startup directory, a jobs feed. The guide follows the two patterns the service already uses, names the real files to copy, and lists every place a new source must be registered. Read the [crawling and data policy](https://github.com/IntroLee-Ai/introlee-sourcing#crawling-and-data-policy) in the sourcing README first. It is binding for every source.
 
 ## Decide what kind of source it is
 
@@ -137,7 +137,7 @@ uv run pytest
 
 ## Try it locally
 
-1. Set your flag to `true` in `inroad-sourcing/.env` (or in the environment of your sourcing worker).
+1. Set your flag to `true` in `introlee-sourcing/.env` (or in the environment of your sourcing worker).
 2. Run the bounded dev worker, which keeps limits low and refuses unsafe flags: `uv run python scripts/run_dev_worker.py --profile dev --extraction stub --mock-olostep`.
 3. Some intakes have a one-shot runner in `scripts/` (for example `run_hn_intake_once.py`, `run_portfolio_intake_once.py`). Copy one if you want to run your source once without waiting for its cron.
 4. Check the rows: `select source, external_id, company_name, domain from sourcing.register_discoveries where source = 'example_register' limit 20;`

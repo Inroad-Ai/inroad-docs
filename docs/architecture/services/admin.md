@@ -1,6 +1,6 @@
-# inroad-admin
+# introlee-admin
 
-`inroad-admin` is the planned admin panel for Inroad maintainers. At present it is a scaffold: the repository contains the project files (license, contributing guide, code of conduct, security policy, trademark notice and a README) and no application code. There is nothing to build or run yet.
+`introlee-admin` is the planned admin panel for IntroLee maintainers. At present it is a scaffold: the repository contains the project files (license, contributing guide, code of conduct, security policy, trademark notice and a README) and no application code. There is nothing to build or run yet.
 
 ## Stated purpose
 
@@ -19,14 +19,14 @@ These are goals, not features. None of them is implemented in this repository.
 |---|---|
 | Application code | None. The default branch holds project files only |
 | Build, test and CI configuration | None for the app itself |
-| API routes for admin use in `inroad-api` | None. The API has no admin router and no admin role |
+| API routes for admin use in `introlee-api` | None. The API has no admin router and no admin role |
 | License | MIT |
 
 ## Intended place in the architecture
 
 The README states two constraints that any implementation should keep:
 
-1. The panel talks only to `inroad-api`, through admin routes that the API would expose. It never calls sourcing, intelligence or agents directly.
+1. The panel talks only to `introlee-api`, through admin routes that the API would expose. It never calls sourcing, intelligence or agents directly.
 2. It is for maintainers, not for end users, so it must not share the user-facing authentication path without an explicit admin role check.
 
 ```mermaid

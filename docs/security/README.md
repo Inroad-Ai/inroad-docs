@@ -1,6 +1,6 @@
 # Security
 
-This section explains how Inroad is defended, how to deploy it safely, and how to report a problem. It is written for security researchers, deployers who self-host, and engineers reviewing the project before relying on it. Inroad is not certified against any compliance standard, and these pages avoid implying otherwise: they describe controls that exist in the code and name the ones that do not.
+This section explains how IntroLee is defended, how to deploy it safely, and how to report a problem. It is written for security researchers, deployers who self-host, and engineers reviewing the project before relying on it. IntroLee is not certified against any compliance standard, and these pages avoid implying otherwise: they describe controls that exist in the code and name the ones that do not.
 
 ## Index
 
@@ -18,13 +18,13 @@ Users sign in with a password or Google and receive a short-lived signed access 
 
 | Repository | Security-relevant role |
 | --- | --- |
-| `inroad-api` | Accounts, login, token issuing, encrypted credentials, outreach safeguards. The most sensitive service |
-| `inroad-web` | Browser app. Verifies access tokens in middleware to gate pages |
-| `inroad-sourcing` | Public-data crawler and API. Holds no user data and verifies service tokens on every route |
-| `inroad-intelligence` | Matching service. Holds a minimal snapshot for opted-in users and verifies service tokens |
-| `inroad-agents` | Agent runtime. Calls back into the API with service tokens |
-| `inroad-admin` | Operator interface |
-| `inroad-docs` | This documentation |
+| `introlee-api` | Accounts, login, token issuing, encrypted credentials, outreach safeguards. The most sensitive service |
+| `introlee-web` | Browser app. Verifies access tokens in middleware to gate pages |
+| `introlee-sourcing` | Public-data crawler and API. Holds no user data and verifies service tokens on every route |
+| `introlee-intelligence` | Matching service. Holds a minimal snapshot for opted-in users and verifies service tokens |
+| `introlee-agents` | Agent runtime. Calls back into the API with service tokens |
+| `introlee-admin` | Operator interface |
+| `introlee-docs` | This documentation |
 
 ## Related policies
 

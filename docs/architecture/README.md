@@ -1,17 +1,17 @@
 # Architecture
 
-This section describes how Inroad is built: the services, what each one owns, how they talk to each other, and how the main user journeys move through them. It is written for engineers who want to run, review or contribute to the code. Every page describes what exists in the repositories today.
+This section describes how IntroLee is built: the services, what each one owns, how they talk to each other, and how the main user journeys move through them. It is written for engineers who want to run, review or contribute to the code. Every page describes what exists in the repositories today.
 
-Inroad is split into five long-running services and one scaffold. Each service is its own repository with its own database schema and its own queue.
+IntroLee is split into five long-running services and one scaffold. Each service is its own repository with its own database schema and its own queue.
 
 | Service | Repository | Role |
 |---|---|---|
-| Web | `inroad-web` | Next.js app. The only thing a browser talks to. |
-| API | `inroad-api` | FastAPI app and arq worker. Owns users and all personal data. The only public API. |
-| Sourcing | `inroad-sourcing` | Reads the public web and builds company data. Holds no user data. |
-| Intelligence | `inroad-intelligence` | Matches public opportunities to opted-in profiles. |
-| Agents | `inroad-agents` | Planner, sub-agents and the Ask Inroad chat. |
-| Admin | `inroad-admin` | Maintainer panel. Currently a scaffold, see [services/admin.md](services/admin.md). |
+| Web | `introlee-web` | Next.js app. The only thing a browser talks to. |
+| API | `introlee-api` | FastAPI app and arq worker. Owns users and all personal data. The only public API. |
+| Sourcing | `introlee-sourcing` | Reads the public web and builds company data. Holds no user data. |
+| Intelligence | `introlee-intelligence` | Matches public opportunities to opted-in profiles. |
+| Agents | `introlee-agents` | Planner, sub-agents and the Ask IntroLee chat. |
+| Admin | `introlee-admin` | Maintainer panel. Currently a scaffold, see [services/admin.md](services/admin.md). |
 
 ## Reading order
 
