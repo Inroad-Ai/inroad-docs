@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-Inroad collects public, dated signals about companies (a hiring post, a
+IntroLee collects public, dated signals about companies (a hiring post, a
 funding event, a launch). Turning those into per-user notifications requires
 scoring every new signal against every opted-in user. That work is different
 from research (public only, ADR 0001) and from account management, and it
@@ -12,7 +12,7 @@ should not force sourcing to hold user data or the API to run scoring loops.
 
 ## Decision
 
-Matching lives in `inroad-intelligence`, connected by pull-based contracts.
+Matching lives in `introlee-intelligence`, connected by pull-based contracts.
 
 - **Sourcing** exposes a public signal feed (`GET /v1/company-signals/feed`).
   Items are ordered by creation time and id and read with an opaque cursor.

@@ -1,12 +1,12 @@
 # System overview
 
-Inroad is a set of cooperating services. A web app talks to one API. The API owns user data and calls three internal services: sourcing (public company data), intelligence (opportunity matching) and agents (planning and chat). This page shows how they connect, who may call whom, and how the three main journeys flow through them.
+IntroLee is a set of cooperating services. A web app talks to one API. The API owns user data and calls three internal services: sourcing (public company data), intelligence (opportunity matching) and agents (planning and chat). This page shows how they connect, who may call whom, and how the three main journeys flow through them.
 
 ## System context
 
 ```mermaid
 flowchart LR
-    user(["Person using Inroad<br/>(browser)"])
+    user(["Person using IntroLee<br/>(browser)"])
 
     subgraph web["inroad-web :3000"]
         ui["Next.js pages<br/>typed API client"]
@@ -77,7 +77,7 @@ Ports are the local defaults. Each service has an HTTP process and, where noted,
 
 | Service | Default port | Processes | Queue name | Owns |
 |---|---|---|---|---|
-| inroad-web | 3000 | Next.js server | none | Screens, session cookies |
+| introlee-web | 3000 | Next.js server | none | Screens, session cookies |
 | inroad-api | 8000 | `uvicorn app.main:app`, `arq app.jobs.worker.WorkerSettings` | `arq:queue` | Accounts, profiles, resumes, goals, saved companies, people, outreach, connections, settings, match runs |
 | inroad-sourcing | 8001 | uvicorn, arq worker | `arq:sourcing` | Crawled pages, extracted facts with evidence, ATS boards and postings, public people, company signals, discovery and intake data |
 | inroad-intelligence | 8002 | uvicorn, arq worker | `arq:intelligence` | Profile snapshots of opted-in users, imported opportunities, matches, ratings-based preferences |
@@ -93,7 +93,7 @@ The API keeps arq's default queue name so jobs already queued survive upgrades. 
 | Web | API | Every data call, using the user's access token |
 | API | Sourcing | Company research, match discovery, people and signal runs, customer and people searches |
 | API | Intelligence | Send opted-in profile snapshots and ratings, read opportunity matches |
-| API | Agents | Hand off goal runs, relay Ask Inroad chat, tailoring, projects, industry and founder briefs |
+| API | Agents | Hand off goal runs, relay Ask IntroLee chat, tailoring, projects, industry and founder briefs |
 | Agents | API | User-scoped tools under `/internal/v1` (read context, save matches, draft outreach, and so on) |
 | Agents | Sourcing | Read-only catalogue search (companies, jobs, funding) |
 | Intelligence | Sourcing | Read the signal feed |
@@ -146,7 +146,7 @@ Only for users who opt in: roles, skills, location, work preference, saved compa
 
 ```mermaid
 flowchart LR
-    subgraph private["Private to inroad-api"]
+    subgraph private["Private to introlee-api"]
         a1["Accounts and tokens"]
         a2["Profile and parsed resume"]
         a3["Goals and run history"]
@@ -155,7 +155,7 @@ flowchart LR
         a6["Connections and encrypted keys"]
         a7["Per-user ranking of candidates"]
     end
-    subgraph public["Public data in inroad-sourcing"]
+    subgraph public["Public data in introlee-sourcing"]
         s1["Crawled pages and evidence"]
         s2["Company facts and dossier"]
         s3["ATS boards and postings"]

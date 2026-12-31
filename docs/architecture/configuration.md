@@ -37,14 +37,14 @@ In the API, `JWT_SECRET` (signs user access tokens) and `FERNET_KEY` (encrypts s
 
 ## Feature flags
 
-### inroad-api
+### introlee-api
 
 | Flag | Default | Purpose |
 |---|---|---|
 | `INROAD_RESEARCH_BACKEND` | `sourcing` | `sourcing` or `legacy`. Where company research runs. No automatic fallback between them |
 | `INROAD_MATCH_DISCOVERY_BACKEND` | `sourcing` | Same choice for match discovery |
 | `INROAD_RESEARCH_ORCHESTRATION` | `job` | `job` hands research to the worker (survives an API restart). `inline` keeps the old in-process task |
-| `INROAD_AGENTS_ENABLED` | off | Hand goal runs to agents and enable Ask Inroad. Off: fixed pipelines run and Ask answers 503 |
+| `INROAD_AGENTS_ENABLED` | off | Hand goal runs to agents and enable Ask IntroLee. Off: fixed pipelines run and Ask answers 503 |
 | `INROAD_AGENTS_DAILY_REVIEW_ENABLED` | off | Daily hand-off of opted-in users to agents |
 | `INROAD_JOB_SEEKER_READINESS_ENABLED` | off | Profile readiness check. Off: its routes answer 404 |
 | `INROAD_JOB_SEEKER_EVIDENCE_ENABLED` | off | Matching also asks sourcing's opportunity index. Needs the index enabled in sourcing |
@@ -59,7 +59,7 @@ In the API, `JWT_SECRET` (signs user access tokens) and `FERNET_KEY` (encrypts s
 
 User-level switches live in the database, not the environment: sending mode (manual or automatic), the nightly routine, and which LLM provider a user's drafts use. They are changed through `/api/settings`.
 
-### inroad-sourcing
+### introlee-sourcing
 
 All default to off unless noted. Each gates outbound requests or writes.
 
@@ -79,21 +79,21 @@ All default to off unless noted. Each gates outbound requests or writes.
 | `RUNTIME_SEARCH_ENABLED` | Search over data already held (default on) |
 | `LLM_PROVIDER`, `LLM_FALLBACK_PROVIDER` | Which model extracts facts, and an optional second provider used only while the first is rate-limited or down |
 
-The full list is the boolean fields of `Settings` in `inroad-sourcing/app/core/settings.py`.
+The full list is the boolean fields of `Settings` in `introlee-sourcing/app/core/settings.py`.
 
-### inroad-intelligence
+### introlee-intelligence
 
 | Flag | Default | Purpose |
 |---|---|---|
 | `OPPORTUNITY_MATCHING_ENABLED` | off | The ingest-and-match cron does nothing unless true |
 
-### inroad-agents
+### introlee-agents
 
 No feature flags. Whether agents is used at all is decided by the API's `INROAD_AGENTS_ENABLED`. Platform model choice is configuration (`PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, and optional per-role models). A user's own key, if connected, overrides it for that call.
 
 Onboarding intake has its own key and model, `INTAKE_GEMINI_API_KEY` and `INTAKE_GEMINI_MODEL`. They are separate from the platform settings and never replaced by a user's key. Empty key: intake answers 503 and the web falls back to the fixed questions.
 
-### inroad-web
+### introlee-web
 
 `lib/features.ts` is a code-level switch for areas that should stay hidden until their backend exists. It is compiled in, not an environment variable. The journeys a person may choose are listed in the same file.
 

@@ -38,7 +38,7 @@ Decisions, with the detail in `docs/architecture/agentic-journeys.md` and `outre
 - **Next steps on every journey.** Each run stores its suggested next steps; every goal's home shows
   them, and pressing one starts a run on that angle. A list that changed since the page loaded is
   refused.
-- **Ask Inroad reads the live web.** A few searches and page reads per turn, reading only addresses
+- **Ask IntroLee reads the live web.** A few searches and page reads per turn, reading only addresses
   its own search returned. Once outside text reaches the model in a turn, no more searches after a
   page read, and company research and people lookups are limited to companies from the person's own
   data. Ask can also add a goal on a new path and pause, resume or finish goals, each with a card.

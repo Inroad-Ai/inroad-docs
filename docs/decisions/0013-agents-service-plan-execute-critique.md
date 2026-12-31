@@ -11,7 +11,7 @@ sourcing, intelligence) without gaining more access than they should.
 
 ## Decision
 
-`inroad-agents` runs goals as explicit, validated plans over a catalog of
+`introlee-agents` runs goals as explicit, validated plans over a catalog of
 missions.
 
 - **Catalog.** Missions are registered in a catalog. A plan can only name missions that exist.

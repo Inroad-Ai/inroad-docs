@@ -1,6 +1,6 @@
 # LLM providers
 
-Model calls happen in three services: `inroad-sourcing`, `inroad-api` and `inroad-agents`. Each has its own provider layer, and there is no runtime import between them. This document explains where models are used, how a provider is chosen, how users can bring their own key, how failures are handled and how budgets bound the cost of a run.
+Model calls happen in three services: `introlee-sourcing`, `introlee-api` and `introlee-agents`. Each has its own provider layer, and there is no runtime import between them. This document explains where models are used, how a provider is chosen, how users can bring their own key, how failures are handled and how budgets bound the cost of a run.
 
 Related documents: [service authentication](service-auth.md), [sourcing](services/sourcing.md), [API service](services/api.md), [agents service](services/agents.md), [configuration](configuration.md).
 
@@ -8,13 +8,13 @@ Related documents: [service authentication](service-auth.md), [sourcing](service
 
 | Service | Interface | Providers | Used for |
 |---|---|---|---|
-| `inroad-sourcing` | `StructuredLLMProvider` (`app/domain/llm.py`), adapters in `app/llm/` | Anthropic, Gemini, OpenAI, Groq, ModelScope | Research extraction (company profile, products, leadership, engineering, hiring) with a verified quote for every fact. Also the founder and people-search pipelines |
-| `inroad-api` | `BaseLLMProvider` (`app/core/llm/`) | ModelScope, Groq, OpenAI, Gemini, Claude | Resume and career-history parsing, outreach drafts, onboarding lookups, suggestion chips, and the legacy in-API research and matching-discovery paths |
-| `inroad-agents` | LangChain chat models built per call (`app/llm/factory.py`) | OpenAI, Gemini, Groq, ModelScope | The concierge, planner, writer and reader agent roles |
-| `inroad-intelligence` | none | none | Matching is deterministic. No model is called |
-| `inroad-web` | none | none | Never calls a provider |
+| `introlee-sourcing` | `StructuredLLMProvider` (`app/domain/llm.py`), adapters in `app/llm/` | Anthropic, Gemini, OpenAI, Groq, ModelScope | Research extraction (company profile, products, leadership, engineering, hiring) with a verified quote for every fact. Also the founder and people-search pipelines |
+| `introlee-api` | `BaseLLMProvider` (`app/core/llm/`) | ModelScope, Groq, OpenAI, Gemini, Claude | Resume and career-history parsing, outreach drafts, onboarding lookups, suggestion chips, and the legacy in-API research and matching-discovery paths |
+| `introlee-agents` | LangChain chat models built per call (`app/llm/factory.py`) | OpenAI, Gemini, Groq, ModelScope | The concierge, planner, writer and reader agent roles |
+| `introlee-intelligence` | none | none | Matching is deterministic. No model is called |
+| `introlee-web` | none | none | Never calls a provider |
 
-With the default sourcing backends, `inroad-api` makes no model call for company research or discovery. Ranking in the API is deterministic.
+With the default sourcing backends, `introlee-api` makes no model call for company research or discovery. Ranking in the API is deterministic.
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ flowchart LR
     mc --> ext
 ```
 
-## inroad-sourcing: research extraction
+## introlee-sourcing: research extraction
 
 ### Provider selection
 
@@ -67,7 +67,7 @@ Failover moves to the next provider only for "provider unavailable" errors: rate
 
 `generate_structured(system_prompt, source_data, schema)` keeps untrusted page text in the user turn only, never in the system role. No tools are exposed to the model. Evidence verification confirms a quote is present in its source chunk, and nothing more. See [sourcing](services/sourcing.md#what-evidence-verification-does-and-does-not-prove).
 
-## inroad-api: `BaseLLMProvider`
+## introlee-api: `BaseLLMProvider`
 
 Every model call in the API goes through `BaseLLMProvider.generate_structured(prompt, schema)`. Callers never touch a provider SDK.
 
@@ -162,9 +162,9 @@ flowchart TD
 | Rate limit or quota (429) | `llm_user_key_rate_limited` | No |
 | Request refused, for example a model the key cannot use | `llm_user_request_rejected` | No |
 
-### BYOK in `inroad-agents`
+### BYOK in `introlee-agents`
 
-Agents do not store keys. For each call, `inroad-agents` asks `inroad-api` for the user's choice for the role (`llm:keys` scope). The answer is either `platform` or `user` with a provider, model and key. The key lives only in memory for that call, and the API logs that a key was read, for which user and purpose, and never the key. If the provider rejects a user key, agents tell the API, which marks the connection invalid.
+Agents do not store keys. For each call, `introlee-agents` asks `introlee-api` for the user's choice for the role (`llm:keys` scope). The answer is either `platform` or `user` with a provider, model and key. The key lives only in memory for that call, and the API logs that a key was read, for which user and purpose, and never the key. If the provider rejects a user key, agents tell the API, which marks the connection invalid.
 
 If the answer is `platform`, agents use the platform provider and model from their own settings (`PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, optional per-role model settings). Agent chat models are built with a bounded retry count and a timeout, and retries stay on the same key.
 
@@ -183,7 +183,7 @@ The resume file is never written to storage. Text is extracted in process, parse
 
 ## Adding a provider
 
-1. Implement the interface in the service that needs it. In `inroad-api` that is a `BaseLLMProvider` subclass (or a `ChatCompletionProvider` subclass if the API is OpenAI-compatible). In `inroad-sourcing` it is a `StructuredLLMProvider` adapter.
+1. Implement the interface in the service that needs it. In `introlee-api` that is a `BaseLLMProvider` subclass (or a `ChatCompletionProvider` subclass if the API is OpenAI-compatible). In `introlee-sourcing` it is a `StructuredLLMProvider` adapter.
 2. Disable SDK retries. Map the SDK's errors to the shared error types so retry and failover behave the same.
 3. Register it in the service's factory and add its key and model settings.
 4. Add tests for truncation, rate limits, authentication failures and bad requests.
@@ -194,8 +194,8 @@ The resume file is never written to storage. Text is extracted in process, parse
 
 | Service | Variables |
 |---|---|
-| `inroad-sourcing` | `LLM_PROVIDER`, `LLM_FALLBACK_PROVIDER`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_THINKING_LEVEL`, `GEMINI_THINKING_BUDGET`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `MODELSCOPE_API_KEY`, `MODELSCOPE_MODEL`, `MODELSCOPE_BASE_URL`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_MAX_INPUT_TOKENS`, `LLM_TIMEOUT_SECONDS` |
-| `inroad-api` | `LLM_PROVIDER`, `RESUME_PARSE_LLM_PROVIDER`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_API_KEY`, `MODELSCOPE_API_KEY`, `GROQ_API_KEY`, matching `*_MODEL` variables, `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `FERNET_KEY` |
-| `inroad-agents` | `PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, `PLATFORM_MODEL_CONCIERGE`, `PLATFORM_MODEL_PLANNER`, `PLATFORM_MODEL_WRITER`, `PLATFORM_MODEL_READER`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `MODELSCOPE_API_KEY`, `LLM_TIMEOUT_SECONDS` |
+| `introlee-sourcing` | `LLM_PROVIDER`, `LLM_FALLBACK_PROVIDER`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_THINKING_LEVEL`, `GEMINI_THINKING_BUDGET`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `MODELSCOPE_API_KEY`, `MODELSCOPE_MODEL`, `MODELSCOPE_BASE_URL`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_MAX_INPUT_TOKENS`, `LLM_TIMEOUT_SECONDS` |
+| `introlee-api` | `LLM_PROVIDER`, `RESUME_PARSE_LLM_PROVIDER`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_API_KEY`, `MODELSCOPE_API_KEY`, `GROQ_API_KEY`, matching `*_MODEL` variables, `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `FERNET_KEY` |
+| `introlee-agents` | `PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, `PLATFORM_MODEL_CONCIERGE`, `PLATFORM_MODEL_PLANNER`, `PLATFORM_MODEL_WRITER`, `PLATFORM_MODEL_READER`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `MODELSCOPE_API_KEY`, `LLM_TIMEOUT_SECONDS` |
 
 Only the providers you select need keys.

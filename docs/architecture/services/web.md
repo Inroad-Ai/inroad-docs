@@ -1,6 +1,6 @@
-# inroad-web
+# introlee-web
 
-`inroad-web` is the Next.js frontend. It renders every screen and talks to exactly one backend, `inroad-api`, through a typed client generated from the API's OpenAPI schema. It holds no product logic that the API does not also enforce, and it never calls sourcing, intelligence or agents directly.
+`introlee-web` is the Next.js frontend. It renders every screen and talks to exactly one backend, `introlee-api`, through a typed client generated from the API's OpenAPI schema. It holds no product logic that the API does not also enforce, and it never calls sourcing, intelligence or agents directly.
 
 ## Tech stack
 
@@ -78,7 +78,7 @@ sequenceDiagram
     participant B as Browser
     participant M as middleware.ts (edge)
     participant L as (dashboard)/layout.tsx
-    participant A as inroad-api
+    participant A as introlee-api
 
     B->>M: request /overview
     M->>M: verify access cookie (HS256, JWT_SECRET)
@@ -127,7 +127,7 @@ Three patterns cover work that takes more than a request:
 
 1. **Polling a run.** `lib/run-polling.ts` polls a pipeline run until it is no longer `pending` or `running`, with an interval, an attempt budget and an abort signal. Match runs, outreach draft runs and several journey runs use it.
 2. **Streaming research.** `lib/research-runs.tsx` calls `POST /api/companies/research/stream` and reads the event stream, showing per-source progress. If the API answers with a header that marks the run as resumable and the connection drops, the stream reopens and the API replays progress from the start.
-3. **Streaming chat.** Ask Inroad reads the API's server-sent event relay (`lib/ask/live.ts`) and renders answer text, tool steps, result blocks and approval cards. Only http and https links in streamed items are rendered.
+3. **Streaming chat.** Ask IntroLee reads the API's server-sent event relay (`lib/ask/live.ts`) and renders answer text, tool steps, result blocks and approval cards. Only http and https links in streamed items are rendered.
 
 ### Founder reach-out
 
@@ -137,7 +137,7 @@ Once sent, `SentCard` shows when and to whom, links to the Gmail thread (`gmail_
 
 ### Founder investors page
 
-`/companies/investors` (`LiveInvestorsPage`) lists who funded the founder's competitors, from `run.investors` on the founder run. Each investor is a tile with the competitors it backs; each backing shows the round when known, the quoted words that name the investor, and a link to the funding news or the investor's own portfolio page. An angel investor (one person, `kind: "angel"`) shows an Angel badge beside the name. Investors that back more competitors come first, in the order inroad-sourcing returns them. A run saved before this field existed reads as an empty list, and the page says to search again. The side navigation has its own Investors entry, beside Competitors.
+`/companies/investors` (`LiveInvestorsPage`) lists who funded the founder's competitors, from `run.investors` on the founder run. Each investor is a tile with the competitors it backs; each backing shows the round when known, the quoted words that name the investor, and a link to the funding news or the investor's own portfolio page. An angel investor (one person, `kind: "angel"`) shows an Angel badge beside the name. Investors that back more competitors come first, in the order introlee-sourcing returns them. A run saved before this field existed reads as an empty list, and the page says to search again. The side navigation has its own Investors entry, beside Competitors.
 
 ### Founder searches add up
 
@@ -148,8 +148,8 @@ A founder run read from the API holds every finished search of the product toget
 `lib/api-client/schema.d.ts` is generated from the running API's `/openapi.json` and is never edited by hand.
 
 ```bash
-cd ../inroad-api && uv run uvicorn app.main:app --port 8000
-cd ../inroad-web && pnpm generate-api-client
+cd ../introlee-api && uv run uvicorn app.main:app --port 8000
+cd ../introlee-web && pnpm generate-api-client
 ```
 
 `client.ts` is hand-written. It wraps `openapi-fetch`, exposes one function per backend call, defines the shared `ApiError`, and derives most types from `schema.d.ts`. Per-journey call files such as `meet-people.ts` use the same client. If `client.ts` stops type-checking after regeneration, a route's shape changed: fix the call site rather than bypassing the client with a raw `fetch`. `pending-paths.ts` holds hand-written types for routes that shipped before the schema was regenerated and is meant to shrink to nothing after each regeneration.

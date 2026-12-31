@@ -1,6 +1,6 @@
-# inroad-docs
+# introlee-docs
 
-The documentation repository for Inroad, a job search platform that matches a person to companies, researches each one with evidence, and drafts grounded outreach. This repo holds Markdown docs, the full-stack local dev script and the malware scan. It holds no application code. It is the canonical source for the cross-repo standards that every other Inroad repo's `CLAUDE.md` mirrors.
+The documentation repository for IntroLee, a job search platform that matches a person to companies, researches each one with evidence, and drafts grounded outreach. This repo holds Markdown docs, the full-stack local dev script and the malware scan. It holds no application code. It is the canonical source for the cross-repo standards that every other IntroLee repo's `CLAUDE.md` mirrors.
 
 ## Commands
 
@@ -14,24 +14,24 @@ There is no build, linter or test suite for the docs themselves. CI runs two che
 | Malware scan of a commit range (CI on pull requests) | `bash scripts/malware-scan.sh --range <base> <head>` |
 | Secret scan (CI `gitleaks` job) | `gitleaks detect --source . --redact` if gitleaks is installed |
 | Check relative links resolve | See "Link checking" below |
-| Start the full local stack | `local/inroad-local.sh up` |
-| Stop it, or see what runs | `local/inroad-local.sh down`, `local/inroad-local.sh status` |
+| Start the full local stack | `local/introlee-local.sh up` |
+| Stop it, or see what runs | `local/introlee-local.sh down`, `local/introlee-local.sh status` |
 | Browser acceptance run | `node local/acceptance.mjs` |
 
 The malware scan exits 0 when clean, 1 when it finds indicators and 2 on a usage error. It only reads files. The `malware-scan` workflow runs on every pull request, every push and daily, using the scanner from the trusted base commit. The `Secret scan` workflow runs gitleaks over full history.
 
 ### Local stack (`local/`)
 
-The scripts assume the repos are cloned as siblings (`inroad-api`, `inroad-web`, `inroad-sourcing`, `inroad-intelligence`, `inroad-docs`) and that each backend has a `.venv`. They do not start `inroad-agents` or `inroad-admin`. See `docs/engineering/getting-started.md` for the full setup.
+The scripts assume the repos are cloned as siblings (`introlee-api`, `introlee-web`, `introlee-sourcing`, `introlee-intelligence`, `introlee-docs`) and that each backend has a `.venv`. They do not start `introlee-agents` or `introlee-admin`. See `docs/engineering/getting-started.md` for the full setup.
 
-- `local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]` starts Postgres and Redis (the `inroad-sourcing` compose containers, loopback only), the sourcing, intelligence and API services with their workers, and the web app. The profile defaults to `dev`.
+- `local/introlee-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]` starts Postgres and Redis (the `introlee-sourcing` compose containers, loopback only), the sourcing, intelligence and API services with their workers, and the web app. The profile defaults to `dev`.
 - Each profile has its own databases, Redis DBs and queues, created on first use. Nothing else is touched.
 - Ports for `dev` and `acceptance`: web 3000, API 8000, sourcing 8001, intelligence 8002. The `validation` profile adds 100 to each so it runs next to `dev`.
-- Extraction is stubbed (no model calls) unless you pass `--gemini` (real, budgeted calls) or `--fixture-extraction`. Olostep is used only if `OLOSTEP_COLLECTION_ENABLED=true` in `inroad-sourcing/.env`, or mocked with `--mock-olostep`.
+- Extraction is stubbed (no model calls) unless you pass `--gemini` (real, budgeted calls) or `--fixture-extraction`. Olostep is used only if `OLOSTEP_COLLECTION_ENABLED=true` in `introlee-sourcing/.env`, or mocked with `--mock-olostep`.
 - `up acceptance --fresh` recreates only the acceptance profile's own databases. `restart|stop|start <service> [profile]` controls one process (`api`, `api-worker`, `web`, `sourcing-api`, `sourcing-worker`, `intel-api`, `intel-worker`).
-- `local/inroad-local.sh eval run` and `eval report <run dir>` drive the matching eval stack on the `validation` profile.
+- `local/introlee-local.sh eval run` and `eval report <run dir>` drive the matching eval stack on the `validation` profile.
 - Secrets stay in each repo's `.env`. The script derives URLs from them and never prints them. Do not add a code path that echoes a secret or passes one on a command line.
-- Run `inroad-intelligence/.venv/bin/python inroad-docs/local/link-intelligence.py` once to set up service-token trust for intelligence. It is idempotent, edits only gitignored `.env` files and never prints a key.
+- Run `introlee-intelligence/.venv/bin/python introlee-docs/local/link-intelligence.py` once to set up service-token trust for intelligence. It is idempotent, edits only gitignored `.env` files and never prints a key.
 - `node local/acceptance.mjs` drives the real stack in Chromium against the `acceptance` profile with no paid providers. It needs Playwright (set `PLAYWRIGHT_MODULE` to override its path). Disposable users use `@example.com` addresses and credentials go to a mode 600 file, never to output.
 
 ## Project layout
@@ -39,7 +39,7 @@ The scripts assume the repos are cloned as siblings (`inroad-api`, `inroad-web`,
 | Path | Contents |
 | --- | --- |
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `TRADEMARKS.md`, `LICENSE` | Community and legal files. MIT license |
-| `docs/product/` | What Inroad is, who it is for, how it works, features, glossary, data and trust |
+| `docs/product/` | What IntroLee is, who it is for, how it works, features, glossary, data and trust |
 | `docs/architecture/` | `overview.md`, `services/` (one page per service), `data-model.md`, `service-auth.md`, `async-jobs.md`, `configuration.md`, `llm-providers.md`, `data-sources.md`, `outreach.md` |
 | `docs/design/` | Design guideline: foundations, tokens, components, patterns, motion, accessibility, voice, brand |
 | `docs/engineering/` | Getting started, repositories, code standards, testing, CI and releases, migrations, contributing workflow, how-to guides, troubleshooting |
@@ -47,7 +47,7 @@ The scripts assume the repos are cloned as siblings (`inroad-api`, `inroad-web`,
 | `docs/security/` | Security model, hardening checklist, vulnerability reporting |
 | `docs/decisions/` | Architecture decision records (ADRs 0001 to 0014) and the process in its `README.md` |
 | `docs/assets/` | Shared images |
-| `local/` | `inroad-local.sh`, `acceptance.mjs`, `link-intelligence.py` |
+| `local/` | `introlee-local.sh`, `acceptance.mjs`, `link-intelligence.py` |
 | `scripts/` | `malware-scan.sh`, `install-malware-hooks.sh` |
 | `.github/` | Workflows (malware scan, secret scan), CODEOWNERS, Dependabot config |
 
@@ -63,7 +63,7 @@ Each `docs/<section>/` has a `README.md` that indexes its pages. Add every new p
 - One topic per page. Start each page with a short paragraph that says what it covers and who it is for.
 - Use tables for reference data and numbered steps for procedures. Put commands in fenced blocks with a language tag. Use `mermaid` for diagrams.
 - Link instead of duplicating. A fact lives in one page and other pages link to it.
-- Use relative links inside this repo. Name other repos in backticks (`inroad-api`) and link to the repo only when a reader needs the file.
+- Use relative links inside this repo. Name other repos in backticks (`introlee-api`) and link to the repo only when a reader needs the file.
 - Name files in lowercase kebab-case. Keep headings as sentence case.
 - Use invented data only: `example.com` and `*.example` domains, invented names, placeholder keys such as `<your-key>`. Never paste real tokens, emails or logs.
 
@@ -126,7 +126,7 @@ It does not check anchors or external URLs. Check anchors by hand.
 
 - Docs have no unit tests. Verification means running the checks in "Commands", the link check, and reading the page against the code it describes.
 - When you change a documented command, run it and confirm the output matches the page.
-- When you change `local/` or `scripts/`, run the changed path for real: `bash scripts/malware-scan.sh --all` for the scanner, `local/inroad-local.sh status` for the stack script, and `node local/acceptance.mjs` for acceptance changes. Say which you ran.
+- When you change `local/` or `scripts/`, run the changed path for real: `bash scripts/malware-scan.sh --all` for the scanner, `local/introlee-local.sh status` for the stack script, and `node local/acceptance.mjs` for acceptance changes. Say which you ran.
 - Never point the acceptance run or any local script at real providers or real user data.
 
 ## Security and privacy
@@ -140,9 +140,9 @@ It does not check anchors or external URLs. Check anchors by hand.
 ## Git and pull requests
 
 - The default branch is `main`. Branch from it and open the pull request into it. Use `docs/<short-description>` for documentation, `chore/` for tooling, `feat/` or `fix/` for changes to `local/` or `scripts/`.
-- `docs/decisions/README.md` says to target `staging` for ADRs. That is the model for the code repos `inroad-api` and `inroad-web`. In this repo the target is `main`.
+- `docs/decisions/README.md` says to target `staging` for ADRs. That is the model for the code repos `introlee-api` and `introlee-web`. In this repo the target is `main`.
 - Commit messages: imperative summary under about 60 characters, a blank line, then one to three sentences of context when the change is not obvious. No em dashes, no emojis.
-- Sign off every commit with `git commit -s` (DCO). No AI attribution and no `Co-Authored-By` lines. These are project rules that reviewers enforce: this repo has no commit-msg hook and no DCO check, and no Inroad repo checks commit messages in CI. `inroad-api` (pre-commit) and `inroad-web` (Husky) block em dashes and AI attribution locally.
+- Sign off every commit with `git commit -s` (DCO). No AI attribution and no `Co-Authored-By` lines. These are project rules that reviewers enforce: this repo has no commit-msg hook and no DCO check, and no IntroLee repo checks commit messages in CI. `introlee-api` (pre-commit) and `introlee-web` (Husky) block em dashes and AI attribution locally.
 - One logical change per pull request, small enough to review in one sitting (aim for under about 400 changed lines, excluding lockfiles and generated files). The description says what changed and why, and links related pull requests in other repos. Reply to every review comment, push fixes as new commits, and do not force-push after review starts.
 - Docs for a code change ship with it, or land immediately after with a link. A cross-repo change is one pull request per repo, callee first.
 - CI must be green before merge. Never use `--no-verify`. Never force-push a shared branch.
@@ -197,19 +197,19 @@ The other repos' `CLAUDE.md` files mirror this section. Keep them consistent.
 
 | Repo | Role | Port | Default branch | License |
 | --- | --- | --- | --- | --- |
-| `inroad-web` | Next.js app. Talks only to `inroad-api` | 3000 | `staging` | MIT |
-| `inroad-api` | Users, auth, profile, matching, outreach, Gmail. The only API the browser calls | 8000 | `staging` | FSL-1.1-Apache-2.0 |
-| `inroad-sourcing` | Reads the public web. Holds no user data | 8001 | `main` | FSL-1.1-Apache-2.0 |
-| `inroad-intelligence` | Matching and the opportunity feed | 8002 | `main` | FSL-1.1-Apache-2.0 |
-| `inroad-agents` | Planner, sub-agents and the Concierge chat | 8003 | `main` | FSL-1.1-Apache-2.0 |
-| `inroad-admin` | Maintainer admin panel, early stage | none | `main` | MIT |
-| `inroad-docs` | This repo | none | `main` | MIT |
+| `introlee-web` | Next.js app. Talks only to `introlee-api` | 3000 | `staging` | MIT |
+| `introlee-api` | Users, auth, profile, matching, outreach, Gmail. The only API the browser calls | 8000 | `staging` | FSL-1.1-Apache-2.0 |
+| `introlee-sourcing` | Reads the public web. Holds no user data | 8001 | `main` | FSL-1.1-Apache-2.0 |
+| `introlee-intelligence` | Matching and the opportunity feed | 8002 | `main` | FSL-1.1-Apache-2.0 |
+| `introlee-agents` | Planner, sub-agents and the Concierge chat | 8003 | `main` | FSL-1.1-Apache-2.0 |
+| `introlee-admin` | Maintainer admin panel, early stage | none | `main` | MIT |
+| `introlee-docs` | This repo | none | `main` | MIT |
 
-Source of truth for this table: `docs/engineering/repositories.md`. The browser reaches only `inroad-api`. Services call each other with short-lived Ed25519 service tokens. Each service owns one Postgres schema and its own Alembic history, with no cross-service foreign keys.
+Source of truth for this table: `docs/engineering/repositories.md`. The browser reaches only `introlee-api`. Services call each other with short-lived Ed25519 service tokens. Each service owns one Postgres schema and its own Alembic history, with no cross-service foreign keys.
 
 ### Branch and commit rules
 
-- Branch from the repo's default branch (see the map). In `inroad-api`, `inroad-web` and `inroad-agents`, `main` only receives release pull requests from `staging`.
+- Branch from the repo's default branch (see the map). In `introlee-api`, `introlee-web` and `introlee-agents`, `main` only receives release pull requests from `staging`.
 - Branch prefixes: `feat/`, `fix/`, `refactor/`, `chore/`, `docs/`.
 - Commit: imperative summary under about 60 characters, blank line, short context, no em dashes, no emojis. Sign off with `git commit -s` (DCO). No AI attribution and no `Co-Authored-By` lines. Reviewers enforce this; see "Git and pull requests".
 - One change per pull request. A cross-repo change is one pull request per repo, callee first.

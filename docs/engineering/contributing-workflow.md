@@ -1,20 +1,20 @@
 # Contributing workflow
 
-This page describes how a change travels from an idea to a merged pull request across the Inroad repositories: picking or filing an issue, branching, committing with sign-off, opening a pull request, review, and merge. Each repository also has its own `CONTRIBUTING.md` with the small differences. Read the repo's file before your first pull request, and use this page for the end-to-end view.
+This page describes how a change travels from an idea to a merged pull request across the IntroLee repositories: picking or filing an issue, branching, committing with sign-off, opening a pull request, review, and merge. Each repository also has its own `CONTRIBUTING.md` with the small differences. Read the repo's file before your first pull request, and use this page for the end-to-end view.
 
 ## The repo guides
 
 | Repo | Guide |
 | --- | --- |
-| `inroad-api` | [CONTRIBUTING.md](https://github.com/Inroad-Ai/inroad-api/blob/staging/CONTRIBUTING.md). The shared rules for every repo live here: branch flow, hooks, commit messages |
-| `inroad-web` | [CONTRIBUTING.md](https://github.com/Inroad-Ai/inroad-web/blob/staging/CONTRIBUTING.md) |
-| `inroad-sourcing` | [CONTRIBUTING.md](https://github.com/Inroad-Ai/inroad-sourcing/blob/main/CONTRIBUTING.md) |
-| `inroad-intelligence` | [CONTRIBUTING.md](https://github.com/Inroad-Ai/inroad-intelligence/blob/main/CONTRIBUTING.md) |
-| `inroad-agents` | [CONTRIBUTING.md](https://github.com/Inroad-Ai/inroad-agents/blob/main/CONTRIBUTING.md) |
-| `inroad-admin` | [CONTRIBUTING.md](https://github.com/Inroad-Ai/inroad-admin/blob/main/CONTRIBUTING.md) |
-| `inroad-docs` | [CONTRIBUTING.md](https://github.com/Inroad-Ai/inroad-docs/blob/main/CONTRIBUTING.md) |
+| `introlee-api` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-api/blob/staging/CONTRIBUTING.md). The shared rules for every repo live here: branch flow, hooks, commit messages |
+| `introlee-web` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-web/blob/staging/CONTRIBUTING.md) |
+| `introlee-sourcing` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-sourcing/blob/main/CONTRIBUTING.md) |
+| `introlee-intelligence` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-intelligence/blob/main/CONTRIBUTING.md) |
+| `introlee-agents` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-agents/blob/main/CONTRIBUTING.md) |
+| `introlee-admin` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-admin/blob/main/CONTRIBUTING.md) |
+| `introlee-docs` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-docs/blob/main/CONTRIBUTING.md) |
 
-Also read the `CODE_OF_CONDUCT.md` in each repo and [`SECURITY.md`](https://github.com/Inroad-Ai/inroad-api/blob/staging/SECURITY.md). Report vulnerabilities privately through the repository's Security tab. Never open a public issue for one.
+Also read the `CODE_OF_CONDUCT.md` in each repo and [`SECURITY.md`](https://github.com/IntroLee-Ai/introlee-api/blob/staging/SECURITY.md). Report vulnerabilities privately through the repository's Security tab. Never open a public issue for one.
 
 ## The flow at a glance
 
@@ -26,7 +26,7 @@ issue -> discuss scope -> branch from the integration branch -> change + tests
 ## 1. Start with an issue
 
 - Search existing issues and open pull requests first.
-- Use the issue templates under the repo's Issues tab. Blank issues are disabled in the repos that have templates (`inroad-api`, `inroad-web`, `inroad-agents`).
+- Use the issue templates under the repo's Issues tab. Blank issues are disabled in the repos that have templates (`introlee-api`, `introlee-web`, `introlee-agents`).
 - A bug report needs: what happened, steps to reproduce, what you expected, where it happens, relevant logs, and the branch or commit.
 - For a feature, describe the problem first, then the change you propose.
 - For anything structural, discuss before you build: a new top-level folder, a new dependency, a new external service, a new table that crosses a service boundary, or reversing a documented decision. Small implementation details do not need a check-in. Pick the reasonable default and note the assumption in the pull request.
@@ -38,7 +38,7 @@ Decide which repo the work belongs to using the table in [Repositories](reposito
 Follow [Getting started](getting-started.md), then:
 
 ```bash
-git checkout staging        # inroad-api, inroad-web
+git checkout staging        # introlee-api, introlee-web
 git checkout main           # the other repos
 git pull origin <that branch>
 git checkout -b feat/short-description
@@ -53,7 +53,7 @@ Install the hooks once per clone (see [CI and releases](ci-and-releases.md#malwa
 - Follow [Code standards](code-standards.md). Keep the diff focused and small enough to review in one sitting. Split large work into several pull requests.
 - Add or update tests, including the failure path. See [Testing](testing.md).
 - Schema change: add a new Alembic migration in the owning repo. Never change the database by hand. See [Database migrations](database-migrations.md).
-- API change in `inroad-api`: confirm `/openapi.json` still reflects reality. The web client is generated from it.
+- API change in `introlee-api`: confirm `/openapi.json` still reflects reality. The web client is generated from it.
 - Web change that depends on an API change: regenerate the client (`pnpm generate-api-client`) and commit `lib/api-client/schema.d.ts`.
 - Cross-repo change: one pull request per repo. Land the callee first (sourcing before the API, the API before the web). Mention the linked pull requests in each description. If the change touches the shared dossier contract, update `tests/contract/research_dossier_v2.json` in both the API and sourcing.
 - New environment variable: add it to `.env.example` with a comment, name it in the README table, and never give it a real value.
@@ -81,18 +81,18 @@ Commit style:
 - Imperative subject line, about 60 characters or fewer: `Add retry for failed research jobs`.
 - A blank line, then one to three sentences of context if the change is not obvious. Say what changed and why. Do not describe your process.
 - No em dashes, no emojis, no exclamation points.
-- No tool or AI attribution of any kind, and no `Co-Authored-By` line. The commit-msg hooks in `inroad-api` and `inroad-web` reject them.
+- No tool or AI attribution of any kind, and no `Co-Authored-By` line. The commit-msg hooks in `introlee-api` and `introlee-web` reject them.
 - One logical change per commit. The repo should build and pass tests at every commit.
 
 ### Sign off every commit (DCO)
 
-The contributing guides for `inroad-sourcing`, `inroad-intelligence` and `inroad-agents` require a `Signed-off-by` line on every commit. It states that you wrote the change or have the right to submit it under the repo's license ([developercertificate.org](https://developercertificate.org)). Add it with `-s`:
+The contributing guides for `introlee-sourcing`, `introlee-intelligence` and `introlee-agents` require a `Signed-off-by` line on every commit. It states that you wrote the change or have the right to submit it under the repo's license ([developercertificate.org](https://developercertificate.org)). Add it with `-s`:
 
 ```bash
 git commit -s -m "Add retry for failed jobs"
 ```
 
-Sign off in every Inroad repo. Three guides require it, the `inroad-api` and `inroad-web` guides do not mention it yet, and nothing forbids it. The commit-msg hooks allow `Signed-off-by` lines. If you forgot, amend the last commit with `git commit --amend -s --no-edit`, or for several commits use `git rebase --signoff <base>`.
+Sign off in every IntroLee repo. Three guides require it, the `introlee-api` and `introlee-web` guides do not mention it yet, and nothing forbids it. The commit-msg hooks allow `Signed-off-by` lines. If you forgot, amend the last commit with `git commit --amend -s --no-edit`, or for several commits use `git rebase --signoff <base>`.
 
 Sign-off is a statement about authorship. It is not a signature. GPG or SSH commit signing is optional and separate.
 
@@ -102,7 +102,7 @@ Sign-off is a statement about authorship. It is not a signature. GPG or SSH comm
 git push -u origin feat/short-description
 ```
 
-Open the pull request against the repo's integration branch: `staging` for `inroad-api` and `inroad-web`, `main` for the others. A pull request into `main` of the API, web or agents repos from any branch other than `staging` fails the `branch-flow` check.
+Open the pull request against the repo's integration branch: `staging` for `introlee-api` and `introlee-web`, `main` for the others. A pull request into `main` of the API, web or agents repos from any branch other than `staging` fails the `branch-flow` check.
 
 Fill in the template. In the API and web it has these parts:
 
