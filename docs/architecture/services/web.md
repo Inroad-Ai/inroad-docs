@@ -143,6 +143,12 @@ Once sent, `SentCard` shows when and to whom, links to the Gmail thread (`gmail_
 
 A founder run read from the API holds every finished search of the product together, and `run.searches` lists them, newest first. `SearchGate` keeps the last finished search on screen while a new one runs or after one fails, with a line above it that says so (`shownRun` in `lib/founder/searches.ts`). Companies, People, Competitors and Investors pass `bySearch`: once there are two searches, a Show picker offers all searches or one of them, kept per product in the browser (`useChosenSearch`). Companies also sorts by ready to contact or recently found, and tags the companies the newest search found first as New. Search again says new results join the lists and nothing is removed.
 
+### Founder live results
+
+While a search runs, `useFounderSearch` reads the run every 1.5 seconds for the first 30 seconds after the run was created, then every 4 seconds (`searchPollMs` in `lib/founder/live.ts`). Customers marked `checking` show as a "Checking..." row (`CheckingRow.tsx`) with the name, kind, website when known and which search found it. The row has no reason, proof or Write button, and the drawer for it shows only the same facts. `steadyOrder` keeps rows in place, so a row fills in where it is once checked.
+
+Checking rows are left out of the status tabs, the status filter, the customer type counts and Export list. They stay in a type filter when they have no type yet, and they come last in the short list of best customers.
+
 ## Typed API client generation
 
 `lib/api-client/schema.d.ts` is generated from the running API's `/openapi.json` and is never edited by hand.

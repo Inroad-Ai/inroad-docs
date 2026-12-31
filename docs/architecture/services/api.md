@@ -86,6 +86,13 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 
 A founder can say a company is not a fit (`PUT /api/goals/{id}/founder/products/{product_id}/not-a-fit`, with a reason) and put it back (`DELETE` with `?name=`). The list is kept on the product. The company leaves the results, later searches are told to leave it out, emails waiting to go to it are cancelled, and automatic sending skips it. The reason can also leave out its whole kind, such as agencies.
 
+While a founder search runs, reading the run also returns the customers sourcing has so far. Some carry `checking: true`: found but not yet researched. The API passes the flag through and treats these rows as not ready.
+
+- They are numbered after the decided customers. A company an earlier search already decided stays decided.
+- They are never saved. The stored result holds decided customers only.
+- Writing to one is refused with `409` and the code `founder_customer_checking`.
+- The result items given to agents leave them out.
+
 The interactive schema is served at `/docs` and `/openapi.json`. The web app's typed client is generated from it.
 
 ## Authentication
