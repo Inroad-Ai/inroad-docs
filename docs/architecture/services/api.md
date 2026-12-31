@@ -129,6 +129,7 @@ Every goal run is a row in `pipeline_runs` with a status. A shared job wrapper c
 | LLM providers | Resume parsing, outreach drafts, legacy research paths | See [LLM providers](../llm-providers.md) |
 | Search and render provider | Only on the legacy research and discovery paths | Default paths use sourcing instead |
 | Gravatar and GitHub | Optional signup lookup of public facts for a verified address | Can be switched off per deployment |
+| Tavily | Search for the person's own name, only when they ask | Off by default |
 
 ## Configuration surface
 

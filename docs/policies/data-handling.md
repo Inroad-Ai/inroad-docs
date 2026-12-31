@@ -20,6 +20,7 @@ This page explains what personal data Inroad stores, which service holds it, wha
 | Outreach drafts, edits, send log | outreach tables | Draft text, the user's edits, timestamps, recipient address, delivery outcome |
 | Do-not-contact list | `do_not_contact` | Addresses and domains the user never wants to email |
 | Provider connections | `connections` | Encrypted API keys and OAuth access and refresh tokens (Gmail, Apollo, Hunter and others). See below |
+| Pages found by searching for the user's name | `profile_name_matches` | Address and title of each page, and the user's answer. For a page they refuse, only a hash of its address |
 | Settings and LLM assignments | settings tables | Preferences, and which model provider is used for which purpose |
 | Match ratings, notifications | rating and notification tables | The user's feedback on matches, used to tune matching |
 
@@ -41,6 +42,7 @@ Disconnecting a provider deletes the stored credential.
 | Language-model providers | The text a feature needs to do its job (for example the resume text when parsing a resume, or company facts when drafting) | Passwords, tokens, other users' data |
 | Gmail | The message the user approved, to the recipient the user chose | Nothing is sent without a connected Gmail and an approved or rule-approved draft |
 | Enrichment providers | A person's name and company domain, when the user asks to find a contact, using the user's own key | Anything else |
+| Tavily | The user's own name and their company or city, only when they press the button to search for their name. Off by default | The email address, the resume, the rest of the profile |
 
 See [third-party services](third-party-services.md) for the full list. A caller that uses its own key controls that provider's terms of service with it.
 
@@ -74,6 +76,7 @@ To ask for removal, see the [crawler page](crawler.md#removal-requests-and-probl
 | Email verification link | 24 hours |
 | Password reset link | 1 hour |
 | Unconfirmed signup lookup | Deleted after the configured window, 24 hours by default |
+| Pages found by name | Deleted after 30 days without an answer. A refused page keeps only a hash of its address |
 | Rate-limit counters (Redis) | Expire with their window; keys are hashed so Redis never holds a plain email address or IP |
 | Shared public research | Reused for a short period, then refreshed |
 | Reply watching | Threads older than 45 days are no longer checked |
