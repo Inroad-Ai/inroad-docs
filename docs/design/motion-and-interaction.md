@@ -32,6 +32,7 @@ Defined in `tailwind.config.ts`. Use these rather than writing new keyframes.
 | `animate-fade-up` | Opacity 0 to 1 and 6px rise over 350ms. | The check mark that appears when a research step finishes. |
 | `animate-pop-in` | Opacity, 8px rise and a scale from 0.98 over 160ms. | `Modal`, `Menu` panels. |
 | `animate-slide-in-left`, `animate-slide-in-right` | Slide from the edge over 360ms. | `Drawer`. |
+| `animate-slide-in-up` | Comes up from the bottom edge over 360ms. | `Modal` on a phone. |
 | `animate-pulse-dot` | Dot fades to 45% and shrinks to 82%, loops every 1.4s. | `StatusDot` in the pending state: "still checking". |
 | `animate-ring-pulse` | An amber ring breathes out and fades, loops every 1.6s. | `Eyebrow` with `dot="live"`: something is still running. |
 | `animate-shimmer` | Opacity 100% to 55% and back, loops every 1.6s. | `Skeleton`. |
@@ -87,7 +88,7 @@ What exists in the code today.
 | Component | Keys |
 | --- | --- |
 | Everything native (buttons, links, inputs, selects, checkboxes) | Standard browser behaviour. Use the native element when you can. |
-| `Modal` | `Escape` closes. |
+| `Modal` | `Escape` closes. Focus moves to the panel on open, unless a field inside takes it, and returns to the opener on close. Body scroll is locked. |
 | `Drawer` | `Escape` closes. Focus moves to the panel on open and returns to the opener on close. Body scroll is locked. |
 | `Menu` | `Enter` or `Space` opens. Focus moves to the first enabled item. `ArrowDown`, `ArrowUp`, `Home`, `End` move between items. `Escape` closes. `Tab` closes and returns focus to the trigger. It closes on outside click, scroll and resize. |
 | Command palette | `Ctrl K` or `Cmd K` opens from anywhere. `ArrowUp` and `ArrowDown` move through results, `Enter` runs the selected one, `Escape` closes, `Tab` is held inside the input. |
@@ -112,11 +113,11 @@ Rules for new components:
 - **Cards** with `interactive` take the stronger ring on `focus-within`.
 - **Selection colour** is amber with `on-amber` text, so highlighted text stays readable.
 - **Focus order** follows the DOM. Do not use positive `tabIndex` values.
-- **Programmatic focus** is used when a drawer opens and when a menu opens. A short list of other places call `.focus()` after an action, such as returning to a trigger.
+- **Programmatic focus** is used when a dialog, a drawer or a menu opens. A short list of other places call `.focus()` after an action, such as returning to a trigger.
 - **Scroll margin.** `html` has `scroll-padding-top: 5rem`, so jump links and focus do not land under the sticky header.
 
 ## Touch and pointer
 
 - Menus and dialogs close on `pointerdown` outside, so they work for touch and mouse.
-- Buttons have 44px (`md`) and 48px (`lg`) heights for the main actions on touch screens.
+- Every button size is at least 44px tall below 640px and on touch screens.
 - Do not rely on double click, right click or long press.

@@ -45,6 +45,28 @@ On the Meet people list, picking two or three people shows Compare in the bulk b
 
 "Start here" marks who to write to first, in the same order the list uses for "Best reason first". People already written to, turned down, or who said not now are skipped. When the top two rank the same, nobody is marked. The API stores no time zone and no best time to write for a person, so the page does not ask about either.
 
+### Find customers on a phone or tablet
+
+Below 768px Find customers has a bottom bar (`FounderTabBar`): Home, Companies, a raised Talk button, Deals and More, which opens the side menu. The menu slides in from the right there, on the same side as More. From 768px to 1023px the menu button in the top bar opens it instead.
+
+- Companies: the tabs and the search box stay on the page. Below 1024px the other filters and the order sit behind one Filters button, which opens a drawer (`CompaniesTools`, `ShowOnly`).
+- Compare: below 768px the companies are listed under each question instead of in a table (`CompareByQuestion`).
+- The bar for picked companies stays above the bottom bar and its raised button (`PickedBar`).
+
+### Meet people on a phone
+
+Below 768px Meet people has a bottom bar (`MeetTabBar`, tabs in `lib/journeys/meet-tabs.ts`): Home, People, Messages, Conversations and More, which opens the side menu. Messages carries the number waiting to be read. The menu button in the top bar is hidden there, because More does the same job.
+
+The two bottom bars are separate components with one shared height (`--size-tabbar`). `DashboardShell` draws the one for the active journey. The side menu itself is `SideRail` in every journey.
+
+Below 640px some screens are arranged differently, with the same data and actions:
+
+- People: place, reason and order sit behind one Filter button (`MeetFilterSheet`). The bar for the people picked is fixed above the bottom bar (below 768px).
+- Conversations: one stage at a time, picked from tabs that show how many are in each.
+- How we choose: once a slider moves, a bar at the bottom says who moves and saves the change (`ChoosingBar`).
+
+On Messages, below 1024px, tapping a line shows the proof it stands on right under the line (`ProofUnder`). From 1024px the proof cards sit beside the letter.
+
 Which journeys a person can choose is controlled by `lib/features.ts`, which also has switches for areas that should be hidden until their backend exists.
 
 ## Auth and session handling

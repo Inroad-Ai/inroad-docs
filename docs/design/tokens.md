@@ -147,6 +147,10 @@ Each size has a `-size` and a `-line-height` variable. The Tailwind class sets b
 | Token | Value | Class | Use |
 | --- | --- | --- | --- |
 | `--space-page` | clamp(1.25rem, 3vw, 2.5rem) | `p-page` and variants | Page side gutter. |
+| `--space-gutter` | 1.25rem | `-mx-gutter` and variants | Dashboard side margin below 1024px. 1rem in Find customers below 768px. |
+| `--space-safe` | env(safe-area-inset-bottom, 0px) | `pb-safe` and variants | Room for a phone's home bar. |
+| `--size-tabbar` | calc(4rem + var(--space-safe)) | `bottom-tabbar`, `h-tabbar` | Bottom tab bar on a phone. |
+| `--size-over-tabbar` | calc(var(--size-tabbar) + 2rem) | `bottom-over-tabbar` | Clear of the raised button on the Find customers bar. |
 | `--size-page` | 100rem | `max-w-page` | Dashboard content width cap. |
 | `--size-reading` | 42.5rem | `max-w-reading` | Reading column for dossiers and primers. |
 | `--size-panel` | 44rem | `max-w-panel` | Right-hand editing drawer. |
