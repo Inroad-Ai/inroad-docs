@@ -9,7 +9,7 @@
 - Goals (one per journey) and the pipeline runs that work on them.
 - Saved companies, people, notes, ratings and the daily "today" queue.
 - Outreach: evidence, drafting, scheduling, sending through the user's Gmail, reply tracking. See [../outreach.md](../outreach.md).
-- Connections: Gmail and Apollo over OAuth, and API keys for Hunter, Prospeo, OpenAI, Groq, ModelScope and Gemini, encrypted at rest.
+- Connections: Gmail and Apollo over OAuth, and API keys for Hunter, Prospeo, OpenAI, Groq, ModelScope, Gemini, Grok (xAI) and Claude, encrypted at rest.
 - The internal tool surface that agents calls (`/internal/v1`).
 
 It does not crawl the web. Reading the outside world is sourcing's job: [sourcing.md](sourcing.md).
@@ -151,7 +151,7 @@ Settings are read from environment variables by two modules: `core/settings.py` 
 | Request limits | `INROAD_RATE_LIMIT_ENABLED`, `INROAD_TRUSTED_PROXY_HOPS`, `INROAD_ENRICHMENT_MONTHLY_CAP` |
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GMAIL_REDIRECT_URI`, `GMAIL_SENDER_EMAIL`, `GMAIL_REFRESH_TOKEN` |
 | Apollo | `APOLLO_CLIENT_ID`, `APOLLO_CLIENT_SECRET`, `APOLLO_REDIRECT_URI`, `APOLLO_BASE_URL` |
-| LLM | `LLM_PROVIDER`, `RESUME_PARSE_LLM_PROVIDER`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLAUDE_API_KEY`, `CLAUDE_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL`, `MODELSCOPE_MODEL`, `MODELSCOPE_DISABLE_THINKING` |
+| LLM | `LLM_PROVIDER`, `RESUME_PARSE_LLM_PROVIDER`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLAUDE_API_KEY`, `CLAUDE_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `XAI_API_KEY`, `XAI_MODEL`, `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL`, `MODELSCOPE_MODEL`, `MODELSCOPE_DISABLE_THINKING` |
 | Legacy research | `OLOSTEP_API_KEY`, `OLOSTEP_BASE_URL`, `OLOSTEP_TIMEOUT_SECONDS`, `CAREERS_ROLES_TIMEOUT_SECONDS`, `SERVICE_TIMEOUT`, `TOTAL_TIMEOUT`, `CONNECT_TIMEOUT`, `USER_AGENT`, `MAX_NEWS_ITEMS`, `MAX_HOMEPAGE_BYTES`, `CACHE_TTL_SECONDS`, `HISTORY_LIMIT` |
 
 ## Running and testing

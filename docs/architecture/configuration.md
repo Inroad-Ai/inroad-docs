@@ -89,7 +89,7 @@ The full list is the boolean fields of `Settings` in `inroad-sourcing/app/core/s
 
 ### inroad-agents
 
-No feature flags. Whether agents is used at all is decided by the API's `INROAD_AGENTS_ENABLED`. Platform model choice is configuration (`PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, and optional per-role models). A user's own key, if connected, overrides it for that call.
+No feature flags. Whether agents is used at all is decided by the API's `INROAD_AGENTS_ENABLED`. Platform model choice is configuration (`PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, and optional per-role models). `PLATFORM_LLM_FALLBACK` (on by default) lets a failed call move to another provider that has a key. A user's own key, if connected, overrides it for that call.
 
 Onboarding intake has its own key and model, `INTAKE_GEMINI_API_KEY` and `INTAKE_GEMINI_MODEL`. They are separate from the platform settings and never replaced by a user's key. Empty key: intake answers 503 and the web falls back to the fixed questions.
 

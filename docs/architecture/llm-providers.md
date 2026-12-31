@@ -9,8 +9,8 @@ Related documents: [service authentication](service-auth.md), [sourcing](service
 | Service | Interface | Providers | Used for |
 |---|---|---|---|
 | `inroad-sourcing` | `StructuredLLMProvider` (`app/domain/llm.py`), adapters in `app/llm/` | Anthropic, Gemini, OpenAI, Groq, ModelScope | Research extraction (company profile, products, leadership, engineering, hiring) with a verified quote for every fact. Also the founder and people-search pipelines |
-| `inroad-api` | `BaseLLMProvider` (`app/core/llm/`) | ModelScope, Groq, OpenAI, Gemini, Claude | Resume and career-history parsing, outreach drafts, onboarding lookups, suggestion chips, and the legacy in-API research and matching-discovery paths |
-| `inroad-agents` | LangChain chat models built per call (`app/llm/factory.py`) | OpenAI, Gemini, Groq, ModelScope | The concierge, planner, writer and reader agent roles |
+| `inroad-api` | `BaseLLMProvider` (`app/core/llm/`) | ModelScope, Groq, OpenAI, Gemini, Claude, Grok (xAI) | Resume and career-history parsing, outreach drafts, onboarding lookups, suggestion chips, and the legacy in-API research and matching-discovery paths |
+| `inroad-agents` | LangChain chat models built per call (`app/llm/factory.py`) | OpenAI, Gemini, Grok (xAI), Claude, Groq, ModelScope | The concierge, planner, writer and reader agent roles |
 | `inroad-intelligence` | none | none | Matching is deterministic. No model is called |
 | `inroad-web` | none | none | Never calls a provider |
 
@@ -74,7 +74,7 @@ Every model call in the API goes through `BaseLLMProvider.generate_structured(pr
 | Class | Role |
 |---|---|
 | `ChatCompletionProvider` | Shared template for providers with the OpenAI chat-completions shape. Defines retry, truncation check, validation and error mapping once |
-| `OpenAIProvider`, `GroqProvider`, `ModelScopeProvider` | Subclasses that supply only client construction and SDK exception types |
+| `OpenAIProvider`, `GroqProvider`, `ModelScopeProvider`, `XaiProvider` | Subclasses that supply only client construction and SDK exception types |
 | `GeminiProvider`, `ClaudeProvider` | Standalone, because their response or error shapes differ |
 
 `LLM_PROVIDER` selects the platform default. `RESUME_PARSE_LLM_PROVIDER` selects the provider for resume and career-history parsing. Platform providers are built lazily on first use and shared for the life of the process. A missing key fails the call that needed a model, not application start.
@@ -129,7 +129,7 @@ flowchart TD
 
 Users can assign their own provider key and model to a set of purposes. Today these are `outreach_draft`, `agent_concierge`, `agent_planner`, `agent_writer` and `agent_reader`. The set is fixed by a database `CHECK` constraint, so adding one needs a code change and a migration.
 
-Providers a user may bring a key for: OpenAI, Gemini, Groq and ModelScope.
+Providers a user may bring a key for: OpenAI, Gemini, Groq, ModelScope, Grok (xAI) and Claude. Grok is made by xAI and uses the name `xai` in settings. Groq is a different company.
 
 ### Storing a key
 
@@ -166,7 +166,19 @@ flowchart TD
 
 Agents do not store keys. For each call, `inroad-agents` asks `inroad-api` for the user's choice for the role (`llm:keys` scope). The answer is either `platform` or `user` with a provider, model and key. The key lives only in memory for that call, and the API logs that a key was read, for which user and purpose, and never the key. If the provider rejects a user key, agents tell the API, which marks the connection invalid.
 
-If the answer is `platform`, agents use the platform provider and model from their own settings (`PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, optional per-role model settings). Agent chat models are built with a bounded retry count and a timeout, and retries stay on the same key.
+If the answer is `platform`, agents use the platform provider and model from their own settings (`PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, optional per-role model settings). Agent chat models are built with a timeout.
+
+#### When the platform provider fails
+
+- The call moves to the next provider that has a key in the agents settings. The order after the selected one is OpenAI, Gemini, Grok, Claude, Groq, ModelScope. Each runs its own model (`OPENAI_MODEL`, `GEMINI_MODEL` and so on).
+- Any failed call moves on: no credits, a limit, a refused key, a refused request, a timeout or an outage. An answer that does not fit its schema does not.
+- In a streamed answer, a provider counts as answering once it has sent words or a tool call. After that, a failure ends the turn, so an answer is never started twice.
+- A provider with another behind it is not retried. The last one keeps a bounded retry count.
+- If the selected provider has no key, the first of the others takes its place.
+- Each failure is logged as `llm.call_failed` with the provider and model. The finished turn reports the model that answered.
+- `PLATFORM_LLM_FALLBACK=false` turns this off. A user's own key never falls back to a platform key.
+
+One Ask Inroad question is about 10,000 tokens. Groq's free plan accepts 8,000 a minute (measured 31 December 2026), so a free Groq key cannot answer one and needs another provider behind it.
 
 Shared sourcing research never holds a user key.
 
@@ -195,7 +207,7 @@ The resume file is never written to storage. Text is extracted in process, parse
 | Service | Variables |
 |---|---|
 | `inroad-sourcing` | `LLM_PROVIDER`, `LLM_FALLBACK_PROVIDER`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_THINKING_LEVEL`, `GEMINI_THINKING_BUDGET`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `MODELSCOPE_API_KEY`, `MODELSCOPE_MODEL`, `MODELSCOPE_BASE_URL`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_MAX_INPUT_TOKENS`, `LLM_TIMEOUT_SECONDS` |
-| `inroad-api` | `LLM_PROVIDER`, `RESUME_PARSE_LLM_PROVIDER`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_API_KEY`, `MODELSCOPE_API_KEY`, `GROQ_API_KEY`, matching `*_MODEL` variables, `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `FERNET_KEY` |
-| `inroad-agents` | `PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, `PLATFORM_MODEL_CONCIERGE`, `PLATFORM_MODEL_PLANNER`, `PLATFORM_MODEL_WRITER`, `PLATFORM_MODEL_READER`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `MODELSCOPE_API_KEY`, `LLM_TIMEOUT_SECONDS` |
+| `inroad-api` | `LLM_PROVIDER`, `RESUME_PARSE_LLM_PROVIDER`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `CLAUDE_API_KEY`, `MODELSCOPE_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY`, matching `*_MODEL` variables, `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `FERNET_KEY` |
+| `inroad-agents` | `PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, `PLATFORM_LLM_FALLBACK`, `PLATFORM_MODEL_CONCIERGE`, `PLATFORM_MODEL_PLANNER`, `PLATFORM_MODEL_WRITER`, `PLATFORM_MODEL_READER`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `MODELSCOPE_API_KEY`, `XAI_API_KEY`, `CLAUDE_API_KEY`, matching `*_MODEL` variables, `LLM_TIMEOUT_SECONDS` |
 
 Only the providers you select need keys.
