@@ -1,6 +1,6 @@
 # Patterns
 
-This page describes the page-level patterns used in the Inroad web app: the shell, lists, cards, forms, dialogs, notices, empty and loading states, long research runs, and data-heavy views such as the company dossier. Each pattern names the components that implement it. Reuse these before inventing a new layout.
+This page describes the page-level patterns used in the Inroad web app: the shell, lists, cards, forms, dialogs, notices, empty and loading states, long research runs, and data-heavy views such as the company dossier. Each pattern names the components that implement it. Reuse these before inventing a new layout. The layouts shared by every pipeline are in [Page standards](page-standards.md).
 
 ## App shell
 

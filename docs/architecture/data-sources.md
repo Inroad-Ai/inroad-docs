@@ -108,7 +108,7 @@ Each is read once a day by its own cron job, produces one lead per employer, and
 | BetaList | directory | None | New startups | Leads |
 | Wikidata, through the QLever public endpoint | directory | None | CC0 data: companies founded recently with website and founder or CEO names | Leads with founders from a clean licence. Also the first companies of a new Explore industry, found by industry field |
 | GitHub search API | directory | Optional token (`GITHUB_TOKEN`) for rate limit headroom | Organisations found by repository search, kept when the repository names a homepage. Public profiles and repositories for the people-search pipeline | Leads, and developer finding in the people-search pipeline |
-| Overture Maps public places data | directory | None | Local places by city | Founder customer pipeline. Read with DuckDB and copied once per city |
+| Overture Maps public places data | directory | None | Local places by city | Founder customer pipeline. Read with DuckDB and copied once per city. On by default |
 
 ## Providers called by sourcing
 
