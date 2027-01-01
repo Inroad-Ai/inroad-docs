@@ -1,13 +1,13 @@
 # Outreach and consent
 
-Inroad helps a job seeker write to people at companies they are interested in. It is a drafting and sending assistant for one person's own mailbox. It is not a bulk mailer. This page lists the safeguards the code applies so that outreach stays personal, low volume, reviewable and easy to stop. The limits described here are configuration, and a deployer can tighten them. The exact numbers are in `inroad-api/app/core/settings.py` and are not promised as stable.
+IntroLee helps a job seeker write to people at companies they are interested in. It is a drafting and sending assistant for one person's own mailbox. It is not a bulk mailer. This page lists the safeguards the code applies so that outreach stays personal, low volume, reviewable and easy to stop. The limits described here are configuration, and a deployer can tighten them. The exact numbers are in `introlee-api/app/core/settings.py` and are not promised as stable.
 
-## What Inroad does and does not do
+## What IntroLee does and does not do
 
-- Emails are sent from the user's own connected Gmail account, never from a shared Inroad sender. Inroad uses its own dedicated sender address only for account emails such as verification and password reset.
+- Emails are sent from the user's own connected Gmail account, never from a shared IntroLee sender. IntroLee uses its own dedicated sender address only for account emails such as verification and password reset.
 - Every outreach message is a draft first. In the default mode (`manual`) each message is sent only after the user reviews it and presses send or schedules it.
 - A user can opt in to an `automatic` mode where rules decide that a drafted first message goes out. Even then, every decision (sent, scheduled, held, and why) is written to a visible log, and all of the send guards below still apply.
-- Inroad does not buy or trade contact lists, and it does not guess people's email addresses on the public-data side. A contact address comes from the company's own published pages, or from an enrichment provider the user connected with their own key.
+- IntroLee does not buy or trade contact lists, and it does not guess people's email addresses on the public-data side. A contact address comes from the company's own published pages, or from an enrichment provider the user connected with their own key.
 
 ## Safeguards in the send path
 
@@ -31,11 +31,11 @@ Scheduled sends are held in the database, not in memory. A send may be scheduled
 
 ### Do-not-contact list
 
-Users add an email address or a whole domain at `/do-not-contact`. Values are normalised to lowercase and validated. The list applies across every goal the user has. Removing an entry is also supported. The list belongs to the user, so it protects the user's own recipients; it is not a global suppression list across all Inroad users.
+Users add an email address or a whole domain at `/do-not-contact`. Values are normalised to lowercase and validated. The list applies across every goal the user has. Removing an entry is also supported. The list belongs to the user, so it protects the user's own recipients; it is not a global suppression list across all IntroLee users.
 
 ## Opt-out line
 
-The first message includes a plain-language line telling the recipient they can say it is not relevant and the sender will not write again. The text is added automatically unless the draft already contains an equivalent. Inroad sends through the user's own mailbox, offers a check that the user's own sending domain has SPF, DKIM and DMARC set up, and the code adds no tracking pixels or tracked links.
+The first message includes a plain-language line telling the recipient they can say it is not relevant and the sender will not write again. The text is added automatically unless the draft already contains an equivalent. IntroLee sends through the user's own mailbox, offers a check that the user's own sending domain has SPF, DKIM and DMARC set up, and the code adds no tracking pixels or tracked links.
 
 Because messages are personal email from the user's own address, the recipient's reply is the opt-out channel. The user is responsible for honouring it; the product helps by stopping follow-ups automatically (below) and by providing the do-not-contact list for the user to record the request.
 
@@ -58,13 +58,13 @@ Follow-ups are decided by the "governor" (`app/outreach_governor/rules.py`): the
 
 ## Enrichment and opted-out contacts
 
-Contact lookups run on the user's own Apollo, Hunter or similar key and count against a monthly cap per user. In the people-finding search, if an enrichment provider answers that a contact has opted out of its data (HTTP 451), Inroad treats the contact as opted out and does not use a result for them.
+Contact lookups run on the user's own Apollo, Hunter or similar key and count against a monthly cap per user. In the people-finding search, if an enrichment provider answers that a contact has opted out of its data (HTTP 451), IntroLee treats the contact as opted out and does not use a result for them.
 
 ## Provider terms and your responsibilities
 
-Gmail is used under Google's API terms and the Gmail limited-use requirements: Inroad requests the narrowest scopes it can, reads no message bodies, and uses mailbox data only to run the user's own outreach. Users and self-hosters remain responsible for complying with the law that applies to their email (for example anti-spam laws in the places they write to) and with the terms of Google and each enrichment provider. Inroad's safeguards reduce risk. They do not make unlawful use lawful.
+Gmail is used under Google's API terms and the Gmail limited-use requirements: IntroLee requests the narrowest scopes it can, reads no message bodies, and uses mailbox data only to run the user's own outreach. Users and self-hosters remain responsible for complying with the law that applies to their email (for example anti-spam laws in the places they write to) and with the terms of Google and each enrichment provider. IntroLee's safeguards reduce risk. They do not make unlawful use lawful.
 
-If you received an email that was sent with Inroad and you want it to stop, reply to the sender, who controls the mailbox. If you cannot reach them or you suspect abuse, write to abdulmoiz3140@gmail.com or abdul.moiz@devweekends.com.
+If you received an email that was sent with IntroLee and you want it to stop, reply to the sender, who controls the mailbox. If you cannot reach them or you suspect abuse, write to abdulmoiz3140@gmail.com or abdul.moiz@devweekends.com.
 
 ## Related
 

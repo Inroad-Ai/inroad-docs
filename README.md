@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/inroad-logo-dark.png">
-    <img alt="Inroad" src=".github/assets/inroad-logo-light.png" height="56">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/introlee-logo-dark.png">
+    <img alt="IntroLee" src=".github/assets/introlee-logo-light.png" height="56">
   </picture>
 </p>
 
-<h3 align="center">Inroad documentation</h3>
+<h3 align="center">IntroLee documentation</h3>
 
 <p align="center">
   A job search platform that replaces the job board with a pipeline.
@@ -17,16 +17,16 @@
 </p>
 
 <p align="center">
-  <img alt="The Inroad landing page" src=".github/assets/inroad-preview.png" width="900">
+  <img alt="The IntroLee landing page" src=".github/assets/introlee-preview.png" width="900">
 </p>
 
 ---
 
-Build your profile once. Inroad matches you to companies that actually fit,
+Build your profile once. IntroLee matches you to companies that actually fit,
 researches each one in depth, and drafts outreach grounded in that
 research, not a template with the company name swapped in.
 
-This repository is the documentation for the whole project: what Inroad is,
+This repository is the documentation for the whole project: what IntroLee is,
 how it is built, how to run it, how to contribute, and why the main
 decisions were made. It holds no application code.
 
@@ -34,13 +34,13 @@ decisions were made. It holds no application code.
 
 | Repo | What it is | License |
 | --- | --- | --- |
-| [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) | Next.js frontend. Talks only to `inroad-api` | MIT |
-| [`inroad-api`](https://github.com/Inroad-Ai/inroad-api) | FastAPI backend and worker: users, auth, profile, matching, outreach, Gmail. The only API the web calls | FSL-1.1-Apache-2.0 |
-| [`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing) | Reads the public web: company discovery, crawling, ATS boards, people, signals. Holds no user data | FSL-1.1-Apache-2.0 |
-| [`inroad-intelligence`](https://github.com/Inroad-Ai/inroad-intelligence) | Matching and the opportunity feed | FSL-1.1-Apache-2.0 |
-| [`inroad-agents`](https://github.com/Inroad-Ai/inroad-agents) | The agent system: planner, sub-agents and the conversational concierge | FSL-1.1-Apache-2.0 |
-| [`inroad-admin`](https://github.com/Inroad-Ai/inroad-admin) | Admin panel for maintainers. Early stage | MIT |
-| [`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs) | This repo | MIT |
+| [`introlee-web`](https://github.com/IntroLee-Ai/introlee-web) | Next.js frontend. Talks only to `introlee-api` | MIT |
+| [`introlee-api`](https://github.com/IntroLee-Ai/introlee-api) | FastAPI backend and worker: users, auth, profile, matching, outreach, Gmail. The only API the web calls | FSL-1.1-Apache-2.0 |
+| [`introlee-sourcing`](https://github.com/IntroLee-Ai/introlee-sourcing) | Reads the public web: company discovery, crawling, ATS boards, people, signals. Holds no user data | FSL-1.1-Apache-2.0 |
+| [`introlee-intelligence`](https://github.com/IntroLee-Ai/introlee-intelligence) | Matching and the opportunity feed | FSL-1.1-Apache-2.0 |
+| [`introlee-agents`](https://github.com/IntroLee-Ai/introlee-agents) | The agent system: planner, sub-agents and the conversational concierge | FSL-1.1-Apache-2.0 |
+| [`introlee-admin`](https://github.com/IntroLee-Ai/introlee-admin) | Admin panel for maintainers. Early stage | MIT |
+| [`introlee-docs`](https://github.com/IntroLee-Ai/introlee-docs) | This repo | MIT |
 
 FSL-1.1-Apache-2.0 is source-available: you can read, run, modify and
 contribute, but not use the code for a competing commercial product, and each
@@ -50,7 +50,7 @@ release becomes Apache-2.0 after two years. See each repo's `LICENSE`.
 
 | Section | What you will find |
 | --- | --- |
-| [Product](docs/product/README.md) | What Inroad is, who it is for, how it works for a user, features, a glossary |
+| [Product](docs/product/README.md) | What IntroLee is, who it is for, how it works for a user, features, a glossary |
 | [Architecture](docs/architecture/README.md) | The system overview, each service, the data model, service authentication, background jobs, LLM providers and data sources |
 | [Design](docs/design/README.md) | The design guideline: foundations, tokens, components, patterns, motion, accessibility, voice and brand assets |
 | [Engineering](docs/engineering/README.md) | Getting started, repository map, code standards, testing, CI and releases, migrations, how to add a data source or an agent tool, troubleshooting |
@@ -69,8 +69,8 @@ release becomes Apache-2.0 after two years. See each repo's `LICENSE`.
 
 ## Architecture in one picture
 
-The browser talks only to `inroad-api`. When a user researches a company or
-runs matching, the API calls `inroad-sourcing` with a short-lived signed
+The browser talks only to `introlee-api`. When a user researches a company or
+runs matching, the API calls `introlee-sourcing` with a short-lived signed
 service token, sending only a domain or a minimised request. Sourcing returns
 public company data with evidence, and the API ranks it, adds the user's own
 context and saves it per user. Each service owns its own tables and
@@ -92,7 +92,7 @@ Report vulnerabilities privately, never in a public issue. See
 
 [MIT](LICENSE).
 
-The Inroad name and logo are not covered by the license: see [TRADEMARKS.md](TRADEMARKS.md).
+The IntroLee name and logo are not covered by the license: see [TRADEMARKS.md](TRADEMARKS.md).
 
 ---
 
@@ -106,11 +106,12 @@ The Inroad name and logo are not covered by the license: see [TRADEMARKS.md](TRA
 </p>
 
 <p align="center">
-  <strong>Inroad is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
+  <strong>IntroLee is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
   DWOSI is an initiative of <a href="https://devweekends.com/">Dev Weekends</a>. Free and open to every contributor.
 </p>
 
 <p align="center">
+  <a href="https://introlee.com">introlee.com</a> ·
   <a href="https://devweekends.com/">Website</a> ·
   <a href="https://www.devweekends.com/dwosi">DWOSI</a> ·
   <a href="https://www.linkedin.com/company/devweekends/">LinkedIn</a> ·

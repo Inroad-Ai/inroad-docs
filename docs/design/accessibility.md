@@ -1,6 +1,6 @@
 # Accessibility
 
-This page lists the accessibility requirements every contributor must meet, and then states what the `inroad-web` code does today, including the gaps. The target is WCAG 2.1 level AA. A change that breaks a requirement here should not merge.
+This page lists the accessibility requirements every contributor must meet, and then states what the `introlee-web` code does today, including the gaps. The target is WCAG 2.1 level AA. A change that breaks a requirement here should not merge.
 
 ## Requirements
 
@@ -126,4 +126,4 @@ Do these before you open a pull request.
 
 ## Reporting an accessibility problem
 
-Open an issue in the `inroad-web` repository with the page, what you did, what happened, and the assistive technology and browser you used. Security problems go through the private process in `SECURITY.md` instead.
+Open an issue in the `introlee-web` repository with the page, what you did, what happened, and the assistive technology and browser you used. Security problems go through the private process in `SECURITY.md` instead.

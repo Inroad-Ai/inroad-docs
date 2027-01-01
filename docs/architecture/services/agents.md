@@ -1,6 +1,6 @@
-# inroad-agents
+# introlee-agents
 
-`inroad-agents` is Inroad's agent system. One super agent writes a plan for a goal over a fixed catalogue of tested sub-agents, runs the plan, checks every result, and falls back to a default plan if anything goes wrong. The same service runs Ask Inroad, the chat assistant. It is called only by `inroad-api`, and it reaches user data only through the API's internal tool routes.
+`introlee-agents` is IntroLee's agent system. One super agent writes a plan for a goal over a fixed catalogue of tested sub-agents, runs the plan, checks every result, and falls back to a default plan if anything goes wrong. The same service runs Ask IntroLee, the chat assistant. It is called only by `introlee-api`, and it reaches user data only through the API's internal tool routes.
 
 ## What it is, and what it is not
 
@@ -13,8 +13,8 @@
 
 ```mermaid
 flowchart LR
-    api["inroad-api"]
-    subgraph agents["inroad-agents"]
+    api["introlee-api"]
+    subgraph agents["introlee-agents"]
         routes["HTTP routes<br/>plans, conversations, projects,<br/>reviews, tailor, briefs"]
         worker["Worker (arq)"]
         planner["Planner"]
@@ -25,8 +25,8 @@ flowchart LR
         mem[("agents schema<br/>Postgres")]
         redis[("Redis<br/>event streams, approvals")]
     end
-    sourcing["inroad-sourcing"]
-    tools["inroad-api /internal/v1"]
+    sourcing["introlee-sourcing"]
+    tools["introlee-api /internal/v1"]
     llm["LLM provider"]
 
     api -->|"service token"| routes
@@ -81,7 +81,7 @@ Other agent packages serve specific features rather than plans: the Concierge (c
 
 The executor is a small async runner that works through missions in dependency waves. Each mission's result is stored as an artifact the next missions read by id. The critic applies two rules to every candidate: it must be grounded (a source and a domain) and new (not already saved by the person). Runs and missions are recorded in the `agents` schema, and recovery cron jobs re-offer plans whose lease has expired.
 
-### Ask Inroad (the Concierge)
+### Ask IntroLee (the Concierge)
 
 The Concierge is a LangGraph chat agent with a checkpointer. Its tools:
 
@@ -115,7 +115,7 @@ The API is the only caller. Each call is signed with a service token whose audie
 | Area | Routes | Used for |
 |---|---|---|
 | Plans | `/v1/plans` (start, events, steps by run) | Hand-off of a goal run, progress events |
-| Conversations | `/v1/conversations` (list, messages, send, turn events, resume, delete) | Ask Inroad, relayed by the API as `/api/ask` |
+| Conversations | `/v1/conversations` (list, messages, send, turn events, resume, delete) | Ask IntroLee, relayed by the API as `/api/ask` |
 | Projects | `/v1/projects` (preview, create, list, get, pause, resume, approve) | Longer multi-step requests |
 | Reviews | `/v1/reviews` | The daily review: new matches and the day's drafts, which wait for approval |
 | Tailor, founder brief, industries, journey recommendation | `/v1/tailor`, `/v1/founder-brief`, `/v1/industries`, `/v1/journey-recommendation` | Background jobs relayed from the matching `/api` routes |
@@ -123,7 +123,7 @@ The API is the only caller. Each call is signed with a service token whose audie
 | Users | `/v1/users/{id}` (delete) | Erase a user, including conversation checkpoints |
 | Health | `/health` | Liveness |
 
-When agents is disabled in the API (the default), goal runs use the journeys' fixed pipelines and Ask Inroad answers 503.
+When agents is disabled in the API (the default), goal runs use the journeys' fixed pipelines and Ask IntroLee answers 503.
 
 ## Data
 
@@ -134,7 +134,7 @@ All tables are in the `agents` schema and managed by Alembic. Every table holdin
 `evals/` contains two things:
 
 - `run_planner.py` and `people.json`: a harness that runs the planner against a fixed set of sample people.
-- `live/scenarios.py`: end-to-end scenarios that create users, a profile and a goal, then drive Ask Inroad turns and a goal run through the whole stack against a real model. Reports are written to `evals/reports/`.
+- `live/scenarios.py`: end-to-end scenarios that create users, a profile and a goal, then drive Ask IntroLee turns and a goal run through the whole stack against a real model. Reports are written to `evals/reports/`.
 
 `evals/EVALUATION.md` records what the live scenarios found. Two limits it names are worth knowing: planner output can vary between runs on the same input, so the validator and the default plan carry much of the reliability; and result quality depends on how much job and company data sourcing holds.
 

@@ -1,17 +1,17 @@
 # Testing
 
-Inroad has four Python test suites, one Vitest suite for the web app, a browser acceptance script that drives the whole stack, and evals that measure matching and agent quality. This page explains what each one covers, the fixtures and databases they use, how to run them, and how CI runs them. The core rule is simple: no test may reach the public network or spend a paid provider key.
+IntroLee has four Python test suites, one Vitest suite for the web app, a browser acceptance script that drives the whole stack, and evals that measure matching and agent quality. This page explains what each one covers, the fixtures and databases they use, how to run them, and how CI runs them. The core rule is simple: no test may reach the public network or spend a paid provider key.
 
 ## Summary
 
 | Repo | Framework | Needs | Command | Approx. size |
 | --- | --- | --- | --- | --- |
-| `inroad-api` | pytest, pytest-asyncio (`asyncio_mode = auto`) | Postgres, Redis | `uv run pytest` | about 140 test modules plus subpackages |
-| `inroad-sourcing` | pytest, pytest-asyncio | Postgres, Redis | `uv run pytest` | about 180 test modules plus subpackages |
-| `inroad-intelligence` | pytest, pytest-asyncio | Postgres only | `uv run pytest` | tests mirror `app/` |
-| `inroad-agents` | pytest, pytest-asyncio | Postgres, Redis | `uv run pytest` | `tests/` by module |
-| `inroad-web` | Vitest, Node environment | none | `pnpm test` | `*.test.ts` files beside `lib/` and `components/` code |
-| Whole stack | Playwright script | the full local stack | `node local/acceptance.mjs` (from `inroad-docs`) | 18 browser checks |
+| `introlee-api` | pytest, pytest-asyncio (`asyncio_mode = auto`) | Postgres, Redis | `uv run pytest` | about 140 test modules plus subpackages |
+| `introlee-sourcing` | pytest, pytest-asyncio | Postgres, Redis | `uv run pytest` | about 180 test modules plus subpackages |
+| `introlee-intelligence` | pytest, pytest-asyncio | Postgres only | `uv run pytest` | tests mirror `app/` |
+| `introlee-agents` | pytest, pytest-asyncio | Postgres, Redis | `uv run pytest` | `tests/` by module |
+| `introlee-web` | Vitest, Node environment | none | `pnpm test` | `*.test.ts` files beside `lib/` and `components/` code |
+| Whole stack | Playwright script | the full local stack | `node local/acceptance.mjs` (from `introlee-docs`) | 18 browser checks |
 
 ## Rules that apply everywhere
 
@@ -28,10 +28,10 @@ Each backend creates its own test database on first use, runs `alembic upgrade h
 
 | Repo | Default test database | Override variable | Redis |
 | --- | --- | --- | --- |
-| `inroad-api` | `inroad_test` | `API_TEST_DB_NAME` | `REDIS_URL` must be reachable (the app opens an arq pool at startup) |
-| `inroad-sourcing` | `inroad_sourcing_test` | `SOURCING_TEST_DB_NAME` | `REDIS_URL` |
-| `inroad-intelligence` | `inroad_intel_test` | `INTEL_TEST_DB_NAME` | not needed |
-| `inroad-agents` | `inroad_agents_test` | `AGENTS_TEST_DB_NAME` | `AGENTS_TEST_REDIS_URL`, default `redis://localhost:6379/14` |
+| `introlee-api` | `inroad_test` | `API_TEST_DB_NAME` | `REDIS_URL` must be reachable (the app opens an arq pool at startup) |
+| `introlee-sourcing` | `inroad_sourcing_test` | `SOURCING_TEST_DB_NAME` | `REDIS_URL` |
+| `introlee-intelligence` | `inroad_intel_test` | `INTEL_TEST_DB_NAME` | not needed |
+| `introlee-agents` | `inroad_agents_test` | `AGENTS_TEST_DB_NAME` | `AGENTS_TEST_REDIS_URL`, default `redis://localhost:6379/14` |
 
 The test database name is derived from the server in `DATABASE_URL`, so point `DATABASE_URL` at a local Postgres first.
 
@@ -42,7 +42,7 @@ API_TEST_DB_NAME=inroad_test_mine REDIS_URL=redis://localhost:6379/7 uv run pyte
 SOURCING_TEST_DB_NAME=inroad_sourcing_mytest REDIS_URL=redis://localhost:6379/14 uv run pytest
 ```
 
-Migration tests need extra care. In `inroad-sourcing`, four tests create and drop fixed-name scratch databases on the server in `DATABASE_URL`, and `test_people_roles.py` also creates database roles, which needs a superuser connection:
+Migration tests need extra care. In `introlee-sourcing`, four tests create and drop fixed-name scratch databases on the server in `DATABASE_URL`, and `test_people_roles.py` also creates database roles, which needs a superuser connection:
 
 - `tests/test_people_migration.py`
 - `tests/test_people_roles.py`
@@ -51,7 +51,7 @@ Migration tests need extra care. In `inroad-sourcing`, four tests create and dro
 
 Run them only against a disposable Postgres such as the compose one. On a shared server, skip them with `--ignore=tests/<file>` for each. `test_people_roles.py` skips itself when the connection is not a superuser.
 
-## inroad-api
+## introlee-api
 
 Layout of `tests/`:
 
@@ -82,7 +82,7 @@ Database fixtures:
 
 The API tests call services directly with `db_session` rather than going through the ASGI transport, because sharing an asyncpg connection across tasks causes problems. HTTP-level tests use `httpx.ASGITransport` with dependency overrides.
 
-## inroad-sourcing
+## introlee-sourcing
 
 | Path | What it covers |
 | --- | --- |
@@ -96,11 +96,11 @@ The API tests call services directly with `db_session` rather than going through
 
 `conftest.py` pins `LLM_PROVIDER=anthropic` for the run, turns the scraping provider and discovery off, and guards the network. The pattern for a new intake test is in `tests/test_betalist_intake.py`: build a small HTML or JSON page in the test, feed it to the pure parser, then run the service against a mock transport and an in-memory store.
 
-## inroad-intelligence
+## introlee-intelligence
 
 `tests/` mirrors `app/`: `core/`, `profiles/`, `opportunities/`, `matching/`, `ratings/`, `queries/`, `jobs/`. Shared builders live in `tests/support/` (`factories.py`, `fake_sourcing.py`, `service_tokens.py`). Sourcing is always faked. `tests/test_migrations.py` checks that the migration lands only in the `intel` schema and that models and migrations agree.
 
-## inroad-agents
+## introlee-agents
 
 | Path | What it covers |
 | --- | --- |
@@ -113,7 +113,7 @@ The API tests call services directly with `db_session` rather than going through
 
 The conftest also clears signing keys, provider keys and trusted issuers so a test sets only what it needs. Outbound HTTP goes through `httpx.MockTransport`.
 
-## inroad-web
+## introlee-web
 
 Vitest runs in a Node environment and picks up `lib/**/*.test.ts`, `components/**/*.test.ts` and `scripts/**/*.test.ts` (see `vitest.config.ts`). The `@` alias maps to the repo root. The existing tests cover pure logic: fit and funding helpers, state machines, parsers, query builders. There is no component or browser test in this repo. UI behavior is covered by the acceptance script below.
 
@@ -123,14 +123,14 @@ CI also runs `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm build`
 
 ## Acceptance script
 
-`inroad-docs/local/acceptance.mjs` drives the real web app, API, API worker and sourcing in Chromium. It uses disposable users with `example.com` addresses and generated passwords stored only in a mode-600 file under `~/.inroad-local/acceptance/report/`. It spends no paid provider calls: extraction is a fixture provider and the scraping provider is mocked by the acceptance worker.
+`introlee-docs/local/acceptance.mjs` drives the real web app, API, API worker and sourcing in Chromium. It uses disposable users with `example.com` addresses and generated passwords stored only in a mode-600 file under `~/.inroad-local/acceptance/report/`. It spends no paid provider calls: extraction is a fixture provider and the scraping provider is mocked by the acceptance worker.
 
 Run it:
 
 ```bash
-inroad-docs/local/inroad-local.sh up acceptance --fresh --mock-olostep --fixture-extraction
-node inroad-docs/local/acceptance.mjs
-inroad-docs/local/inroad-local.sh down acceptance
+introlee-docs/local/introlee-local.sh up acceptance --fresh --mock-olostep --fixture-extraction
+node introlee-docs/local/acceptance.mjs
+introlee-docs/local/introlee-local.sh down acceptance
 ```
 
 It needs Playwright and a Chromium build. Set `PLAYWRIGHT_MODULE` to the path of the `playwright` package; without it the script falls back to a path inside the author's npx cache that will not exist on your machine. It prints `PASS` or `FAIL` per check and writes screenshots and a report to `~/.inroad-local/acceptance/report/`.
@@ -145,18 +145,18 @@ Evals measure quality. They are not pass or fail tests, and none of them run in 
 
 | Eval | Where | What it does | Needs |
 | --- | --- | --- | --- |
-| Matching eval | `inroad-api/evals/matching/` | Runs saved profiles (`profiles/*.json`) through the real match path on the `validation` stack, then scores results against human labels (`labels.json`). Real profiles and marks live in `evals/matching/private/`, which is gitignored | Uses the local stack |
-| Planner eval | `inroad-agents/evals/run_planner.py` | Checks how often the model-written plan passes validation for the people in `evals/people.json`, and how it differs from the default plan | Calls the platform model in `.env` |
-| Live scenarios | `inroad-agents/evals/live/scenarios.py` | Runs seeded people through the whole stack with a real model and writes a report to `evals/reports/` (not committed). Runs from `inroad-api` because it uses that repo's code | Calls a real model |
-| Playbook eval | `inroad-agents/tests/evals/test_playbooks.py` | The offline part of the planner eval. Runs in CI | none |
-| Eval set unit tests | `inroad-api/tests/test_eval_set.py`, `tests/test_eval_report.py` | Check the eval set loader and report code. Run in CI | none |
+| Matching eval | `introlee-api/evals/matching/` | Runs saved profiles (`profiles/*.json`) through the real match path on the `validation` stack, then scores results against human labels (`labels.json`). Real profiles and marks live in `evals/matching/private/`, which is gitignored | Uses the local stack |
+| Planner eval | `introlee-agents/evals/run_planner.py` | Checks how often the model-written plan passes validation for the people in `evals/people.json`, and how it differs from the default plan | Calls the platform model in `.env` |
+| Live scenarios | `introlee-agents/evals/live/scenarios.py` | Runs seeded people through the whole stack with a real model and writes a report to `evals/reports/` (not committed). Runs from `introlee-api` because it uses that repo's code | Calls a real model |
+| Playbook eval | `introlee-agents/tests/evals/test_playbooks.py` | The offline part of the planner eval. Runs in CI | none |
+| Eval set unit tests | `introlee-api/tests/test_eval_set.py`, `tests/test_eval_report.py` | Check the eval set loader and report code. Run in CI | none |
 
 Run the matching eval:
 
 ```bash
-inroad-docs/local/inroad-local.sh up validation --fresh --headless --cassette record   # first time
-inroad-docs/local/inroad-local.sh eval run --profiles lahore-onsite-backend
-inroad-docs/local/inroad-local.sh eval report <run dir>
+introlee-docs/local/introlee-local.sh up validation --fresh --headless --cassette record   # first time
+introlee-docs/local/introlee-local.sh eval run --profiles lahore-onsite-backend
+introlee-docs/local/introlee-local.sh eval report <run dir>
 ```
 
 The `--cassette record|replay|extend` option records scraping responses to a cassette file under `~/.inroad-local/validation/`, so later runs replay them without live calls. The validation stack has its own ports so it can run next to your dev stack. New companies found by a run are added to the labels with blank marks. Mark them, then run `eval report` to rescore without running again.
@@ -167,11 +167,11 @@ When you change agent behavior or prompts, add or update an eval under `evals/`.
 
 | Repo | CI job | Services | Steps after install (`uv sync --frozen`) |
 | --- | --- | --- | --- |
-| `inroad-api` | `backend` | Postgres 15, Redis 7 | `ruff check`, `ruff format --check`, `pytest` |
-| `inroad-sourcing` | `sourcing` | Postgres 15, Redis 7 | `ruff check`, `ruff format --check`, `mypy app`, `pytest` |
-| `inroad-intelligence` | `intelligence` | Postgres 15 | `ruff check`, `ruff format --check`, `mypy app tests scripts`, `pytest` |
-| `inroad-agents` | `agents` | Postgres 15, Redis 7 | `ruff check`, `ruff format --check`, `mypy app tests`, `pytest` |
-| `inroad-web` | `frontend` | none | `pnpm install --frozen-lockfile`, `format:check`, `typecheck`, `test`, `lint`, `build` |
+| `introlee-api` | `backend` | Postgres 15, Redis 7 | `ruff check`, `ruff format --check`, `pytest` |
+| `introlee-sourcing` | `sourcing` | Postgres 15, Redis 7 | `ruff check`, `ruff format --check`, `mypy app`, `pytest` |
+| `introlee-intelligence` | `intelligence` | Postgres 15 | `ruff check`, `ruff format --check`, `mypy app tests scripts`, `pytest` |
+| `introlee-agents` | `agents` | Postgres 15, Redis 7 | `ruff check`, `ruff format --check`, `mypy app tests`, `pytest` |
+| `introlee-web` | `frontend` | none | `pnpm install --frozen-lockfile`, `format:check`, `typecheck`, `test`, `lint`, `build` |
 
 CI sets `DATABASE_URL`, `REDIS_URL` and `ENV=development` with throwaway credentials, and for the API a test `JWT_SECRET` and `FERNET_KEY` that are not real keys. Details are in [CI and releases](ci-and-releases.md).
 

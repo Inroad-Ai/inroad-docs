@@ -1,6 +1,6 @@
 # Data model
 
-Inroad stores data in PostgreSQL. Each service owns its own tables, and no table has a foreign key into another service's tables. This document lists what each service owns, shows the key relationships, explains how schema changes are made, and says where personal data lives.
+IntroLee stores data in PostgreSQL. Each service owns its own tables, and no table has a foreign key into another service's tables. This document lists what each service owns, shows the key relationships, explains how schema changes are made, and says where personal data lives.
 
 Related documents: [system overview](overview.md), [sourcing](services/sourcing.md), [intelligence](services/intelligence.md), [API service](services/api.md), [agents service](services/agents.md), [service authentication](service-auth.md).
 
@@ -8,11 +8,11 @@ Related documents: [system overview](overview.md), [sourcing](services/sourcing.
 
 | Owner | Where its tables live | Holds |
 |---|---|---|
-| `inroad-api` | Default (`public`) schema of its database | Users, auth tokens, profiles, goals, saved companies, people and contacts, outreach, notifications, connections (encrypted credentials), pipeline run records |
-| `inroad-sourcing` | `sourcing` schema | Public company data: research runs, crawled pages, facts and evidence, job boards and postings, signals, funding, people listings from company sites, register leads, opportunity index |
-| `inroad-intelligence` | `intel` schema | Profile snapshots of opted-in users, opportunities copied from the signal feed, matches, feedback, ratings, feed cursor |
-| `inroad-agents` | `agents` schema (plus LangGraph checkpoint tables managed by the checkpointer library) | Conversations, plans and missions, artifacts, memory facts, episodes, projects, goal events |
-| `inroad-web` | none | Screens only. It never touches a database |
+| `introlee-api` | Default (`public`) schema of its database | Users, auth tokens, profiles, goals, saved companies, people and contacts, outreach, notifications, connections (encrypted credentials), pipeline run records |
+| `introlee-sourcing` | `sourcing` schema | Public company data: research runs, crawled pages, facts and evidence, job boards and postings, signals, funding, people listings from company sites, register leads, opportunity index |
+| `introlee-intelligence` | `intel` schema | Profile snapshots of opted-in users, opportunities copied from the signal feed, matches, feedback, ratings, feed cursor |
+| `introlee-agents` | `agents` schema (plus LangGraph checkpoint tables managed by the checkpointer library) | Conversations, plans and missions, artifacts, memory facts, episodes, projects, goal events |
+| `introlee-web` | none | Screens only. It never touches a database |
 
 Locally, the services can share one PostgreSQL server with separate databases. In a shared cluster, the schema boundary is what separates them.
 
@@ -22,20 +22,20 @@ Locally, the services can share one PostgreSQL server with separate databases. I
 - Data crosses a service boundary only through that service's HTTP API, authenticated with a [service token](service-auth.md).
 - Identifiers from another service are stored as opaque values. Examples: a `user_id` in `intel.matches`, a `request_id` in `sourcing.research_runs`, a `goal_id` in `agents.plans`.
 - Foreign keys exist only between tables of the same service. Deleting a user in the API therefore does not cascade into other services. The API calls each service's delete route explicitly (for example `DELETE /v1/profiles/{user_id}` on intelligence and `DELETE /v1/users/{user_id}` on agents), so a copy is removed even though no database constraint links it.
-- Every query against a user-data table in `inroad-api` filters by `user_id`. There is no row-level security, so this filter is the authorization boundary.
+- Every query against a user-data table in `introlee-api` filters by `user_id`. There is no row-level security, so this filter is the authorization boundary.
 
 ```mermaid
 flowchart LR
-    subgraph api["inroad-api (public schema)"]
+    subgraph api["introlee-api (public schema)"]
         a[("users, profiles, goals,<br/>companies, people,<br/>outreach, notifications")]
     end
-    subgraph src["inroad-sourcing (sourcing schema)"]
+    subgraph src["introlee-sourcing (sourcing schema)"]
         s[("research, evidence,<br/>boards, signals,<br/>people listings")]
     end
-    subgraph intel["inroad-intelligence (intel schema)"]
+    subgraph intel["introlee-intelligence (intel schema)"]
         i[("profiles, opportunities,<br/>matches, ratings")]
     end
-    subgraph ag["inroad-agents (agents schema)"]
+    subgraph ag["introlee-agents (agents schema)"]
         g[("plans, missions,<br/>memory, conversations")]
     end
     api -- "HTTP + service token" --> src
@@ -45,7 +45,7 @@ flowchart LR
     ag -- "HTTP + service token" --> api
 ```
 
-## inroad-api
+## introlee-api
 
 Every table that holds user data has a non-nullable `user_id` that references `users.id`.
 
@@ -82,7 +82,7 @@ erDiagram
 | Explore | `industries`, `industry_companies`, `industry_problems`, `industry_events`, `explore_primers`, `explore_industry_requests`, `saved_items` | The industry tables are a public copy with no `user_id`. Requests and saved items belong to a user. See [Industry Explore](industry-explore.md) |
 | Notifications and sync | `notifications`, `opportunity_snapshots`, `sync_cursors`, `match_ratings`, `rating_syncs` | `opportunity_snapshots` and `sync_cursors` carry no foreign key to `users`, so a deleted account's copy in intelligence is still deleted |
 
-## inroad-sourcing
+## introlee-sourcing
 
 Foreign keys exist only inside the `sourcing` schema. No table has a `user_id`.
 
@@ -132,7 +132,7 @@ Notes:
 - `source_documents` stores cleaned, bounded text. Raw HTML is not stored.
 - Fact rows keep the extractor, extractor version, provider and model that produced them.
 
-## inroad-intelligence
+## introlee-intelligence
 
 See the diagram in [intelligence](services/intelligence.md#schema).
 
@@ -145,7 +145,7 @@ See the diagram in [intelligence](services/intelligence.md#schema).
 | `ratings` | Unique per `(user_id, rating_key)` |
 | `feed_cursors` | Position in sourcing's signal feed |
 
-## inroad-agents
+## introlee-agents
 
 ```mermaid
 erDiagram

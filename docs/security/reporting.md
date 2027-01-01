@@ -1,6 +1,6 @@
 # Reporting a vulnerability
 
-If you find a security problem in Inroad, please tell us privately so that we can fix it before it is public. This page explains how, what is in scope, and what you can expect. The authoritative policy is [`SECURITY.md` in inroad-api](https://github.com/Inroad-Ai/inroad-api/blob/HEAD/SECURITY.md), which covers every repository in the organisation; this page summarises it and adds guidance.
+If you find a security problem in IntroLee, please tell us privately so that we can fix it before it is public. This page explains how, what is in scope, and what you can expect. The authoritative policy is [`SECURITY.md` in introlee-api](https://github.com/IntroLee-Ai/introlee-api/blob/HEAD/SECURITY.md), which covers every repository in the organisation; this page summarises it and adds guidance.
 
 ## How to report
 
@@ -20,13 +20,13 @@ Each repository carries a short `SECURITY.md` that points to the same process.
 
 | Repository | Policy file | Report here |
 | --- | --- | --- |
-| `inroad-api` | [SECURITY.md](https://github.com/Inroad-Ai/inroad-api/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Inroad-Ai/inroad-api/security/advisories/new) |
-| `inroad-web` | [SECURITY.md](https://github.com/Inroad-Ai/inroad-web/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Inroad-Ai/inroad-web/security/advisories/new) |
-| `inroad-sourcing` | [SECURITY.md](https://github.com/Inroad-Ai/inroad-sourcing/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Inroad-Ai/inroad-sourcing/security/advisories/new) |
-| `inroad-intelligence` | [SECURITY.md](https://github.com/Inroad-Ai/inroad-intelligence/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Inroad-Ai/inroad-intelligence/security/advisories/new) |
-| `inroad-agents` | [SECURITY.md](https://github.com/Inroad-Ai/inroad-agents/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Inroad-Ai/inroad-agents/security/advisories/new) |
-| `inroad-admin` | [SECURITY.md](https://github.com/Inroad-Ai/inroad-admin/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Inroad-Ai/inroad-admin/security/advisories/new) |
-| `inroad-docs` | [SECURITY.md](https://github.com/Inroad-Ai/inroad-docs/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Inroad-Ai/inroad-docs/security/advisories/new) |
+| `introlee-api` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-api/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-api/security/advisories/new) |
+| `introlee-web` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-web/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-web/security/advisories/new) |
+| `introlee-sourcing` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-sourcing/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-sourcing/security/advisories/new) |
+| `introlee-intelligence` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-intelligence/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-intelligence/security/advisories/new) |
+| `introlee-agents` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-agents/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-agents/security/advisories/new) |
+| `introlee-admin` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-admin/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-admin/security/advisories/new) |
+| `introlee-docs` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-docs/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-docs/security/advisories/new) |
 
 A report filed against the wrong repository is fine. We will move it.
 
@@ -42,7 +42,7 @@ Only the latest commit on the default branch receives security fixes. There are 
 
 In scope:
 
-- All Inroad repositories, and the boundaries between them, including the service tokens that `inroad-api` uses to call `inroad-sourcing` and `inroad-intelligence`.
+- All IntroLee repositories, and the boundaries between them, including the service tokens that `introlee-api` uses to call `introlee-sourcing` and `introlee-intelligence`.
 - How the code uses Postgres, Redis, Gmail OAuth, enrichment connections, the scraping API and the language-model providers.
 - The crawler's behaviour toward third-party sites, including any way to make it reach an internal address.
 
@@ -61,7 +61,7 @@ These are the classes the maintainers rank highest, so an accurate report of any
 | --- | --- |
 | Missing per-user filter on a data query | There is no database row-level security, so the application code is the only barrier between users |
 | Exposure or derivation of the signing secret, the encryption key or the service-token private key | The three are independent on purpose. If one can be derived from another, or any is exposed in a log, response or committed file, it is critical |
-| Service boundary leaks | `inroad-sourcing` must never receive user data, and `inroad-intelligence` only an opted-in snapshot. Both must refuse requests without a verified service token |
+| Service boundary leaks | `introlee-sourcing` must never receive user data, and `introlee-intelligence` only an opted-in snapshot. Both must refuse requests without a verified service token |
 | Uploaded files written to storage | Resumes are processed in memory and must never be persisted |
 | SSRF or robots bypass in the crawler | It would let a request reach internal networks or ignore a site owner's wishes |
 

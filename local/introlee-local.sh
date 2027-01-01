@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-# Inroad on localhost: Postgres + Redis (inroad-sourcing's compose containers,
+# IntroLee on localhost: Postgres + Redis (inroad-sourcing's compose containers,
 # loopback only), inroad-sourcing API + its local worker, inroad-intelligence
 # API + worker (opportunity alerts), inroad-api with the sourcing research
 # backend, and inroad-web.
 #
-#   local/inroad-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
-#   local/inroad-local.sh eval run [--profiles a,b] | eval report <run dir>
-#   local/inroad-local.sh up validation --fresh --headless --cassette record|replay|extend
+#   local/introlee-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]
+#   local/introlee-local.sh eval run [--profiles a,b] | eval report <run dir>
+#   local/introlee-local.sh up validation --fresh --headless --cassette record|replay|extend
 #     (the matching eval stack: sourcing API + both workers only, on its own
 #     ports, so it runs next to dev; Olostep recorded to or replayed from
 #     ~/.inroad-local/validation/olostep-cassette.json)
-#   local/inroad-local.sh down [dev|acceptance]
-#   local/inroad-local.sh status [dev|acceptance]
-#   local/inroad-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker|intel-api|intel-worker> [dev|acceptance]
-#   local/inroad-local.sh up acceptance --fresh   (recreates ONLY the acceptance
+#   local/introlee-local.sh down [dev|acceptance]
+#   local/introlee-local.sh status [dev|acceptance]
+#   local/introlee-local.sh restart|stop|start <api|api-worker|web|sourcing-api|sourcing-worker|intel-api|intel-worker> [dev|acceptance]
+#   local/introlee-local.sh up acceptance --fresh   (recreates ONLY the acceptance
 #     profile's own databases and Redis DBs, so a test run starts clean)
 #
 # Each profile has its own databases, Redis DBs and queues, created on first
 # use; nothing else is touched. Extraction is stubbed (no LLM calls) unless
 # --gemini (real, budgeted calls) or --fixture-extraction is given. Olostep
-# is used only if OLOSTEP_COLLECTION_ENABLED=true in inroad-sourcing/.env, or
+# is used only if OLOSTEP_COLLECTION_ENABLED=true in introlee-sourcing/.env, or
 # mocked with --mock-olostep. Secrets stay in the repos' .env files: URLs are
 # derived from them and exported, never printed or passed on a command line.
 # Service-token trust for inroad-intelligence is set up once with
@@ -27,10 +27,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-API="$ROOT/inroad-api"
-SRC="$ROOT/inroad-sourcing"
-INTEL="$ROOT/inroad-intelligence"
-WEB="$ROOT/inroad-web"
+API="$ROOT/introlee-api"
+SRC="$ROOT/introlee-sourcing"
+INTEL="$ROOT/introlee-intelligence"
+WEB="$ROOT/introlee-web"
 CMD="${1:-}"
 SERVICE=""
 if [[ "$CMD" =~ ^(restart|stop|start)$ ]]; then SERVICE="${2:-}"; shift || true; fi
@@ -60,7 +60,7 @@ done
 # Company signals (company pages only: no GDELT, no unsafe discovery fallback)
 # and people, for this profile's sourcing processes only - never in .env, so
 # tests and other processes keep every collector off. inroad-api is the only
-# caller. PEOPLE_SUPPRESSION_KEYS comes from inroad-sourcing/.env.
+# caller. PEOPLE_SUPPRESSION_KEYS comes from introlee-sourcing/.env.
 COLLECTORS=(
   ENV=development
   SIGNAL_COLLECTION_ENABLED=true SIGNAL_PROVIDER_FIRST_PARTY_ENABLED=true
@@ -262,8 +262,8 @@ up() {
     docker exec inroad-sourcing-postgres pg_isready -U inroad -q && break; sleep 1
   done
   if [[ "$HEADLESS" == 0 ]]; then
-    [[ -f "$WEB/.env.local" ]] || { echo "inroad-web/.env.local is missing" >&2; exit 1; }
-    [[ -d "$WEB/node_modules" ]] || { echo "run: (cd inroad-web && pnpm install --frozen-lockfile --ignore-scripts)" >&2; exit 1; }
+    [[ -f "$WEB/.env.local" ]] || { echo "introlee-web/.env.local is missing" >&2; exit 1; }
+    [[ -d "$WEB/node_modules" ]] || { echo "run: (cd introlee-web && pnpm install --frozen-lockfile --ignore-scripts)" >&2; exit 1; }
   fi
 
   if [[ "$FRESH" == 1 ]]; then
