@@ -254,7 +254,7 @@ All collection features are off by default. A queued job re-checks its flag and 
 | `COMPANY_DISCOVERY_ENABLED` | Company discovery for roles |
 | `COMPANY_DISCOVERY_OPEN_WEB_ENABLED` | Add open-web search to discovery |
 | `RUNTIME_SEARCH_ENABLED` | Also search the job index and register leads during discovery (on by default) |
-| `CUSTOMER_SEARCH_ENABLED`, `CUSTOMER_SEARCH_PLACES_ENABLED` | Founder customer pipeline and its local places |
+| `CUSTOMER_SEARCH_ENABLED`, `CUSTOMER_SEARCH_PLACES_ENABLED` | Founder customer pipeline, and its local places from Overture Maps (places are on by default) |
 | `PEOPLE_SEARCH_ENABLED` | People-search pipeline |
 | `INDUSTRY_EXPLORE_ENABLED` | Industry Explore requests, seeds and daily refreshes |
 | `SIGNAL_COLLECTION_ENABLED` plus `SIGNAL_PROVIDER_FIRST_PARTY_ENABLED`, `SIGNAL_PROVIDER_GDELT_ENABLED` | Signal collection (global flag and provider flag both required) |

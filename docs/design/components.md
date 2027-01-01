@@ -1,6 +1,6 @@
 # Components
 
-This page describes the component library in `introlee-web/components`: how it is organised, the conventions every component follows, the states each one handles, and a catalogue of what exists. Check the catalogue before you build something new.
+This page describes the component library in `introlee-web/components`: how it is organised, the conventions every component follows, the states each one handles, and a catalogue of what exists. Check the catalogue before you build something new. For a whole page, start from [Page standards](page-standards.md).
 
 ## Two tiers
 

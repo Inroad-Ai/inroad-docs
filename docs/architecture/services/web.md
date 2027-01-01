@@ -69,6 +69,18 @@ On Messages, below 1024px, tapping a line shows the proof it stands on right und
 
 Which journeys a person can choose is controlled by `lib/features.ts`, which also has switches for areas that should be hidden until their backend exists.
 
+### Starting a customer search
+
+A founder pastes a website, or up to 10 of them in Add a pipeline, and confirms once. Each confirmed product is read and then searched, with no second click. The question "Who do you want to find?" is optional: `lib/founder/buyer-from-goal.ts` fills it from the founder's own sentence, so "dental clinics in Manchester" becomes local places in one city. The founder can change every part of it.
+
+A search starts with one kind of buyer: the one the founder named or, when they named none, the main buyer on the website. Other kinds are only offered, with a link to Campaigns, because each one the founder did not ask for spends credits and fills the list with companies they did not want.
+
+### What a customer search shows on Home
+
+While a search runs, Home shows its steps and its results as they arrive, buyers first (`BUYERS_FIRST` in `lib/founder/build-steps.ts`). When it has finished, Home says so. A search that found nobody says what it looked for, how it looked (the notes that come with the result) and what to change (`emptyResult` in `lib/founder/results.ts`).
+
+A link to a company names the company as well as its place in the list, because the place changes when a new search adds results. A link that names no company opens the search it was made from, never the newest one. A company that has left the list says so.
+
 ## Auth and session handling
 
 The API issues a short-lived access token and a longer-lived refresh token. The web app stores both as cookies so server code can read the same value without an extra round trip.
@@ -174,7 +186,7 @@ Rules enforced by convention and review:
 - Every scraped or user-supplied link goes through `lib/safe-href.ts`, which allows http and https only.
 - Missing data is shown as unknown ("Not researched", "Could not tell"), never as a negative fact. Source-backed facts show their provenance.
 
-See [Design tokens](../../design/tokens.md) and [Code standards](../../engineering/code-standards.md).
+See [Page standards](../../design/page-standards.md), [Design tokens](../../design/tokens.md) and [Code standards](../../engineering/code-standards.md).
 
 ## Configuration
 

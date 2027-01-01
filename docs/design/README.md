@@ -10,6 +10,7 @@ This is the design guideline for IntroLee. It describes the interface as it is b
 | [Tokens](tokens.md) | Reference for every token in `styles/tokens.css`, with when to use it. |
 | [Components](components.md) | The `ui/` primitives, the `composed/` components, props conventions, states, and a catalogue. |
 | [Patterns](patterns.md) | App shell, lists, cards, forms, dialogs, notices, empty and loading states, long-running research, dossiers and evidence. |
+| [Page standards](page-standards.md) | The one file for each kind of page (Home, list, how we choose, records) and for search, page numbers, side panels and loading. Every pipeline shares them. |
 | [Motion and interaction](motion-and-interaction.md) | Durations, easing, reduced motion, keyboard and focus behaviour. |
 | [Accessibility](accessibility.md) | What contributors must meet, and what the code does today. |
 | [Voice and content](voice-and-content.md) | Product voice, microcopy, error style, names, dates and numbers. |
