@@ -37,7 +37,7 @@ The local stack script finds the repos by relative path, so they must be sibling
 ```bash
 mkdir introlee && cd introlee
 for r in introlee-api introlee-web introlee-sourcing introlee-intelligence introlee-docs; do
-  git clone https://github.com/IntroLee-Ai/$r.git
+  git clone https://github.com/Introlee/$r.git
 done
 git -C introlee-api checkout staging
 git -C introlee-web checkout staging

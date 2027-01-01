@@ -6,15 +6,15 @@ This page describes how a change travels from an idea to a merged pull request a
 
 | Repo | Guide |
 | --- | --- |
-| `introlee-api` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-api/blob/staging/CONTRIBUTING.md). The shared rules for every repo live here: branch flow, hooks, commit messages |
-| `introlee-web` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-web/blob/staging/CONTRIBUTING.md) |
-| `introlee-sourcing` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-sourcing/blob/main/CONTRIBUTING.md) |
-| `introlee-intelligence` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-intelligence/blob/main/CONTRIBUTING.md) |
-| `introlee-agents` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-agents/blob/main/CONTRIBUTING.md) |
-| `introlee-admin` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-admin/blob/main/CONTRIBUTING.md) |
-| `introlee-docs` | [CONTRIBUTING.md](https://github.com/IntroLee-Ai/introlee-docs/blob/main/CONTRIBUTING.md) |
+| `introlee-api` | [CONTRIBUTING.md](https://github.com/Introlee/introlee-api/blob/staging/CONTRIBUTING.md). The shared rules for every repo live here: branch flow, hooks, commit messages |
+| `introlee-web` | [CONTRIBUTING.md](https://github.com/Introlee/introlee-web/blob/staging/CONTRIBUTING.md) |
+| `introlee-sourcing` | [CONTRIBUTING.md](https://github.com/Introlee/introlee-sourcing/blob/main/CONTRIBUTING.md) |
+| `introlee-intelligence` | [CONTRIBUTING.md](https://github.com/Introlee/introlee-intelligence/blob/main/CONTRIBUTING.md) |
+| `introlee-agents` | [CONTRIBUTING.md](https://github.com/Introlee/introlee-agents/blob/main/CONTRIBUTING.md) |
+| `introlee-admin` | [CONTRIBUTING.md](https://github.com/Introlee/introlee-admin/blob/main/CONTRIBUTING.md) |
+| `introlee-docs` | [CONTRIBUTING.md](https://github.com/Introlee/introlee-docs/blob/main/CONTRIBUTING.md) |
 
-Also read the `CODE_OF_CONDUCT.md` in each repo and [`SECURITY.md`](https://github.com/IntroLee-Ai/introlee-api/blob/staging/SECURITY.md). Report vulnerabilities privately through the repository's Security tab. Never open a public issue for one.
+Also read the `CODE_OF_CONDUCT.md` in each repo and [`SECURITY.md`](https://github.com/Introlee/introlee-api/blob/staging/SECURITY.md). Report vulnerabilities privately through the repository's Security tab. Never open a public issue for one.
 
 ## The flow at a glance
 
