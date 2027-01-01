@@ -1,6 +1,6 @@
 # Patterns
 
-This page describes the page-level patterns used in the Inroad web app: the shell, lists, cards, forms, dialogs, notices, empty and loading states, long research runs, and data-heavy views such as the company dossier. Each pattern names the components that implement it. Reuse these before inventing a new layout. The layouts shared by every pipeline are in [Page standards](page-standards.md).
+This page describes the page-level patterns used in the IntroLee web app: the shell, lists, cards, forms, dialogs, notices, empty and loading states, long research runs, and data-heavy views such as the company dossier. Each pattern names the components that implement it. Reuse these before inventing a new layout. The layouts shared by every pipeline are in [Page standards](page-standards.md).
 
 ## App shell
 
@@ -202,7 +202,7 @@ The company report (`components/composed/dashboard/company-report/`) is the dens
 
 Each fact should say where it came from.
 
-- `Provenance` gives a dot and a label: Verified, Public source, Possible signal, Inferred by Inroad, You told us, Connected account, Unknown. Both parts always appear.
+- `Provenance` gives a dot and a label: Verified, Public source, Possible signal, Inferred by IntroLee, You told us, Connected account, Unknown. Both parts always appear.
 - Facts link to their source with `ExternalLink` or `TextLink external`, which opens a new tab.
 - Inferred data is visually separate from sourced data (violet against teal), and its wording says it is inferred.
 - If you show confidence, show it as a word, not a bare score.

@@ -1,10 +1,10 @@
 # Security overview
 
-This page describes who Inroad defends against and the controls the code implements, with the file where each one lives. It ends with the limitations we know about, because a reviewer should not have to discover them. Inroad has no compliance certification, and nothing here should be read as one.
+This page describes who IntroLee defends against and the controls the code implements, with the file where each one lives. It ends with the limitations we know about, because a reviewer should not have to discover them. IntroLee has no compliance certification, and nothing here should be read as one.
 
 ## Threat model in plain words
 
-Inroad holds an account, a résumé-derived profile, saved contacts, drafts of emails, and credentials that let it act on a user's behalf (a Gmail connection and optional provider keys). It also runs a crawler that fetches pages from the open internet on request. That leads to the following concerns, in rough order of severity.
+IntroLee holds an account, a résumé-derived profile, saved contacts, drafts of emails, and credentials that let it act on a user's behalf (a Gmail connection and optional provider keys). It also runs a crawler that fetches pages from the open internet on request. That leads to the following concerns, in rough order of severity.
 
 | Threat | Who | What we protect |
 | --- | --- | --- |
@@ -21,14 +21,14 @@ Not defended against: an attacker who controls the host or the secrets of a runn
 ## Architecture in one picture
 
 ```
-browser ──> inroad-web ──> inroad-api ──signed service token──> inroad-sourcing
-                              │      └──signed service token──> inroad-intelligence
-                              └──────signed service token <──── inroad-agents
+browser ──> introlee-web ──> introlee-api ──signed service token──> introlee-sourcing
+                              │      └──signed service token──> introlee-intelligence
+                              └──────signed service token <──── introlee-agents
                               │
                       Postgres + Redis
 ```
 
-The browser only ever talks to the web app and the API. The other services accept no user credentials. They accept only service tokens, and `inroad-sourcing` receives no user data at all.
+The browser only ever talks to the web app and the API. The other services accept no user credentials. They accept only service tokens, and `introlee-sourcing` receives no user data at all.
 
 ## Authentication of users
 
@@ -55,16 +55,16 @@ Every protected route resolves the user from the access token (`app/core/auth.py
 
 ## Service-to-service authentication
 
-Calls between services use short-lived tokens signed with Ed25519, defined in `inroad-api/app/core/service_tokens.py` and verified in `inroad-sourcing/app/core/service_auth.py`.
+Calls between services use short-lived tokens signed with Ed25519, defined in `introlee-api/app/core/service_tokens.py` and verified in `introlee-sourcing/app/core/service_auth.py`.
 
-- **Asymmetric.** Only the caller holds the private key. A receiving service holds a public key, so compromising `inroad-sourcing` does not let an attacker mint tokens.
+- **Asymmetric.** Only the caller holds the private key. A receiving service holds a public key, so compromising `introlee-sourcing` does not let an attacker mint tokens.
 - **Independent of user auth.** A different algorithm and a different key. The signer refuses to start if the key equals `JWT_SECRET`.
 - **Narrow.** Tokens carry an issuer, an audience (the receiving service), a scope (for example research read or collect) and an expiry. Lifetime is capped at 15 minutes and the verifier allows only a small clock leeway.
 - **Allow-listed.** Each route also checks that the calling service is on a per-scope list. An empty list refuses everyone.
 - **Quota-limited.** Each caller has a request quota in Redis, so a compromised caller cannot exhaust the crawler.
 - **No bypass.** The verifier reads no setting, environment value, peer address or header that can admit a request without a verified token. If no verifier is installed every route answers `503` before reading a body or touching the database.
 
-The data boundary is part of the design. `inroad-sourcing` must never receive user identifiers, résumé text, profile text, saved companies or enrichment results, and `inroad-intelligence` receives only the minimal snapshot of an opted-in user. See [data handling](../policies/data-handling.md).
+The data boundary is part of the design. `introlee-sourcing` must never receive user identifiers, résumé text, profile text, saved companies or enrichment results, and `introlee-intelligence` receives only the minimal snapshot of an opted-in user. See [data handling](../policies/data-handling.md).
 
 ## Encryption of stored secrets
 
@@ -80,7 +80,7 @@ Passwords are not encrypted but hashed (above). Uploaded résumés are processed
 
 ## SSRF protection in the fetcher
 
-All crawler traffic in `inroad-sourcing` goes through one fetcher (`app/net/fetcher.py`) and one transport.
+All crawler traffic in `introlee-sourcing` goes through one fetcher (`app/net/fetcher.py`) and one transport.
 
 1. The URL shape is checked first. Only `http` and `https` are allowed, with no credentials embedded in the URL.
 2. The host is resolved and every address it resolves to is checked. If any one is private, loopback, link-local, multicast, unspecified or reserved, or is a cloud metadata address, the host is rejected outright rather than selectively fetched (`app/net/ssrf.py`).
@@ -105,7 +105,7 @@ Request limits are counted in Redis (`app/core/rate_limit.py`, with every policy
 
 ## CORS and the browser
 
-- `inroad-api` allows only the origins listed in the `ALLOWED_ORIGIN` setting, with credentials. Each entry must be a plain origin like `https://app.example.com`, and an invalid entry stops the process at startup. A wildcard is rejected.
+- `introlee-api` allows only the origins listed in the `ALLOWED_ORIGIN` setting, with credentials. Each entry must be a plain origin like `https://app.example.com`, and an invalid entry stops the process at startup. A wildcard is rejected.
 - Allowed methods are limited to those the app uses.
 - The web app keeps its session in cookies set from JavaScript, scoped to the site, `SameSite=Lax`, and `Secure` over HTTPS. Pages are gated in Next.js middleware, which verifies the access token and refreshes it when it has expired.
 
@@ -122,11 +122,11 @@ Request limits are counted in Redis (`app/core/rate_limit.py`, with every policy
 
 | Control | Where | What it does |
 | --- | --- | --- |
-| Secret scanning | `ci.yml` in `inroad-api`, `inroad-web`, `inroad-sourcing` and `inroad-agents` | Gitleaks runs over the full git history on every pull request and push. The scanner image is pinned by digest and findings are redacted in logs |
+| Secret scanning | `ci.yml` in `introlee-api`, `introlee-web`, `introlee-sourcing` and `introlee-agents` | Gitleaks runs over the full git history on every pull request and push. The scanner image is pinned by digest and findings are redacted in logs |
 | Malware scan | `malware-scan.yml` in the code and docs repositories | Looks for the signatures of a self-spreading supply-chain malware that has hit the project. It runs on every push and pull request, and nightly. It checks out with no stored credentials and runs the scanner copy from the trusted side of the change (the pull request base), so a malicious change cannot weaken the scanner that checks it |
 | Branch flow | `ci.yml` in the API repository | A pull request into `main` is accepted only from `staging` |
 | Lint, type and test gates | `ci.yml` | Lint, format check and tests must pass |
-| Dependency updates | `.github/dependabot.yml` in `inroad-api`, `inroad-web` and `inroad-agents` | Weekly updates for packages and GitHub Actions. Security updates are kept out of groups so each stays its own pull request. Major bumps of core frameworks are never grouped |
+| Dependency updates | `.github/dependabot.yml` in `introlee-api`, `introlee-web` and `introlee-agents` | Weekly updates for packages and GitHub Actions. Security updates are kept out of groups so each stays its own pull request. Major bumps of core frameworks are never grouped |
 | Lockfiles | uv and pnpm lockfiles | Installs use frozen lockfiles in CI |
 | Container | `Dockerfile` | Runs as a non-root user and has a health check |
 
@@ -141,7 +141,7 @@ These are real, and we would rather you read them here.
 5. **The rate limiter fails open** when Redis is unreachable.
 6. **No self-service data export** endpoint exists yet. Account deletion is in Settings. See [data handling](../policies/data-handling.md).
 7. **DNS rebinding window** in the fetcher, described above.
-8. **CI coverage is uneven.** Secret scanning and automated dependency updates are not yet configured in every repository, notably `inroad-intelligence` and `inroad-docs`.
+8. **CI coverage is uneven.** Secret scanning and automated dependency updates are not yet configured in every repository, notably `introlee-intelligence` and `introlee-docs`.
 9. **Development compose files are not production configurations.** They use a known database password, and some publish ports to all interfaces.
 
 ## Reporting

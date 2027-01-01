@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-Inroad shows people a dossier about a company: what it does, its products,
+IntroLee shows people a dossier about a company: what it does, its products,
 leaders, engineering stack, and hiring. Much of that is produced by a language
 model reading crawled pages. Models invent plausible details. A user who
 writes to a founder based on an invented fact is worse off than one who had
@@ -16,7 +16,7 @@ A fact is stored only with evidence, and the evidence is checked by code, not
 by the model.
 
 - The extraction schemas require evidence quotes for each fact, product,
-  and leader (`app/extraction/schemas.py` in `inroad-sourcing`).
+  and leader (`app/extraction/schemas.py` in `introlee-sourcing`).
 - A deterministic verifier (`app/domain/evidence.py`) checks that each
   quote is a verbatim substring of the specific source chunk, after
   whitespace and Unicode normalization and nothing more aggressive. A quote

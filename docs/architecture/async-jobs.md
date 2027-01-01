@@ -29,7 +29,7 @@ Shared rules:
 - **Queue-free schedules.** Scheduled sends are stored as timestamps in Postgres and found by a once-a-minute cron. A restart or a lost Redis loses nothing.
 - **Progress through Redis.** Research progress is a per-user Redis list with an expiry. A stream replays it from the start, so reconnecting after a dropped connection works.
 
-## inroad-api
+## introlee-api
 
 Queue `arq:queue` (the arq default, kept so queued jobs survive upgrades; overridable with `INROAD_ARQ_QUEUE_NAME`). The worker starts a shared arq pool so jobs and crons can queue more jobs.
 
@@ -63,7 +63,7 @@ Cron jobs:
 | Run routines | Every 15 minutes | Start each opted-in user's nightly drafting at their local hour |
 | Copy industries | 06:20, 12:20 and 18:20 UTC | Copy Explore industries sourcing published. Off unless `INROAD_EXPLORE_COPY_ENABLED` |
 
-## inroad-sourcing
+## introlee-sourcing
 
 Queue `arq:sourcing`. On-demand jobs: `research_company`, `discover_companies`, `find_customers`, `read_product`, `find_people`, `collect_company_people`, `collect_company_signals`. Research, discovery and the searches each re-check their own enable flag when they start, so turning a flag off stops new work even for already-queued runs.
 
@@ -81,13 +81,13 @@ The rest of the schedule is intake and index maintenance. Each of these cron job
 
 Industry Explore adds `seed_industry` and `refresh_industry` on demand, a daily start at 03:15 UTC that queues one refresh per open industry 2 minutes apart (all within 90 minutes, so other work is not stuck behind them), and a recovery sweep every 10 minutes. All re-check `INDUSTRY_EXPLORE_ENABLED`. See [Industry Explore](industry-explore.md).
 
-The exact list and flag names are in `app/jobs/worker.py` and `app/core/settings.py` in `inroad-sourcing`. See [services/sourcing.md](services/sourcing.md).
+The exact list and flag names are in `app/jobs/worker.py` and `app/core/settings.py` in `introlee-sourcing`. See [services/sourcing.md](services/sourcing.md).
 
-## inroad-intelligence
+## introlee-intelligence
 
 Queue `arq:intelligence`. One job, `ingest_and_match`, runs every 10 minutes. It reads the signal feed from sourcing, stores new opportunities, matches them against opted-in profile snapshots, and backfills profiles that lack matches. It does nothing unless `OPPORTUNITY_MATCHING_ENABLED` is true. A fixed job id keeps it to one run at a time, and everything it writes is safe to repeat. See [services/intelligence.md](services/intelligence.md).
 
-## inroad-agents
+## introlee-agents
 
 Queue `arq:agents`. The worker's job timeout matches a plan's 15-minute lease.
 

@@ -1,40 +1,40 @@
 # Data and trust
 
-This document explains, at the product level, what data Inroad handles, how it shows where facts came from, what the user controls, and the rules the product follows so that it does not mislead anyone. The technical security design (token handling, encryption, network boundaries) is covered separately in the security documentation.
+This document explains, at the product level, what data IntroLee handles, how it shows where facts came from, what the user controls, and the rules the product follows so that it does not mislead anyone. The technical security design (token handling, encryption, network boundaries) is covered separately in the security documentation.
 
 ## Principles
 
 1. **Show the source.** A fact about a company is shown with the page it came from. If there is no source, the product says it does not know.
-2. **No invented specifics.** Outreach may only mention things Inroad can point to. Drafts that invent numbers, praise or details are rejected.
-3. **The person decides.** Inroad drafts. The person reviews and sends. Automatic sending is off by default and is restricted when on.
+2. **No invented specifics.** Outreach may only mention things IntroLee can point to. Drafts that invent numbers, praise or details are rejected.
+3. **The person decides.** IntroLee drafts. The person reviews and sends. Automatic sending is off by default and is restricted when on.
 4. **Collect the minimum.** Services receive only what they need. Public-data services never receive profile text.
 5. **User keys stay the user's.** Keys for third-party providers are write-only and are used only for that user's requests.
 6. **Say when the data is thin.** Gaps and disagreements are displayed, not hidden.
 
-## What Inroad collects
+## What IntroLee collects
 
 ### From the user
 
 | Data | Why | Where it is kept |
 | --- | --- | --- |
-| Account email, password hash or Google identity | Sign-in | `inroad-api` database |
-| Profile: name, contact details, links, location, work history, education, projects, skills, summary | Matching and drafting | `inroad-api` database |
+| Account email, password hash or Google identity | Sign-in | `introlee-api` database |
+| Profile: name, contact details, links, location, work history, education, projects, skills, summary | Matching and drafting | `introlee-api` database |
 | Resume file contents (parsed text and fields) | Fill the profile | Parsed fields are stored in the profile. The upload is read, parsed and not kept as a file store. |
-| Career document | Deeper context for drafts and matching | `inroad-api` database |
-| Search preferences, places to leave out | Matching and filtering | `inroad-api` database |
-| Goals and their intent | Decide what each pipeline does | `inroad-api` database |
-| Ratings, edits to drafts | Improve later matches and drafts, with consent | `inroad-api` database, and rating facts in `inroad-intelligence` |
-| Saved companies, people, stages, notes, outcomes | The pipeline | `inroad-api` database |
-| Drafts and sent-message records | Review, send, track | `inroad-api` database |
-| Connections: encrypted keys and tokens | Use the person's own providers | `inroad-api` database, encrypted |
+| Career document | Deeper context for drafts and matching | `introlee-api` database |
+| Search preferences, places to leave out | Matching and filtering | `introlee-api` database |
+| Goals and their intent | Decide what each pipeline does | `introlee-api` database |
+| Ratings, edits to drafts | Improve later matches and drafts, with consent | `introlee-api` database, and rating facts in `introlee-intelligence` |
+| Saved companies, people, stages, notes, outcomes | The pipeline | `introlee-api` database |
+| Drafts and sent-message records | Review, send, track | `introlee-api` database |
+| Connections: encrypted keys and tokens | Use the person's own providers | `introlee-api` database, encrypted |
 
 ### From public sources
 
-`inroad-sourcing` reads public information about companies and people: a company's own website, public job-board feeds linked from that site, news, and public profile pages. It never holds user data. Its crawler identifies itself, honours `robots.txt`, does not log in, does not submit forms and does not follow links to other sites. See the [crawler information page draft](../policies/crawler.md).
+`introlee-sourcing` reads public information about companies and people: a company's own website, public job-board feeds linked from that site, news, and public profile pages. It never holds user data. Its crawler identifies itself, honours `robots.txt`, does not log in, does not submit forms and does not follow links to other sites. See the [crawler information page draft](../policies/crawler.md).
 
 ### From the user's mailbox
 
-If the person connects Gmail, Inroad uses it to save drafts, send messages the person approved, and read **message headers** to detect replies and bounces. It does not read message bodies for tracking. Automatic replies are ignored. Threads older than a set window are no longer watched.
+If the person connects Gmail, IntroLee uses it to save drafts, send messages the person approved, and read **message headers** to detect replies and bounces. It does not read message bodies for tracking. Automatic replies are ignored. Threads older than a set window are no longer watched.
 
 ### At sign-up
 
@@ -44,11 +44,11 @@ Onboarding looks the person up using their verified account email and a fixed ch
 
 | From | To | What is sent |
 | --- | --- | --- |
-| Browser | `inroad-api` | Everything the user does. The browser calls no other service. |
-| `inroad-api` | `inroad-sourcing` | A company domain, or a minimized discovery request: roles, generic skills, city and a remote flag. No name, no resume, no contact details. |
-| `inroad-api` | `inroad-intelligence` | Only for users who opt in to alerts: a snapshot of target roles, skills, location, work preference, saved company domains, years of experience as one number and countries to leave out. Never resume text, work history, name or contact details. Extra fields are rejected. Rating facts (role family, skills, country, workplace, level, reasons), never the profile, go here too. |
-| `inroad-api` | Language model provider | The text needed for the task, such as the evidence for one draft. Whose key is used depends on the person's settings. |
-| `inroad-api` | Gmail, Apollo, Hunter, Prospeo | Only what each request needs, using the person's own connection. |
+| Browser | `introlee-api` | Everything the user does. The browser calls no other service. |
+| `introlee-api` | `introlee-sourcing` | A company domain, or a minimized discovery request: roles, generic skills, city and a remote flag. No name, no resume, no contact details. |
+| `introlee-api` | `introlee-intelligence` | Only for users who opt in to alerts: a snapshot of target roles, skills, location, work preference, saved company domains, years of experience as one number and countries to leave out. Never resume text, work history, name or contact details. Extra fields are rejected. Rating facts (role family, skills, country, workplace, level, reasons), never the profile, go here too. |
+| `introlee-api` | Language model provider | The text needed for the task, such as the evidence for one draft. Whose key is used depends on the person's settings. |
+| `introlee-api` | Gmail, Apollo, Hunter, Prospeo | Only what each request needs, using the person's own connection. |
 
 Service-to-service calls carry short-lived signed tokens that name the caller and what it may do.
 
@@ -73,7 +73,7 @@ An email address carries a status: published on a company page, verified, accept
 
 ### Outreach
 
-Before drafting, Inroad builds an evidence pack. Each fact has a source and a strength (generic, pointer, specific). The pack is marked ready, thin or needs context. A thin pack is shown as thin. The checker rejects drafts that:
+Before drafting, IntroLee builds an evidence pack. Each fact has a source and a strength (generic, pointer, specific). The pack is marked ready, thin or needs context. A thin pack is shown as thin. The checker rejects drafts that:
 
 - state numbers or praise not supported by the evidence;
 - paste page text;
@@ -119,7 +119,7 @@ Keys the person adds are validated with the provider, then stored encrypted. The
 | Provider type | Examples | Role |
 | --- | --- | --- |
 | Language models | OpenAI, Anthropic, Gemini, Groq, ModelScope | Parsing, extraction and drafting. The platform's own keys are used by default. |
-| Web reading | A hosted crawling and search provider | Fills gaps the crawler cannot reach. Called only from `inroad-sourcing`. |
+| Web reading | A hosted crawling and search provider | Fills gaps the crawler cannot reach. Called only from `introlee-sourcing`. |
 | Email lookup | Apollo, Hunter, Prospeo | Only with the person's own connection. |
 | Mail | Gmail | The person's own mailbox through OAuth. |
 
@@ -127,10 +127,10 @@ Keys the person adds are validated with the provider, then stored encrypted. The
 
 | Topic | Location |
 | --- | --- |
-| Dossier evidence shapes | `inroad-api/app/schemas/dossier.py` |
-| Match score | `inroad-api/app/services/match_score.py` |
-| Rating consent and learning | `inroad-api/app/services/match_ratings.py` |
-| Outreach evidence, writer, checker | `inroad-api/app/outreach_evidence/`, `outreach_writer/` |
-| Follow-up rules | `inroad-api/app/outreach_governor/` |
-| Reply and bounce detection | `inroad-api/app/services/reply_tracking.py` |
-| Opportunity feed snapshot | `inroad-intelligence/README.md` and [opportunity feed](../architecture/services/intelligence.md) |
+| Dossier evidence shapes | `introlee-api/app/schemas/dossier.py` |
+| Match score | `introlee-api/app/services/match_score.py` |
+| Rating consent and learning | `introlee-api/app/services/match_ratings.py` |
+| Outreach evidence, writer, checker | `introlee-api/app/outreach_evidence/`, `outreach_writer/` |
+| Follow-up rules | `introlee-api/app/outreach_governor/` |
+| Reply and bounce detection | `introlee-api/app/services/reply_tracking.py` |
+| Opportunity feed snapshot | `introlee-intelligence/README.md` and [opportunity feed](../architecture/services/intelligence.md) |

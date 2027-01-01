@@ -1,10 +1,10 @@
 # Foundations
 
-This page describes the visual foundations of the Inroad interface: colour, type, spacing, radius, elevation, grid and breakpoints. Values are taken from `inroad-web/styles/tokens.css` and `inroad-web/tailwind.config.ts`. For the full token list with usage notes, see [Tokens](tokens.md).
+This page describes the visual foundations of the IntroLee interface: colour, type, spacing, radius, elevation, grid and breakpoints. Values are taken from `introlee-web/styles/tokens.css` and `introlee-web/tailwind.config.ts`. For the full token list with usage notes, see [Tokens](tokens.md).
 
 ## Themes
 
-Inroad has two complete themes, light and dark. Both use the same token names with different values.
+IntroLee has two complete themes, light and dark. Both use the same token names with different values.
 
 - Light is declared on `:root` in `tokens.css`. It is the fallback if nothing else applies.
 - Dark overrides the colour and elevation tokens under `[data-theme="dark"]`. That block must stay after `:root`, because the attribute selector's higher specificity is what makes it win.
@@ -47,7 +47,7 @@ Each accent has a base colour and a `-subtle` tint used as a background for badg
 | Verified, success | `success` | `#2E6B47` | `#82C89B` | Confirmations, verified facts. |
 | Warning | `warning` | `#7E5710` | `#D6AA52` | Cautions. Ochre, kept distinct from amber. |
 | You told us, connected account | `blue` | `#2F5597` | `#8CAAE6` | Provenance for user-supplied data. |
-| Inferred by Inroad | `violet` | `#5B4796` | `#B4A0EB` | Provenance for derived data. |
+| Inferred by IntroLee | `violet` | `#5B4796` | `#B4A0EB` | Provenance for derived data. |
 
 ### Rules for colour
 

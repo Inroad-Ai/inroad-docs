@@ -1,6 +1,6 @@
 # Authentication and authorization
 
-Inroad has two separate authentication systems. Users authenticate to `inroad-api` with their own tokens. Services authenticate to each other with short-lived, asymmetrically signed tokens. The two use different keys, different algorithms and different code, so a leak of one does not give access through the other.
+IntroLee has two separate authentication systems. Users authenticate to `introlee-api` with their own tokens. Services authenticate to each other with short-lived, asymmetrically signed tokens. The two use different keys, different algorithms and different code, so a leak of one does not give access through the other.
 
 This document names environment variables only. It never contains key values. See [configuration](configuration.md) for the full list and [system overview](overview.md) for the service map.
 
@@ -8,13 +8,13 @@ This document names environment variables only. It never contains key values. Se
 
 | Boundary | Mechanism | Signed with | Lifetime |
 |---|---|---|---|
-| Browser to `inroad-api` | Access JWT plus opaque refresh token | HS256 with `JWT_SECRET` | Access: minutes. Refresh: days |
+| Browser to `introlee-api` | Access JWT plus opaque refresh token | HS256 with `JWT_SECRET` | Access: minutes. Refresh: days |
 | Service to service | Service JWT, scoped, one audience | Ed25519 private key of the calling service | Minutes (bounded) |
 | API to a user's mailbox or provider | The user's own OAuth grant or API key | Stored encrypted | Until revoked |
 
 ## User authentication
 
-Users reach `inroad-api` only. The web app never calls any other service.
+Users reach `introlee-api` only. The web app never calls any other service.
 
 ### Accounts
 
@@ -56,7 +56,7 @@ A service token is a JWT signed with EdDSA (Ed25519).
 | Part | Content |
 |---|---|
 | Header | `alg=EdDSA`, `typ=JWT`, `kid` naming the signing key |
-| `iss` | The issuing service, for example `inroad-api` |
+| `iss` | The issuing service, for example `introlee-api` |
 | `sub` | The calling service name (same as the issuer) |
 | `aud` | The one service the token is for |
 | `scope` | One scope, such as `research:read` |
@@ -90,10 +90,10 @@ flowchart LR
 
 | Callee | Audience | Accepts tokens from | Scopes it defines |
 |---|---|---|---|
-| `inroad-sourcing` | `inroad-sourcing` | `inroad-api`, `inroad-intelligence` | `research:collect`, `research:read`, `signals:collect`, `signals:read`, `people:collect`, `people:read` |
-| `inroad-intelligence` | `inroad-intelligence` | `inroad-api` | `profiles:write`, `matches:read`, `feedback:write`, `ratings:write`, `preferences:read`, `queries:read` |
-| `inroad-agents` | `inroad-agents` | `inroad-api` | `plans:write`, `plans:read`, `conversations:write`, `events:write`, `users:delete` |
-| `inroad-api` (internal routes) | `inroad-api` | `inroad-agents` | `tools:read`, `tools:write`, `llm:keys` |
+| `introlee-sourcing` | `introlee-sourcing` | `introlee-api`, `introlee-intelligence` | `research:collect`, `research:read`, `signals:collect`, `signals:read`, `people:collect`, `people:read` |
+| `introlee-intelligence` | `introlee-intelligence` | `introlee-api` | `profiles:write`, `matches:read`, `feedback:write`, `ratings:write`, `preferences:read`, `queries:read` |
+| `introlee-agents` | `introlee-agents` | `introlee-api` | `plans:write`, `plans:read`, `conversations:write`, `events:write`, `users:delete` |
+| `introlee-api` (internal routes) | `introlee-api` | `introlee-agents` | `tools:read`, `tools:write`, `llm:keys` |
 
 Trusted keys are configured as a JSON list, for example:
 
@@ -152,11 +152,11 @@ An empty list refuses everyone.
 | `inroad-intelligence` | `SERVICE_TOKEN_ISSUER`, `SERVICE_TOKEN_KEY_ID`, `SERVICE_TOKEN_PRIVATE_KEY`, `SERVICE_TOKEN_LIFETIME_SECONDS` | `SERVICE_AUTH_TRUSTED_ISSUERS` |
 | `inroad-agents` | `SERVICE_TOKEN_ISSUER`, `SERVICE_TOKEN_KEY_ID`, `SERVICE_TOKEN_PRIVATE_KEY`, `SERVICE_TOKEN_LIFETIME_SECONDS` | `SERVICE_AUTH_TRUSTED_ISSUERS` |
 
-Each service also needs the base URL of the services it calls (for example `INROAD_SOURCING_BASE_URL`, `INROAD_INTELLIGENCE_BASE_URL`, `INROAD_AGENTS_BASE_URL` in the API). Key pairs are generated with the key generation script in `inroad-api/scripts/`. Private keys are `SecretStr` values and are never logged or echoed in validation errors.
+Each service also needs the base URL of the services it calls (for example `INROAD_SOURCING_BASE_URL`, `INROAD_INTELLIGENCE_BASE_URL`, `INROAD_AGENTS_BASE_URL` in the API). Key pairs are generated with the key generation script in `introlee-api/scripts/`. Private keys are `SecretStr` values and are never logged or echoed in validation errors.
 
 ### Identity is the service, not the user
 
-The token identifies a service. When `inroad-api` asks intelligence or agents about a user, the user id in the path or body is trusted only because the caller is an authenticated `inroad-api`. Those services never see a user's login credentials and do not verify user tokens.
+The token identifies a service. When `introlee-api` asks intelligence or agents about a user, the user id in the path or body is trusted only because the caller is an authenticated `introlee-api`. Those services never see a user's login credentials and do not verify user tokens.
 
 Sourcing runs belong to the verified calling service. Another caller asking for the run gets a 404.
 
@@ -168,7 +168,7 @@ Sourcing runs belong to the verified calling service. Another caller asking for 
 | User's Gmail OAuth tokens | `connections.encrypted_access_token` and `encrypted_refresh_token` | Used for drafts and sending by the user's choice. Reply detection reads message headers only |
 | User's contact-enrichment key or OAuth grant | `connections` | Same encryption |
 
-When `inroad-agents` needs a user's model key for one call, it fetches it from `inroad-api` with a `llm:keys` token. The API logs that a key was read, for which user and purpose, and never the key. The key is used for that call only.
+When `introlee-agents` needs a user's model key for one call, it fetches it from `introlee-api` with a `llm:keys` token. The API logs that a key was read, for which user and purpose, and never the key. The key is used for that call only.
 
 ## Public company traffic
 

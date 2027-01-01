@@ -1,13 +1,13 @@
 # Agent-run journeys
 
-Current-state reference for how `inroad-agents` works every journey, the live web
+Current-state reference for how `introlee-agents` works every journey, the live web
 research it can do, and the shared pool that research feeds. Outreach is in
 `outreach.md`; the services and who owns what are in `overview.md`.
 
 ## What runs a goal
 
-Every goal is worked by agents, not only Ask Inroad. A goal's plan is made of
-missions over a fixed catalogue (`inroad-agents/app/catalog/`) and run in waves,
+Every goal is worked by agents, not only Ask IntroLee. A goal's plan is made of
+missions over a fixed catalogue (`introlee-agents/app/catalog/`) and run in waves,
 several missions at once.
 
 ```
@@ -23,7 +23,7 @@ goal added, button, Ask, daily review, a pressed next step
 
 - **Required missions** are the journey's tested search: a job search, a founder
   customer search, a meet people search, an industry map. For job seekers, founders
-  and meet people, agents opens a run in `inroad-api` and follows its stages, so
+  and meet people, agents opens a run in `introlee-api` and follows its stages, so
   stop, progress and quotas keep working.
 - **Research sessions** (`app/agents/session/`) are the new part: one free
   objective, a tool loop (`web_search`, `read_page`, `search_companies`,
@@ -51,7 +51,7 @@ goal added, button, Ask, daily review, a pressed next step
 The Journey Recommender (`POST /v1/journey-recommendation`) answers one of the four
 journeys, or `general` with a short `label` for a goal that fits none ("Freelance
 clients"), plus what the person already said (`details`: who, where, industry,
-roles). `inroad-api` has a fifth journey, `general` (`app/journeys/general/`): no
+roles). `introlee-api` has a fifth journey, `general` (`app/journeys/general/`): no
 search of its own, the generic outreach purpose. Explore and general goals start an
 agents plan when made. The web page for them is `/goal`: live steps, what was found,
 next steps to press, and "Research again".

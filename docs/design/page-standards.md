@@ -2,7 +2,7 @@
 
 Every pipeline (Find customers, Find a job, Meet people, Explore an industry) has the same kinds of page: a Home, lists, a page for how we choose, and records of past work. This page names the one file for each, so a page in one pipeline looks and works like the same page in another. Find customers was built first and is the example to copy from.
 
-Paths are in the `inroad-web` repository. Three rules hold for all of it:
+Paths are in the `introlee-web` repository. Three rules hold for all of it:
 
 - Use these files. Do not copy one into a pipeline's folder, and do not build a second version.
 - If one lacks something, add a prop to it. Every pipeline gets the change, so check the other pipelines' pages in the browser too.

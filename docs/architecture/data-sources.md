@@ -1,6 +1,6 @@
 # Data sources
 
-This is the catalogue of public data sources that `inroad-sourcing` reads. Every entry is implemented in the sourcing code. Use it to see what the service touches, whether a source needs a key, and how its data is used.
+This is the catalogue of public data sources that `introlee-sourcing` reads. Every entry is implemented in the sourcing code. Use it to see what the service touches, whether a source needs a key, and how its data is used.
 
 Related documents: [sourcing](services/sourcing.md), [data model](data-model.md), [configuration](configuration.md).
 

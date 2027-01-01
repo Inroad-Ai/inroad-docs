@@ -1,6 +1,6 @@
 # Architecture decision records
 
-This folder holds Inroad's Architecture Decision Records (ADRs). Each one
+This folder holds IntroLee's Architecture Decision Records (ADRs). Each one
 captures a single technical decision: the situation that forced a choice, what
 we chose, what follows from it, and what we looked at and did not choose.
 
