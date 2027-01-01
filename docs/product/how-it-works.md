@@ -55,9 +55,9 @@ The profile is the single source the rest of the product runs on. Editing it cha
 | | |
 | --- | --- |
 | Web | `/research` (Find companies), `/companies`, `/opportunities` |
-| API | `POST /api/companies/match`, `GET /api/companies/match/latest` and `/{run_id}`; `/api/goals/{goal_id}/job-seeker/readiness`; `/api/discover/*` |
+| API | `POST /api/companies/match`, `GET /api/companies/match/latest` and `/{run_id}`, `POST /api/companies/match/{run_id}/stop`; `/api/goals/{goal_id}/job-seeker/readiness`; `/api/discover/*` |
 
-A match run is a background job. IntroLee builds a minimal discovery request from the profile (roles, skills, city, remote flag) and sends it to `introlee-sourcing`, which returns candidate companies and open roles from public sources. `introlee-api` ranks them against the full profile, applies the person's exclusions, and researches the best candidates. Progress is shown as the run goes.
+A match run is a background job. IntroLee builds a minimal discovery request from the profile (roles, skills, city, remote flag) and sends it to `introlee-sourcing`, which returns candidate companies and open roles from public sources. `introlee-api` ranks them against the full profile, applies the person's exclusions, and researches the best candidates. Jobs are saved and shown one by one while the run goes, and the best goes first when it ends. The person can stop the run at any time and keeps the jobs found so far; no more companies are researched.
 
 Each match has a **fit score**, **reasons** in plain words, and the role it matched, with a link to the posting. A **readiness** check tells the person how complete their profile is for matching and what to add. A person can rate a match or a role with a thumbs up or down. Ratings change later ranking. See [features](features.md#match-ratings-and-learning).
 

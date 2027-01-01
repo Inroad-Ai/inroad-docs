@@ -72,7 +72,7 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 | Profile and resume | `/api/profile`, `/api/resume`, `/api/career-arc` | Profile read and write, resume parse, career-arc parse run and document |
 | Goals | `/api/goals` | Create, list, order, update, pause, resume, finish, delete, start a run, read the latest or a specific run |
 | Companies | `/api/companies` | List, overview, insights, recently funded, detail, stage, primary contact, ratings, research stream and status, contact search |
-| Matching | `/api/companies/match`, `/api/goals/{id}/job-seeker/match` | Start a match run, list runs, latest, by id |
+| Matching | `/api/companies/match`, `/api/goals/{id}/job-seeker/match` | Start a match run, list runs, latest, by id, stop (`POST /{run_id}/stop`, keeps the jobs found) |
 | People | `/api/people` | List, detail, stage, outcomes, enrichment (`/{id}/enrich`, `/{id}/outcome`) |
 | Outreach | `/api/people/{id}/outreach`, `/api/outreach` | Drafts, draft runs, save edits, Gmail draft, send, schedule, cancel schedule, batch approve, auto-send log, evidence pack, sender domain check |
 | Today, review, messages, notifications | `/api/today`, `/api/review`, `/api/messages`, `/api/notifications` | Daily queue and its actions, items waiting for review, message threads, opportunity notifications |
