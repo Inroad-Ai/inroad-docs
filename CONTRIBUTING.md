@@ -2,13 +2,13 @@
 
 IntroLee is open under the MIT license (docs and web) or source-available under FSL-1.1-Apache-2.0 (api, sourcing, intelligence, agents) and part of DWOSI, the Dev
 Weekends Open Source Initiative. Anyone can contribute. The repos:
-[`introlee-api`](https://github.com/IntroLee-Ai/introlee-api),
-[`introlee-web`](https://github.com/IntroLee-Ai/introlee-web),
-[`introlee-sourcing`](https://github.com/IntroLee-Ai/introlee-sourcing),
-[`introlee-intelligence`](https://github.com/IntroLee-Ai/introlee-intelligence),
-[`introlee-agents`](https://github.com/IntroLee-Ai/introlee-agents),
-[`introlee-admin`](https://github.com/IntroLee-Ai/introlee-admin), and this one,
-[`introlee-docs`](https://github.com/IntroLee-Ai/introlee-docs). How they fit together is in
+[`introlee-api`](https://github.com/Introlee/introlee-api),
+[`introlee-web`](https://github.com/Introlee/introlee-web),
+[`introlee-sourcing`](https://github.com/Introlee/introlee-sourcing),
+[`introlee-intelligence`](https://github.com/Introlee/introlee-intelligence),
+[`introlee-agents`](https://github.com/Introlee/introlee-agents),
+[`introlee-admin`](https://github.com/Introlee/introlee-admin), and this one,
+[`introlee-docs`](https://github.com/Introlee/introlee-docs). How they fit together is in
 [`docs/architecture/overview.md`](docs/architecture/overview.md).
 This doc is the human-readable version of how a change gets made across
 them;

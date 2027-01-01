@@ -1,6 +1,6 @@
 # Reporting a vulnerability
 
-If you find a security problem in IntroLee, please tell us privately so that we can fix it before it is public. This page explains how, what is in scope, and what you can expect. The authoritative policy is [`SECURITY.md` in introlee-api](https://github.com/IntroLee-Ai/introlee-api/blob/HEAD/SECURITY.md), which covers every repository in the organisation; this page summarises it and adds guidance.
+If you find a security problem in IntroLee, please tell us privately so that we can fix it before it is public. This page explains how, what is in scope, and what you can expect. The authoritative policy is [`SECURITY.md` in introlee-api](https://github.com/Introlee/introlee-api/blob/HEAD/SECURITY.md), which covers every repository in the organisation; this page summarises it and adds guidance.
 
 ## How to report
 
@@ -20,13 +20,13 @@ Each repository carries a short `SECURITY.md` that points to the same process.
 
 | Repository | Policy file | Report here |
 | --- | --- | --- |
-| `introlee-api` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-api/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-api/security/advisories/new) |
-| `introlee-web` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-web/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-web/security/advisories/new) |
-| `introlee-sourcing` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-sourcing/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-sourcing/security/advisories/new) |
-| `introlee-intelligence` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-intelligence/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-intelligence/security/advisories/new) |
-| `introlee-agents` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-agents/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-agents/security/advisories/new) |
-| `introlee-admin` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-admin/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-admin/security/advisories/new) |
-| `introlee-docs` | [SECURITY.md](https://github.com/IntroLee-Ai/introlee-docs/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/IntroLee-Ai/introlee-docs/security/advisories/new) |
+| `introlee-api` | [SECURITY.md](https://github.com/Introlee/introlee-api/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Introlee/introlee-api/security/advisories/new) |
+| `introlee-web` | [SECURITY.md](https://github.com/Introlee/introlee-web/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Introlee/introlee-web/security/advisories/new) |
+| `introlee-sourcing` | [SECURITY.md](https://github.com/Introlee/introlee-sourcing/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Introlee/introlee-sourcing/security/advisories/new) |
+| `introlee-intelligence` | [SECURITY.md](https://github.com/Introlee/introlee-intelligence/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Introlee/introlee-intelligence/security/advisories/new) |
+| `introlee-agents` | [SECURITY.md](https://github.com/Introlee/introlee-agents/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Introlee/introlee-agents/security/advisories/new) |
+| `introlee-admin` | [SECURITY.md](https://github.com/Introlee/introlee-admin/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Introlee/introlee-admin/security/advisories/new) |
+| `introlee-docs` | [SECURITY.md](https://github.com/Introlee/introlee-docs/blob/HEAD/SECURITY.md) | [Advisories](https://github.com/Introlee/introlee-docs/security/advisories/new) |
 
 A report filed against the wrong repository is fine. We will move it.
 

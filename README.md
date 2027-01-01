@@ -34,13 +34,13 @@ decisions were made. It holds no application code.
 
 | Repo | What it is | License |
 | --- | --- | --- |
-| [`introlee-web`](https://github.com/IntroLee-Ai/introlee-web) | Next.js frontend. Talks only to `introlee-api` | MIT |
-| [`introlee-api`](https://github.com/IntroLee-Ai/introlee-api) | FastAPI backend and worker: users, auth, profile, matching, outreach, Gmail. The only API the web calls | FSL-1.1-Apache-2.0 |
-| [`introlee-sourcing`](https://github.com/IntroLee-Ai/introlee-sourcing) | Reads the public web: company discovery, crawling, ATS boards, people, signals. Holds no user data | FSL-1.1-Apache-2.0 |
-| [`introlee-intelligence`](https://github.com/IntroLee-Ai/introlee-intelligence) | Matching and the opportunity feed | FSL-1.1-Apache-2.0 |
-| [`introlee-agents`](https://github.com/IntroLee-Ai/introlee-agents) | The agent system: planner, sub-agents and the conversational concierge | FSL-1.1-Apache-2.0 |
-| [`introlee-admin`](https://github.com/IntroLee-Ai/introlee-admin) | Admin panel for maintainers. Early stage | MIT |
-| [`introlee-docs`](https://github.com/IntroLee-Ai/introlee-docs) | This repo | MIT |
+| [`introlee-web`](https://github.com/Introlee/introlee-web) | Next.js frontend. Talks only to `introlee-api` | MIT |
+| [`introlee-api`](https://github.com/Introlee/introlee-api) | FastAPI backend and worker: users, auth, profile, matching, outreach, Gmail. The only API the web calls | FSL-1.1-Apache-2.0 |
+| [`introlee-sourcing`](https://github.com/Introlee/introlee-sourcing) | Reads the public web: company discovery, crawling, ATS boards, people, signals. Holds no user data | FSL-1.1-Apache-2.0 |
+| [`introlee-intelligence`](https://github.com/Introlee/introlee-intelligence) | Matching and the opportunity feed | FSL-1.1-Apache-2.0 |
+| [`introlee-agents`](https://github.com/Introlee/introlee-agents) | The agent system: planner, sub-agents and the conversational concierge | FSL-1.1-Apache-2.0 |
+| [`introlee-admin`](https://github.com/Introlee/introlee-admin) | Admin panel for maintainers. Early stage | MIT |
+| [`introlee-docs`](https://github.com/Introlee/introlee-docs) | This repo | MIT |
 
 FSL-1.1-Apache-2.0 is source-available: you can read, run, modify and
 contribute, but not use the code for a competing commercial product, and each

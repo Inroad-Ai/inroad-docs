@@ -4,7 +4,7 @@ This page explains how Explore works from end to end: how industries are defined
 
 Industry data is public company data and is the same for every person. Sourcing stores no user data for it. Saved items, follows and search history live in `introlee-api`.
 
-The feature was added in IntroLee-Ai/introlee-sourcing#108, IntroLee-Ai/introlee-api#196 and IntroLee-Ai/introlee-web#183.
+The feature was added in Introlee/introlee-sourcing#108, Introlee/introlee-api#196 and Introlee/introlee-web#183.
 
 ## Flow
 

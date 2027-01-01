@@ -7,7 +7,7 @@ IntroLeeSourcingBot is the web crawler run by `introlee-sourcing`, the public-da
 Every request carries this header:
 
 ```
-User-Agent: IntroLeeSourcingBot/1.0 (+https://github.com/IntroLee-Ai/introlee-sourcing#crawling-and-data-policy)
+User-Agent: IntroLeeSourcingBot/1.0 (+https://github.com/Introlee/introlee-sourcing#crawling-and-data-policy)
 ```
 
 The product token is `IntroLeeSourcingBot`. The same constant is used for the HTTP header and for matching `robots.txt` groups, so the bot cannot claim one identity on the wire and another when it reads your rules. It lives in `introlee-sourcing/app/net/identity.py`. The link in the header leads to the "Crawling and data policy" section of the `introlee-sourcing` README, which summarises this page.

@@ -1,6 +1,6 @@
 # Adding a data source
 
-This guide shows how to add a new public data source to `introlee-sourcing`. A source here means something that finds companies or hiring evidence on the open web or in an open dataset: a company register, a startup directory, a jobs feed. The guide follows the two patterns the service already uses, names the real files to copy, and lists every place a new source must be registered. Read the [crawling and data policy](https://github.com/IntroLee-Ai/introlee-sourcing#crawling-and-data-policy) in the sourcing README first. It is binding for every source.
+This guide shows how to add a new public data source to `introlee-sourcing`. A source here means something that finds companies or hiring evidence on the open web or in an open dataset: a company register, a startup directory, a jobs feed. The guide follows the two patterns the service already uses, names the real files to copy, and lists every place a new source must be registered. Read the [crawling and data policy](https://github.com/Introlee/introlee-sourcing#crawling-and-data-policy) in the sourcing README first. It is binding for every source.
 
 ## Decide what kind of source it is
 
