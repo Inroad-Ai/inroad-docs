@@ -23,8 +23,8 @@ Related documents: [data model](../data-model.md), [service authentication](../s
 
 ```mermaid
 flowchart LR
-    S["inroad-sourcing<br/>GET /v1/company-signals/feed"] -->|"pull, cursor"| I["inroad-intelligence"]
-    A["inroad-api"] -->|"PUT /v1/profiles/{user_id}"| I
+    S["introlee-sourcing<br/>GET /v1/company-signals/feed"] -->|"pull, cursor"| I["introlee-intelligence"]
+    A["introlee-api"] -->|"PUT /v1/profiles/{user_id}"| I
     I -->|"GET /v1/matches?cursor="| A
     A -->|"POST /v1/feedback"| I
     A -->|"PUT /v1/ratings/{user_id}<br/>GET /v1/preferences/{user_id}"| I

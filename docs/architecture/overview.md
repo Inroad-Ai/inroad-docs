@@ -8,27 +8,27 @@ IntroLee is a set of cooperating services. A web app talks to one API. The API o
 flowchart LR
     user(["Person using IntroLee<br/>(browser)"])
 
-    subgraph web["inroad-web :3000"]
+    subgraph web["introlee-web :3000"]
         ui["Next.js pages<br/>typed API client"]
     end
 
-    subgraph api["inroad-api :8000"]
+    subgraph api["introlee-api :8000"]
         routers["Routers"]
         services["Services and pipelines"]
         apiworker["API worker (arq)"]
     end
 
-    subgraph src["inroad-sourcing :8001"]
+    subgraph src["introlee-sourcing :8001"]
         srcapi["Research, discovery,<br/>people, signals, search"]
         srcworker["Sourcing worker (arq)<br/>and scheduled intakes"]
     end
 
-    subgraph intel["inroad-intelligence :8002"]
+    subgraph intel["introlee-intelligence :8002"]
         intelapi["Profiles, matches,<br/>ratings, queries"]
         intelworker["Intelligence worker (arq)"]
     end
 
-    subgraph agents["inroad-agents :8003"]
+    subgraph agents["introlee-agents :8003"]
         agentsapi["Plans, conversations,<br/>projects, reviews"]
         agentsworker["Agents worker (arq)"]
     end
@@ -75,13 +75,15 @@ flowchart LR
 
 Ports are the local defaults. Each service has an HTTP process and, where noted, a separate worker process.
 
+The product was renamed from Inroad to IntroLee on 1 January 2027. Names the running services must agree on still start with `inroad`: service token issuers and callers, settings, cookies, request headers, containers and databases. Changing one on one side only breaks sign-in or the calls between services.
+
 | Service | Default port | Processes | Queue name | Owns |
 |---|---|---|---|---|
 | introlee-web | 3000 | Next.js server | none | Screens, session cookies |
-| inroad-api | 8000 | `uvicorn app.main:app`, `arq app.jobs.worker.WorkerSettings` | `arq:queue` | Accounts, profiles, resumes, goals, saved companies, people, outreach, connections, settings, match runs |
-| inroad-sourcing | 8001 | uvicorn, arq worker | `arq:sourcing` | Crawled pages, extracted facts with evidence, ATS boards and postings, public people, company signals, discovery and intake data |
-| inroad-intelligence | 8002 | uvicorn, arq worker | `arq:intelligence` | Profile snapshots of opted-in users, imported opportunities, matches, ratings-based preferences |
-| inroad-agents | 8003 | uvicorn, arq worker | `arq:agents` | Plans, missions, conversations and checkpoints, remembered facts, projects, review items |
+| introlee-api | 8000 | `uvicorn app.main:app`, `arq app.jobs.worker.WorkerSettings` | `arq:queue` | Accounts, profiles, resumes, goals, saved companies, people, outreach, connections, settings, match runs |
+| introlee-sourcing | 8001 | uvicorn, arq worker | `arq:sourcing` | Crawled pages, extracted facts with evidence, ATS boards and postings, public people, company signals, discovery and intake data |
+| introlee-intelligence | 8002 | uvicorn, arq worker | `arq:intelligence` | Profile snapshots of opted-in users, imported opportunities, matches, ratings-based preferences |
+| introlee-agents | 8003 | uvicorn, arq worker | `arq:agents` | Plans, missions, conversations and checkpoints, remembered facts, projects, review items |
 
 The API keeps arq's default queue name so jobs already queued survive upgrades. The other three refuse to start with the shared default, so a worker on a shared Redis never takes another service's jobs.
 
@@ -109,14 +111,14 @@ flowchart TB
         webcontent["Public web content"]
     end
     subgraph edge["User-facing"]
-        web["inroad-web"]
-        apiedge["inroad-api public routes<br/>/api/*"]
+        web["introlee-web"]
+        apiedge["introlee-api public routes<br/>/api/*"]
     end
     subgraph internal["Service-to-service only"]
-        internalroutes["inroad-api /internal/v1"]
-        sourcing["inroad-sourcing /v1/*"]
-        intelligence["inroad-intelligence"]
-        agentsvc["inroad-agents /v1/*"]
+        internalroutes["introlee-api /internal/v1"]
+        sourcing["introlee-sourcing /v1/*"]
+        intelligence["introlee-intelligence"]
+        agentsvc["introlee-agents /v1/*"]
     end
 
     browser -->|"user JWT"| apiedge

@@ -26,16 +26,16 @@ Locally, the services can share one PostgreSQL server with separate databases. I
 
 ```mermaid
 flowchart LR
-    subgraph api["inroad-api (public schema)"]
+    subgraph api["introlee-api (public schema)"]
         a[("users, profiles, goals,<br/>companies, people,<br/>outreach, notifications")]
     end
-    subgraph src["inroad-sourcing (sourcing schema)"]
+    subgraph src["introlee-sourcing (sourcing schema)"]
         s[("research, evidence,<br/>boards, signals,<br/>people listings")]
     end
-    subgraph intel["inroad-intelligence (intel schema)"]
+    subgraph intel["introlee-intelligence (intel schema)"]
         i[("profiles, opportunities,<br/>matches, ratings")]
     end
-    subgraph ag["inroad-agents (agents schema)"]
+    subgraph ag["introlee-agents (agents schema)"]
         g[("plans, missions,<br/>memory, conversations")]
     end
     api -- "HTTP + service token" --> src

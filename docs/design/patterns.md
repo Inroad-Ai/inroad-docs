@@ -228,7 +228,7 @@ Each fact should say where it came from.
 - Touch targets: below 640px, and on any touch screen, every `Button` size, `Tabs`, `Menu` trigger and row, `IconButton`, `Input` and `Select` is at least 44px tall. The smaller sizes are for a mouse. The primitives do this with the `touch` variant, so do not add `max-sm:h-11` at the call site. Use `touch:` for a control that is not a primitive.
 - Text fields: 16px text at the same sizes (`touch:text-base`), because iOS zooms the page into any field with smaller text.
 - `Tabs` stay on one line that scrolls sideways below 640px, and the chosen tab scrolls into view. Pass `phoneColumns` for a few tabs that should all be seen at once, in two or three equal columns.
-- Filters: up to one search box and one Filter button in the page. The rest go in a sheet (`MeetFilterSheet`), or a drawer when there are many (`ShowOnly`), with the number of filters that are on shown on the button.
+- Filters: one search box and one Filters button in the page, with the number of filters that are on shown on the button. Use `ListTools` with `panel`, which puts the filters in a side panel. See [Page standards](page-standards.md).
 - A board shows one stage at a time, picked from tabs that carry the counts (`BoardColumns` in Meet people). The Deals board in Find customers scrolls sideways instead, and can be read as a list.
 - A bar held at the bottom sits above the tab bar: `bottom-tabbar`, or `bottom-over-tabbar` in Find customers when it would touch the raised Talk button. A bar at the very edge of the screen leaves room for the phone's home bar (`pb-safe`).
 - A wide table scrolls inside its own container, or switches to cards. The page itself must not scroll sideways.
