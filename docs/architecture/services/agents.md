@@ -13,8 +13,8 @@
 
 ```mermaid
 flowchart LR
-    api["inroad-api"]
-    subgraph agents["inroad-agents"]
+    api["introlee-api"]
+    subgraph agents["introlee-agents"]
         routes["HTTP routes<br/>plans, conversations, projects,<br/>reviews, tailor, briefs"]
         worker["Worker (arq)"]
         planner["Planner"]
@@ -25,8 +25,8 @@ flowchart LR
         mem[("agents schema<br/>Postgres")]
         redis[("Redis<br/>event streams, approvals")]
     end
-    sourcing["inroad-sourcing"]
-    tools["inroad-api /internal/v1"]
+    sourcing["introlee-sourcing"]
+    tools["introlee-api /internal/v1"]
     llm["LLM provider"]
 
     api -->|"service token"| routes

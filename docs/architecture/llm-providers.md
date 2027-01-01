@@ -18,16 +18,16 @@ With the default sourcing backends, `introlee-api` makes no model call for compa
 
 ```mermaid
 flowchart LR
-    subgraph src["inroad-sourcing"]
+    subgraph src["introlee-sourcing"]
         s1["research extraction"] --> sp["StructuredLLMProvider"]
         sp --> sf["failover chain"]
     end
-    subgraph api["inroad-api"]
+    subgraph api["introlee-api"]
         a1["resume parsing"] --> bp["BaseLLMProvider"]
         a2["outreach drafts"] --> res["resolver:<br/>user key or platform"]
         res --> bp
     end
-    subgraph ag["inroad-agents"]
+    subgraph ag["introlee-agents"]
         g1["agent roles"] --> mc["ModelChoice<br/>(per call)"]
     end
     mc -. "fetch user key<br/>(llm:keys scope)" .-> api

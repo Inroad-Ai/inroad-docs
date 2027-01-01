@@ -48,7 +48,7 @@ The crawler is designed to be a light visitor.
 - Results are reused for a period instead of being fetched again, so a repeat request from a user does not always mean a repeat visit to your site.
 - It runs as a queued job with per-caller quotas, so one user cannot make it hammer a single site.
 
-The exact figures are configuration in `inroad-sourcing/app/domain/website_crawl.py` and are subject to change. We do not publish them as guarantees; the behaviours above are.
+The exact figures are configuration in `introlee-sourcing/app/domain/website_crawl.py` and are subject to change. We do not publish them as guarantees; the behaviours above are.
 
 ## Where it goes
 

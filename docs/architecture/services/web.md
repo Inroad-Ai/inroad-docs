@@ -39,6 +39,22 @@ Above the list sit a customer type picker, a search box and a sort: Ready to con
 
 People (`/contacts`, `BuyersTable`) lists every named buyer from the latest search: Person (name and title), Company, Best way (a saved email first, then the best found route) and Where it is, with Write a message. Clicking a row opens that person's page once a message is started, otherwise the company drawer. People with a way to reach them come first.
 
+### Meet people pages
+
+Meet people uses the layouts in [Page standards](../../design/page-standards.md). This is which page uses which, and what each one adds.
+
+| Page | Layout | What is specific to Meet people |
+| --- | --- | --- |
+| Home (`MeetHome`) | `HomeTemplate` | The numbers go from the people searched to the people met. "Nobody to show yet" appears only once the list has loaded and is empty |
+| People (`PeopleBrowser`) | `ListPage` | Tabs by status, then search, place, industry, reason and order. A filter nobody has a value for is left out |
+| One person (`PersonDrawer`) | `SidePanel`, size `read` | The reasons and the facts sit side by side when the panel is wide enough. Find customers and Find a job open their people in the same panel |
+| Conversations (`ConversationsPage`) | `ListPage` | A board by stage, or a list with 10 a page |
+| How we choose (`MeetChoosing`) | `ChoosePage` | Moving a slider shows who would move up or down before anything is saved |
+| Reports (`MeetReports`) | `RecordPage` | The answer rate is left out until something has been sent |
+| Side by side (`ComparePage`) | `Screen` | Picking who to compare uses the shared search and page numbers |
+
+A page that could not load says so and offers Try again. It never shows the empty state instead, because "Nothing is waiting for you" would be untrue. For drafts, `useLiveReview` returns `problem` and `reload` for this. An address of someone who is not on the goal's list shows `PersonGone`, with a way back to the list.
+
 ### Side by side (Meet people)
 
 On the Meet people list, picking two or three people shows Compare in the bulk bar. It opens `/compare?people=id,id,id` (`ComparePage`), which asks the same six questions about each person: what you share, whether you can help them, whether they like messages, who could introduce you, how to reach them, and how well they match. The page has no endpoint of its own. The answers come from the goal's people and its connections (`lib/data/compare-people.ts`), and a fact nobody found is shown as not known.
@@ -61,7 +77,8 @@ The two bottom bars are separate components with one shared height (`--size-tabb
 
 Below 640px some screens are arranged differently, with the same data and actions:
 
-- People: place, reason and order sit behind one Filter button (`MeetFilterSheet`). The bar for the people picked is fixed above the bottom bar (below 768px).
+- People and Conversations: the search box stays on the page and the filters sit behind one Filters button, as on every list (`ListTools` with `panel`). This also applies up to 1023px.
+- People: the bar for the people picked is fixed above the bottom bar (below 768px).
 - Conversations: one stage at a time, picked from tabs that show how many are in each.
 - How we choose: once a slider moves, a bar at the bottom says who moves and saves the change (`ChoosingBar`).
 
@@ -156,7 +173,7 @@ The search words, filters, period, page and the choice of list or table are kept
 
 ### Results of a goal's research
 
-`useGoalResearch` reads a goal's research every four seconds while it runs, and new results join the top of the list as each step ends. After a run is started, the page counts it as running until a read that inroad-agents answered says otherwise. Without that rule, one lost read would show the previous run's "Done" while the new one is still working.
+`useGoalResearch` reads a goal's research every four seconds while it runs, and new results join the top of the list as each step ends. After a run is started, the page counts it as running until a read that introlee-agents answered says otherwise. Without that rule, one lost read would show the previous run's "Done" while the new one is still working.
 
 A result can be saved, asked about, opened at its source, or written to. Writing is offered only when the API names the person (`person_id`), which it does when the goal already holds exactly one person of that name whose organization does not contradict the finding.
 

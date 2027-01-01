@@ -31,8 +31,8 @@ The README states two constraints that any implementation should keep:
 
 ```mermaid
 flowchart LR
-    maintainer(["Maintainer"]) --> admin["inroad-admin (not built)"]
-    admin -->|"admin routes (not built)"| api["inroad-api"]
+    maintainer(["Maintainer"]) --> admin["introlee-admin (not built)"]
+    admin -->|"admin routes (not built)"| api["introlee-api"]
     api --> internal["sourcing, intelligence, agents"]
 ```
 
