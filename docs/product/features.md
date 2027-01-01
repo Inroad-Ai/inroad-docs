@@ -153,7 +153,7 @@ Web: `/integrations`. API: `/api/connections/*`.
 
 ### Bring your own model key
 
-A person can point certain features at their own key. Supported providers: OpenAI, Groq, ModelScope and Gemini. Purposes that can be redirected: outreach drafts, and four agent roles (concierge, planner, writer, reader). Each purpose has its own provider and model. Without an assignment the platform default is used. Resume parsing always uses the platform key.
+A person can point certain features at their own key. Supported providers: OpenAI, Groq, ModelScope, Gemini, Grok (xAI) and Claude. Purposes that can be redirected: outreach drafts, and four agent roles (concierge, planner, writer, reader). Each purpose has its own provider and model. Without an assignment the platform default is used. Resume parsing always uses the platform key.
 
 API: `/api/settings/llm`.
 

@@ -106,7 +106,7 @@ Calls into the API carry a capability that the API minted for the user. It trave
 
 ## Model choice
 
-Models are chosen per role, not globally. The roles are concierge, planner, writer and reader. For each role the service asks the API which provider and model the user selected. If the user connected their own key for that purpose, it is used for that call only. Otherwise the platform default is used. Platform defaults come from environment variables and can be overridden per role. Supported providers in this service are OpenAI, Gemini, Groq and ModelScope.
+Models are chosen per role, not globally. The roles are concierge, planner, writer and reader. For each role the service asks the API which provider and model the user selected. If the user connected their own key for that purpose, it is used for that call only. Otherwise the platform default is used. Platform defaults come from environment variables and can be overridden per role. Supported providers in this service are OpenAI, Gemini, Grok (xAI), Claude, Groq and ModelScope. When the platform's provider fails, the call moves to the next one that has a key: see [When the platform provider fails](../llm-providers.md#when-the-platform-provider-fails).
 
 ## How the API calls it
 
@@ -150,8 +150,8 @@ Names only. See `.env.example`.
 | Inbound auth | `SERVICE_AUTH_TRUSTED_ISSUERS`, `AGENTS_CALLERS` |
 | Outbound auth | `SERVICE_TOKEN_ISSUER`, `SERVICE_TOKEN_KEY_ID`, `SERVICE_TOKEN_PRIVATE_KEY`, `SERVICE_TOKEN_LIFETIME_SECONDS` |
 | Peers | `INROAD_API_BASE_URL`, `SOURCING_BASE_URL`, `INTELLIGENCE_BASE_URL`, `HTTP_TIMEOUT_SECONDS` |
-| Platform model | `PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, `PLATFORM_MODEL_CONCIERGE`, `PLATFORM_MODEL_PLANNER`, `PLATFORM_MODEL_WRITER`, `PLATFORM_MODEL_READER`, `LLM_TIMEOUT_SECONDS` |
-| Provider keys | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL` |
+| Platform model | `PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, `PLATFORM_LLM_FALLBACK`, `PLATFORM_MODEL_CONCIERGE`, `PLATFORM_MODEL_PLANNER`, `PLATFORM_MODEL_WRITER`, `PLATFORM_MODEL_READER`, `LLM_TIMEOUT_SECONDS` |
+| Provider keys and models | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `XAI_BASE_URL`, `CLAUDE_API_KEY`, `GROQ_API_KEY`, `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL`, and a `*_MODEL` variable for each provider |
 
 Secrets are `SecretStr`. They are never logged, never in a `repr`, an error message or an event, and validation errors never echo input.
 

@@ -96,7 +96,7 @@ The sender's own stated reason for writing is never treated as a quotable fact a
 | Follow-up cadence | Settings | Light, standard or aggressive, and a daily cap on sends. |
 | Daily drafting routine | Settings | Off by default. When on, only writes drafts. |
 | Connections | `/integrations` | Connect or disconnect Gmail, Apollo, Hunter and Prospeo at any time. |
-| Bring your own model key | `/integrations` | Redirect outreach drafts and agent roles to the person's own OpenAI, Groq, ModelScope or Gemini key. |
+| Bring your own model key | `/integrations` | Redirect outreach drafts and agent roles to the person's own OpenAI, Groq, ModelScope, Gemini, Grok (xAI) or Claude key. |
 | Edit anything | Profile, drafts | The profile and every draft are editable. |
 
 ### Bring your own keys
@@ -118,7 +118,7 @@ Keys the person adds are validated with the provider, then stored encrypted. The
 
 | Provider type | Examples | Role |
 | --- | --- | --- |
-| Language models | OpenAI, Anthropic, Gemini, Groq, ModelScope | Parsing, extraction and drafting. The platform's own keys are used by default. |
+| Language models | OpenAI, Anthropic, Gemini, xAI (Grok), Groq, ModelScope | Parsing, extraction and drafting. The platform's own keys are used by default. |
 | Web reading | A hosted crawling and search provider | Fills gaps the crawler cannot reach. Called only from `introlee-sourcing`. |
 | Email lookup | Apollo, Hunter, Prospeo | Only with the person's own connection. |
 | Mail | Gmail | The person's own mailbox through OAuth. |

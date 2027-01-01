@@ -35,9 +35,9 @@ Sent: a person's name together with a company domain or organisation name. Recei
 
 ## Language-model providers
 
-The code supports OpenAI, Anthropic (Claude), Google Gemini, Groq and ModelScope. Which provider is used is configuration:
+The code supports OpenAI, Anthropic (Claude), Google Gemini, xAI (Grok), Groq and ModelScope. Which provider is used is configuration:
 
-- A platform default set by the operator, in each service's environment.
+- A platform default set by the operator, in each service's environment. In `introlee-agents`, a failed call can move to any other provider whose key is in that service's environment, so each of those providers may receive the question.
 - Optional per-user keys (bring your own key), which users can assign to different purposes. A key is validated against the provider when saved, then stored encrypted.
 - Resume parsing always runs on the platform's configured provider and never on a user's own key.
 
