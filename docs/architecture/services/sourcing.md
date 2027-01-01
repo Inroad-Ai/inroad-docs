@@ -55,7 +55,7 @@ All routes are under `/v1` and, except health checks, require a service token wi
 | Area | Routes | Scope |
 |---|---|---|
 | Company research | `POST /v1/company-research`, `GET /{id}`, `GET /{id}/results`, `GET /{id}/dossier`, `POST /{id}/retry` | `research:collect` to start, `research:read` to read |
-| Company discovery | `POST /v1/company-discovery`, `GET /{id}` | `research:collect`, `research:read` |
+| Company discovery | `POST /v1/company-discovery`, `GET /{id}` (while it runs, `partial_candidates` holds the companies proven so far) | `research:collect`, `research:read` |
 | Company signals | `POST /v1/company-signals/runs`, `GET /runs/{id}`, `GET /v1/company-signals`, `GET /v1/company-signals/feed` | `signals:collect`, `signals:read` |
 | Company people | `POST /v1/company-people/runs`, `GET /runs/{id}`, `GET /v1/company-people` | `people:collect`, `people:read` |
 | Catalogue reads | `GET /v1/companies/search`, `/v1/jobs/search`, `/v1/companies/{domain}`, `/v1/domain-queries`, `/v1/register-discoveries/feed`, `/v1/visa-sponsors/domains` | `research:read` or `signals:read` |
