@@ -101,6 +101,7 @@ Every interactive component handles the states below. If you build a new one, co
 | `IconButton` | Round icon-only button. | `label` (required), `href` |
 | `Icons`, `icons/` | Inline SVG icon set. | `IconProps` |
 | `Input` | Text input. | Native props |
+| `ListTools` | The bar above a long list: find, filters, a way to clear them, list or table. | `find`, `filters`, `onClear`, `view`, `onView` |
 | `Logo` | The mark, or mark plus wordmark. | `variant` (mark, full) |
 | `Menu` | Dropdown of actions. Portal, flips near the viewport edge, arrow-key navigation. | `trigger`, `label`, `items`, `align`, `size`, `block` |
 | `Modal` | Centred dialog, or a sheet at the bottom edge on a phone. Escape and backdrop close it. | `open`, `onClose`, `title` |
@@ -109,6 +110,7 @@ Every interactive component handles the states below. If you build a new one, co
 | `Pagination` | "Showing 11 to 20 of 34" with previous, next and page numbers. | `page`, `pageCount`, `total`, `pageSize`, `onChange` |
 | `PasswordInput` | Password with show and hide toggle. Used for every password field. | Native props except `type` |
 | `PersonStageBadge` | Badge for a contact stage: Found, Contacted, Replied, Closed. | `stage` |
+| `PipelineLoader` | Live progress of any job that takes a while. Each step as it is reported, what it found and how far along the job is. | `steps`, `heading`, `tagline`, `variant` (list, strip, inline), `working`, `startedAt`, `action` |
 | `ProgressBar` | Thin filled track. Announced as a progressbar when given a label. | `value` (0 to 1), `tone`, `thick`, `pulse`, `label` |
 | `Provenance` | Dot and words naming where a fact came from. | `kind`, `label` |
 | `RepeatableList` | Add and remove rows of whatever the caller renders. | `items`, `onChange`, `newItem`, `addLabel`, `emptyLabel` |

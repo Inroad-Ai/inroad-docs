@@ -86,6 +86,10 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 
 A founder can say a company is not a fit (`PUT /api/goals/{id}/founder/products/{product_id}/not-a-fit`, with a reason) and put it back (`DELETE` with `?name=`). The list is kept on the product. The company leaves the results, later searches are told to leave it out, emails waiting to go to it are cancelled, and automatic sending skips it. The reason can also leave out its whole kind, such as agencies.
 
+`GET /api/goals/{id}/work/history` lists every run of a goal that ended in the last 1 to 90 days, in pages, with totals by day and kind. The filters narrow the list and never the totals. Days are the caller's own, through `utc_offset` in minutes. It looks at the newest 500 runs of the period at most, and one offset covers the whole period, so a run close to midnight before a clock change can fall on the neighbouring day. A person belongs to the newest search that found them, so an older search keeps its number but can name fewer people than it found.
+
+A Meet people search scores its best 25 people in up to three model calls side by side, at most nine people each. The people a finished call keeps show as checked while the others wait. Two rules need everybody, so they are applied again after each call: a reason to meet given to three or more people is removed, and someone left without a reason is capped at 79. Who stays is decided once all calls are in. A call that fails leaves only its own people to be scored from their titles, and the run says so in a note.
+
 The interactive schema is served at `/docs` and `/openapi.json`. The web app's typed client is generated from it.
 
 ## Authentication
