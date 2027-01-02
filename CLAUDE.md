@@ -30,6 +30,7 @@ The scripts assume the repos are cloned as siblings (`introlee-api`, `introlee-w
 - Extraction is stubbed (no model calls) unless you pass `--gemini` (real, budgeted calls) or `--fixture-extraction`. Olostep is used only if `OLOSTEP_COLLECTION_ENABLED=true` in `introlee-sourcing/.env`, or mocked with `--mock-olostep`.
 - `up acceptance --fresh` recreates only the acceptance profile's own databases. `restart|stop|start <service> [profile]` controls one process (`api`, `api-worker`, `web`, `sourcing-api`, `sourcing-worker`, `intel-api`, `intel-worker`).
 - `local/introlee-local.sh eval run` and `eval report <run dir>` drive the matching eval stack on the `validation` profile.
+- `INROAD_API_APP=module:app` starts the API from another ASGI app, such as a test app that stubs the model.
 - Secrets stay in each repo's `.env`. The script derives URLs from them and never prints them. Do not add a code path that echoes a secret or passes one on a command line.
 - Run `introlee-intelligence/.venv/bin/python introlee-docs/local/link-intelligence.py` once to set up service-token trust for intelligence. It is idempotent, edits only gitignored `.env` files and never prints a key.
 - `node local/acceptance.mjs` drives the real stack in Chromium against the `acceptance` profile with no paid providers. It needs Playwright (set `PLAYWRIGHT_MODULE` to override its path). Disposable users use `@example.com` addresses and credentials go to a mode 600 file, never to output.

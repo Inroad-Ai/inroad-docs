@@ -22,6 +22,8 @@
 # is used only if OLOSTEP_COLLECTION_ENABLED=true in introlee-sourcing/.env, or
 # mocked with --mock-olostep. Secrets stay in the repos' .env files: URLs are
 # derived from them and exported, never printed or passed on a command line.
+# INROAD_API_APP=module:app starts the API from another ASGI app (an
+# acceptance fixture that stubs the model); PYTHONPATH must reach it.
 # Service-token trust for inroad-intelligence is set up once with
 # local/link-intelligence.py (see its docstring).
 set -euo pipefail
@@ -78,6 +80,8 @@ COLLECTORS=(
   FUNDING_INDEX_ENABLED=true
   # Investors' own portfolio pages, weekly, and their companies' job boards.
   PORTFOLIO_INTAKE_ENABLED=true
+  # On by default in sourcing, and the local worker refuses to start with them.
+  LIVE_JOB_SEARCH_ENABLED=false HIMALAYAS_JOB_SEARCH_ENABLED=false
 )
 
 case "$PROFILE" in
@@ -198,7 +202,7 @@ start_service() {  # each service gets exactly its own environment
         start sourcing-worker "$SRC" env "${COLLECTORS[@]}" .venv/bin/python -u scripts/run_dev_worker.py "${args[@]}" ;;
     api)
       DATABASE_URL="$API_URL" REDIS_URL="redis://localhost:6379/$API_REDIS" INROAD_ARQ_QUEUE_NAME="$API_QUEUE" \
-        start api "$API" env "${API_FLAGS[@]}" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port "$API_PORT" \
+        start api "$API" env "${API_FLAGS[@]}" .venv/bin/uvicorn "${INROAD_API_APP:-app.main:app}" --host 127.0.0.1 --port "$API_PORT" \
           --timeout-graceful-shutdown 3 ;;
     api-worker)
       # Research jobs (the streamed research route) and job matching.
