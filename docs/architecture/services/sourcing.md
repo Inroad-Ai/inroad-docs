@@ -1,6 +1,6 @@
-# inroad-sourcing
+# introlee-sourcing
 
-`inroad-sourcing` is the service that reads the public outside world for Inroad. It discovers companies, crawls their own websites, reads public job boards, collects dated company signals and public people listings, and turns all of it into structured, evidence-backed records. It holds no user data. It is called by other services, never by a browser.
+`introlee-sourcing` is the service that reads the public outside world for Introlee. It discovers companies, crawls their own websites, reads public job boards, collects dated company signals and public people listings, and turns all of it into structured, evidence-backed records. It holds no user data. It is called by other services, never by a browser.
 
 - Stack: Python, FastAPI, SQLAlchemy 2.0 (async), PostgreSQL, Redis, arq workers.
 - Database: its own tables, all in the `sourcing` schema.
@@ -13,7 +13,7 @@ Related documents: [data model](../data-model.md), [service authentication](../s
 | Sourcing does | Sourcing does not do |
 |---|---|
 | Find companies that may be hiring | Hold user accounts, profiles, resumes or saved companies |
-| Crawl a company's own website within strict limits | Rank companies for a person (that is `inroad-api` and `inroad-intelligence`) |
+| Crawl a company's own website within strict limits | Rank companies for a person (that is `introlee-api` and `introlee-intelligence`) |
 | Extract company facts with a verified quote for each | Send email or contact anyone |
 | Read public ATS job boards and keep openings | Serve a browser. Every route needs a service token |
 | Collect dated company signals from public sources | Infer hiring from the mere existence of a job board |
@@ -55,7 +55,7 @@ All routes are under `/v1` and, except health checks, require a service token wi
 | Area | Routes | Scope |
 |---|---|---|
 | Company research | `POST /v1/company-research`, `GET /{id}`, `GET /{id}/results`, `GET /{id}/dossier`, `POST /{id}/retry` | `research:collect` to start, `research:read` to read |
-| Company discovery | `POST /v1/company-discovery`, `GET /{id}` | `research:collect`, `research:read` |
+| Company discovery | `POST /v1/company-discovery`, `GET /{id}` (while it runs, `partial_candidates` holds the companies proven so far) | `research:collect`, `research:read` |
 | Company signals | `POST /v1/company-signals/runs`, `GET /runs/{id}`, `GET /v1/company-signals`, `GET /v1/company-signals/feed` | `signals:collect`, `signals:read` |
 | Company people | `POST /v1/company-people/runs`, `GET /runs/{id}`, `GET /v1/company-people` | `people:collect`, `people:read` |
 | Catalogue reads | `GET /v1/companies/search`, `/v1/jobs/search`, `/v1/companies/{domain}`, `/v1/domain-queries`, `/v1/register-discoveries/feed`, `/v1/visa-sponsors/domains` | `research:read` or `signals:read` |
@@ -187,7 +187,7 @@ Design rules:
 - Classification is deterministic (rules), not model-driven.
 - A signal keeps its source item, revisions, evidence excerpt, event date with precision, and status history. Currency is computed at read time.
 - Collection respects robots rules with RFC 9309 semantics: an unreachable `robots.txt` is treated as disallow for signal collection.
-- A feed route (`GET /v1/company-signals/feed`) returns active signals across companies in stable cursor order. `inroad-intelligence` reads it. See [intelligence](intelligence.md).
+- A feed route (`GET /v1/company-signals/feed`) returns active signals across companies in stable cursor order. `introlee-intelligence` reads it. See [intelligence](intelligence.md).
 - Scoring and ranking are not done here. Sourcing reports facts and provenance only.
 
 ## People
@@ -254,7 +254,7 @@ All collection features are off by default. A queued job re-checks its flag and 
 | `COMPANY_DISCOVERY_ENABLED` | Company discovery for roles |
 | `COMPANY_DISCOVERY_OPEN_WEB_ENABLED` | Add open-web search to discovery |
 | `RUNTIME_SEARCH_ENABLED` | Also search the job index and register leads during discovery (on by default) |
-| `CUSTOMER_SEARCH_ENABLED`, `CUSTOMER_SEARCH_PLACES_ENABLED` | Founder customer pipeline and its local places |
+| `CUSTOMER_SEARCH_ENABLED`, `CUSTOMER_SEARCH_PLACES_ENABLED` | Founder customer pipeline, and its local places from Overture Maps (places are on by default) |
 | `PEOPLE_SEARCH_ENABLED` | People-search pipeline |
 | `INDUSTRY_EXPLORE_ENABLED` | Industry Explore requests, seeds and daily refreshes |
 | `SIGNAL_COLLECTION_ENABLED` plus `SIGNAL_PROVIDER_FIRST_PARTY_ENABLED`, `SIGNAL_PROVIDER_GDELT_ENABLED` | Signal collection (global flag and provider flag both required) |

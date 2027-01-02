@@ -1,6 +1,6 @@
 # Database migrations
 
-Every schema change in Inroad is an Alembic migration file, committed to the repository that owns the table. Four services have a database: `inroad-api`, `inroad-sourcing`, `inroad-intelligence` and `inroad-agents`. Each has its own Alembic history, and the last three each own one Postgres schema inside a shared cluster. This page lists the conventions, shows how to create and test a migration, and states the rules that keep services from interfering with each other. For the tables themselves, see the [data model](../architecture/data-model.md).
+Every schema change in Introlee is an Alembic migration file, committed to the repository that owns the table. Four services have a database: `introlee-api`, `introlee-sourcing`, `introlee-intelligence` and `introlee-agents`. Each has its own Alembic history, and the last three each own one Postgres schema inside a shared cluster. This page lists the conventions, shows how to create and test a migration, and states the rules that keep services from interfering with each other. For the tables themselves, see the [data model](../architecture/data-model.md).
 
 ## The rules
 
@@ -16,17 +16,17 @@ Every schema change in Inroad is an Alembic migration file, committed to the rep
 
 | Service | Schema | Version table | Metadata owner | Migrations (count) |
 | --- | --- | --- | --- | --- |
-| `inroad-api` | default (`public`) | `public.alembic_version` | `app.models.Base` | about 60 in `alembic/versions/` |
-| `inroad-sourcing` | `sourcing` | `sourcing.alembic_version` | `app/models/base.py`, `MetaData(schema="sourcing")` | about 40 |
-| `inroad-intelligence` | `intel` | `intel.alembic_version` | `app/core/models.py`, `MetaData(schema="intel")` | 4 |
-| `inroad-agents` | `agents` | `agents.alembic_version` | its `app/models.py` | 3 |
+| `introlee-api` | default (`public`) | `public.alembic_version` | `app.models.Base` | about 60 in `alembic/versions/` |
+| `introlee-sourcing` | `sourcing` | `sourcing.alembic_version` | `app/models/base.py`, `MetaData(schema="sourcing")` | about 40 |
+| `introlee-intelligence` | `intel` | `intel.alembic_version` | `app/core/models.py`, `MetaData(schema="intel")` | 4 |
+| `introlee-agents` | `agents` | `agents.alembic_version` | its `app/models.py` | 3 |
 
 How the schema-owning services protect each other, in `alembic/env.py`:
 
 - `CREATE SCHEMA IF NOT EXISTS "<schema>"` runs and is committed before the first migration, so a fresh database needs no manual step.
 - `version_table_schema` puts Alembic's bookkeeping table inside the service's schema, so four histories can live in one database without colliding.
 - `include_schemas=True` with an `include_name` filter makes autogenerate see only the service's own schema. Without it, autogenerate would reflect the other services' tables and offer to drop them.
-- In `inroad-agents` the filter also hides the LangGraph checkpointer's tables. The checkpointer creates them itself with its own `setup()` under `search_path=agents`, and `tests/test_alembic_drift.py` fails if autogenerate ever sees them.
+- In `introlee-agents` the filter also hides the LangGraph checkpointer's tables. The checkpointer creates them itself with its own `setup()` under `search_path=agents`, and `tests/test_alembic_drift.py` fails if autogenerate ever sees them.
 - Every `env.py` takes a URL from `config.attributes["configure_url"]` before falling back to the `DATABASE_URL` setting. The test suites use this to migrate a test database without touching `.env`.
 
 Each service can use its own database or all can share one database name; the schemas keep them apart. The local stack script uses one database per service per profile. See [Getting started](getting-started.md).
@@ -73,9 +73,9 @@ Add or change the SQLAlchemy model in the same pull request. The test suites the
 | Check | Where |
 | --- | --- |
 | The test database is built by running every migration to `head` once per session, so a migration that fails to apply fails the whole suite | `tests/conftest.py` in each backend |
-| Models and migrations agree (`compare_metadata` or `alembic check`) | `inroad-intelligence/tests/test_migrations.py`, `inroad-agents/tests/test_alembic_drift.py`, and the migration tests in `inroad-sourcing` |
-| A migration lands only in its schema, is reversible, and changes no existing table | `inroad-sourcing/tests/test_signal_migration.py` and its siblings |
-| Role and privilege expectations for sensitive tables | `inroad-sourcing/tests/test_people_roles.py` |
+| Models and migrations agree (`compare_metadata` or `alembic check`) | `introlee-intelligence/tests/test_migrations.py`, `introlee-agents/tests/test_alembic_drift.py`, and the migration tests in `introlee-sourcing` |
+| A migration lands only in its schema, is reversible, and changes no existing table | `introlee-sourcing/tests/test_signal_migration.py` and its siblings |
+| Role and privilege expectations for sensitive tables | `introlee-sourcing/tests/test_people_roles.py` |
 
 Migration tests that downgrade or create roles use a scratch database of their own, so they never disturb the shared test database. In sourcing, four of them create and drop fixed-name scratch databases on the server in `DATABASE_URL`. Run them only on a disposable Postgres. See [Testing](testing.md#test-databases).
 
@@ -87,7 +87,7 @@ For a non-trivial migration, add a test that upgrades from the previous revision
 - A downgrade that would destroy data (dropping a column or table) is allowed, because it is the inverse of the upgrade, but say so in the pull request.
 - Prefer expand then contract for risky changes. First ship a migration that adds the new column or table and code that writes both. In a later release, remove the old one. This lets a rollback of the application work without a database rollback.
 - To roll back in a deployed environment: stop the new application version, run `uv run alembic downgrade <revision>` with the old code's migrations available, then deploy the old version. Test the downgrade path before you need it.
-- A merge migration (two parents, empty `upgrade` and `downgrade`) is valid. `inroad-api` has one (`4173e4341c1f`). It exists because two branches added migrations in parallel.
+- A merge migration (two parents, empty `upgrade` and `downgrade`) is valid. `introlee-api` has one (`4173e4341c1f`). It exists because two branches added migrations in parallel.
 
 ## Parallel branches and multiple heads
 
@@ -113,8 +113,8 @@ Never delete or rewrite a migration that has already merged.
 A few additional points:
 
 - Data in `sourcing` is public company data only. Never add a `user_id`, resume text or any profile field there.
-- `inroad-intelligence` holds only a minimal snapshot for opted-in users. A new column there needs a reason in the pull request, and snapshots are deleted when the user opts out.
-- `inroad-agents` must erase a user's data on request, including chat checkpoints. A new user table needs `user_id` and must be covered by that erasure.
+- `introlee-intelligence` holds only a minimal snapshot for opted-in users. A new column there needs a reason in the pull request, and snapshots are deleted when the user opts out.
+- `introlee-agents` must erase a user's data on request, including chat checkpoints. A new user table needs `user_id` and must be covered by that erasure.
 - Cross-service identifiers (a user id, a company domain, a signal id) are plain values. Their meaning is kept in sync by the services' APIs, not by the database.
 
 ## Zero-downtime notes
@@ -130,7 +130,7 @@ The services restart with the new code after migrations run. For that to be safe
 | Where | How |
 | --- | --- |
 | Local, one service | `uv run alembic upgrade head` in the repo |
-| Local, all services | `inroad-docs/local/inroad-local.sh up` migrates the sourcing, intelligence and API databases for the profile |
+| Local, all services | `introlee-docs/local/introlee-local.sh up` migrates the sourcing, intelligence and API databases for the profile |
 | Tests | The conftest does it for you against the test database |
 | Deployed | Run `alembic upgrade head` for each service before the new version takes traffic. The sourcing, intelligence and agents images include Alembic. The API image does not, so run its migrations from a source checkout or a build step |
 

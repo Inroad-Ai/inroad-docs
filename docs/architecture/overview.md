@@ -1,34 +1,34 @@
 # System overview
 
-Inroad is a set of cooperating services. A web app talks to one API. The API owns user data and calls three internal services: sourcing (public company data), intelligence (opportunity matching) and agents (planning and chat). This page shows how they connect, who may call whom, and how the three main journeys flow through them.
+Introlee is a set of cooperating services. A web app talks to one API. The API owns user data and calls three internal services: sourcing (public company data), intelligence (opportunity matching) and agents (planning and chat). This page shows how they connect, who may call whom, and how the three main journeys flow through them.
 
 ## System context
 
 ```mermaid
 flowchart LR
-    user(["Person using Inroad<br/>(browser)"])
+    user(["Person using Introlee<br/>(browser)"])
 
-    subgraph web["inroad-web :3000"]
+    subgraph web["introlee-web :3000"]
         ui["Next.js pages<br/>typed API client"]
     end
 
-    subgraph api["inroad-api :8000"]
+    subgraph api["introlee-api :8000"]
         routers["Routers"]
         services["Services and pipelines"]
         apiworker["API worker (arq)"]
     end
 
-    subgraph src["inroad-sourcing :8001"]
+    subgraph src["introlee-sourcing :8001"]
         srcapi["Research, discovery,<br/>people, signals, search"]
         srcworker["Sourcing worker (arq)<br/>and scheduled intakes"]
     end
 
-    subgraph intel["inroad-intelligence :8002"]
+    subgraph intel["introlee-intelligence :8002"]
         intelapi["Profiles, matches,<br/>ratings, queries"]
         intelworker["Intelligence worker (arq)"]
     end
 
-    subgraph agents["inroad-agents :8003"]
+    subgraph agents["introlee-agents :8003"]
         agentsapi["Plans, conversations,<br/>projects, reviews"]
         agentsworker["Agents worker (arq)"]
     end
@@ -75,13 +75,15 @@ flowchart LR
 
 Ports are the local defaults. Each service has an HTTP process and, where noted, a separate worker process.
 
+The product was renamed from Inroad to Introlee on 1 January 2027. Names the running services must agree on still start with `inroad`: service token issuers and callers, settings, cookies, request headers, containers and databases. Changing one on one side only breaks sign-in or the calls between services.
+
 | Service | Default port | Processes | Queue name | Owns |
 |---|---|---|---|---|
-| inroad-web | 3000 | Next.js server | none | Screens, session cookies |
-| inroad-api | 8000 | `uvicorn app.main:app`, `arq app.jobs.worker.WorkerSettings` | `arq:queue` | Accounts, profiles, resumes, goals, saved companies, people, outreach, connections, settings, match runs |
-| inroad-sourcing | 8001 | uvicorn, arq worker | `arq:sourcing` | Crawled pages, extracted facts with evidence, ATS boards and postings, public people, company signals, discovery and intake data |
-| inroad-intelligence | 8002 | uvicorn, arq worker | `arq:intelligence` | Profile snapshots of opted-in users, imported opportunities, matches, ratings-based preferences |
-| inroad-agents | 8003 | uvicorn, arq worker | `arq:agents` | Plans, missions, conversations and checkpoints, remembered facts, projects, review items |
+| introlee-web | 3000 | Next.js server | none | Screens, session cookies |
+| introlee-api | 8000 | `uvicorn app.main:app`, `arq app.jobs.worker.WorkerSettings` | `arq:queue` | Accounts, profiles, resumes, goals, saved companies, people, outreach, connections, settings, match runs |
+| introlee-sourcing | 8001 | uvicorn, arq worker | `arq:sourcing` | Crawled pages, extracted facts with evidence, ATS boards and postings, public people, company signals, discovery and intake data |
+| introlee-intelligence | 8002 | uvicorn, arq worker | `arq:intelligence` | Profile snapshots of opted-in users, imported opportunities, matches, ratings-based preferences |
+| introlee-agents | 8003 | uvicorn, arq worker | `arq:agents` | Plans, missions, conversations and checkpoints, remembered facts, projects, review items |
 
 The API keeps arq's default queue name so jobs already queued survive upgrades. The other three refuse to start with the shared default, so a worker on a shared Redis never takes another service's jobs.
 
@@ -93,7 +95,7 @@ The API keeps arq's default queue name so jobs already queued survive upgrades. 
 | Web | API | Every data call, using the user's access token |
 | API | Sourcing | Company research, match discovery, people and signal runs, customer and people searches |
 | API | Intelligence | Send opted-in profile snapshots and ratings, read opportunity matches |
-| API | Agents | Hand off goal runs, relay Ask Inroad chat, tailoring, projects, industry and founder briefs |
+| API | Agents | Hand off goal runs, relay Ask Introlee chat, tailoring, projects, industry and founder briefs |
 | Agents | API | User-scoped tools under `/internal/v1` (read context, save matches, draft outreach, and so on) |
 | Agents | Sourcing | Read-only catalogue search (companies, jobs, funding) |
 | Intelligence | Sourcing | Read the signal feed |
@@ -109,14 +111,14 @@ flowchart TB
         webcontent["Public web content"]
     end
     subgraph edge["User-facing"]
-        web["inroad-web"]
-        apiedge["inroad-api public routes<br/>/api/*"]
+        web["introlee-web"]
+        apiedge["introlee-api public routes<br/>/api/*"]
     end
     subgraph internal["Service-to-service only"]
-        internalroutes["inroad-api /internal/v1"]
-        sourcing["inroad-sourcing /v1/*"]
-        intelligence["inroad-intelligence"]
-        agentsvc["inroad-agents /v1/*"]
+        internalroutes["introlee-api /internal/v1"]
+        sourcing["introlee-sourcing /v1/*"]
+        intelligence["introlee-intelligence"]
+        agentsvc["introlee-agents /v1/*"]
     end
 
     browser -->|"user JWT"| apiedge
@@ -146,7 +148,7 @@ Only for users who opt in: roles, skills, location, work preference, saved compa
 
 ```mermaid
 flowchart LR
-    subgraph private["Private to inroad-api"]
+    subgraph private["Private to introlee-api"]
         a1["Accounts and tokens"]
         a2["Profile and parsed resume"]
         a3["Goals and run history"]
@@ -155,7 +157,7 @@ flowchart LR
         a6["Connections and encrypted keys"]
         a7["Per-user ranking of candidates"]
     end
-    subgraph public["Public data in inroad-sourcing"]
+    subgraph public["Public data in introlee-sourcing"]
         s1["Crawled pages and evidence"]
         s2["Company facts and dossier"]
         s3["ATS boards and postings"]

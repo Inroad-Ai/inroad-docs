@@ -1,10 +1,10 @@
 # Voice and content
 
-This page sets the voice, microcopy rules and formatting conventions for text in the Inroad interface. It builds on `docs/product-identity.md` and the voice rule in `CLAUDE.md`, and it uses real strings from `inroad-web` as examples. The same voice applies to error messages, code comments and commit messages.
+This page sets the voice, microcopy rules and formatting conventions for text in the Introlee interface. It builds on `docs/product-identity.md` and the voice rule in `CLAUDE.md`, and it uses real strings from `introlee-web` as examples. The same voice applies to error messages, code comments and commit messages.
 
 ## Voice
 
-Inroad speaks like an engineer explaining something to another engineer. It is direct, plain and specific. It does not sell, and it does not apologise more than once.
+Introlee speaks like an engineer explaining something to another engineer. It is direct, plain and specific. It does not sell, and it does not apologise more than once.
 
 | We are | We are not |
 | --- | --- |
@@ -24,14 +24,14 @@ Also avoid "agent", "powered" and "AI" as selling points. The tagline rule in th
 
 The core copy lives in `docs/product-identity.md`. Do not restate it in new places and let copies drift. Link to it or reuse the strings.
 
-- Tagline: "Get an inroad, not a rejection email."
+- Tagline: "Get an intro, not a rejection email."
 - Three steps: find companies that fit what you want, research the details worth mentioning, send outreach that sounds like you.
 
 ### Naming the product
 
-- The product is **Inroad**. Capitalise the first letter only. Do not write "InRoad" or "INROAD".
-- "Inroad" works as a noun ("get an inroad", "Inroad finds companies"). It does not take a verb form. Do not write "inroading" or "to inroad".
-- Use "Inroad" when the product is the actor ("Inferred by Inroad"). Use "we" when the team is speaking ("We could not load this company.").
+- The product is **Introlee**. Capitalise only the first letter.
+- "Introlee" works as a noun ("get an intro", "Introlee finds companies"). It does not take a verb form. Do not write "introleeing" or "to introlee".
+- Use "Introlee" when the product is the actor ("Inferred by Introlee"). Use "we" when the team is speaking ("We could not load this company.").
 
 ## Principles for microcopy
 
@@ -125,7 +125,7 @@ Use these names consistently. They come from the navigation, badges and componen
 | Goal | Goal | A person can have more than one. |
 | Where a fact came from | Source | Shown with a provenance label. |
 
-Provenance labels, exactly as shown: Verified, Public source, Possible signal, Inferred by Inroad, You told us, Connected account, Unknown.
+Provenance labels, exactly as shown: Verified, Public source, Possible signal, Inferred by Introlee, You told us, Connected account, Unknown.
 
 Pipeline stage labels: Researched, Contacted, Responded, Interviewing, Closed, Rejected.
 

@@ -20,7 +20,7 @@ purposes, and stored encrypted.
   their own key: outreach drafting and the agent roles (concierge, planner,
   writer, reader). The set is enforced by a database CHECK constraint, so
   adding one is a code change plus a migration, not a silent widening
-  (`inroad-api/app/models/llm_assignment.py`).
+  (`introlee-api/app/models/llm_assignment.py`).
 - **Per-purpose assignment.** An assignment names a provider and model for
   one purpose and one user. Removing it returns that purpose to the platform
   default.

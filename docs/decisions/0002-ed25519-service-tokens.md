@@ -20,7 +20,7 @@ Every service-to-service call carries a bearer JWT with these properties:
 - Signed with Ed25519 (`alg` is `EdDSA`). The caller holds the private key.
   The callee holds only the caller's public key, so verifying cannot forge.
 - Lifetime is short. The signer refuses a configured lifetime above 15
-  minutes (`MAX_LIFETIME` in `inroad-api/app/core/service_tokens.py`) and
+  minutes (`MAX_LIFETIME` in `introlee-api/app/core/service_tokens.py`) and
   reissues a token shortly before expiry. Each token has a fresh `jti`.
 - Claims name an issuer, an audience (the callee), and a scope such as
   `signals:read`. The callee checks the issuer against its configured

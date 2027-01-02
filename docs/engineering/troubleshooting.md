@@ -1,12 +1,12 @@
 # Troubleshooting
 
-This page lists failures that contributors hit when running or testing Inroad, with the cause and the fix. Each entry is tied to behavior in the code or scripts, and the exact message is quoted where one exists. If you solve a new problem, add it here.
+This page lists failures that contributors hit when running or testing Introlee, with the cause and the fix. Each entry is tied to behavior in the code or scripts, and the exact message is quoted where one exists. If you solve a new problem, add it here.
 
 ## How to look at what is happening
 
 | Where | Command |
 | --- | --- |
-| Stack status (script) | `inroad-docs/local/inroad-local.sh status [profile]` |
+| Stack status (script) | `introlee-docs/local/introlee-local.sh status [profile]` |
 | Service logs (script) | `~/.inroad-local/<profile>/*.log` (`api.log`, `api-worker.log`, `sourcing-api.log`, `sourcing-worker.log`, `intel-api.log`, `intel-worker.log`, `web.log`, `migrate-*.log`) |
 | Health | `curl http://127.0.0.1:8000/health` (8001 sourcing, 8002 intelligence, 8003 agents) |
 | What holds a port | `lsof -nP -iTCP:8000 -sTCP:LISTEN` |
@@ -16,15 +16,15 @@ This page lists failures that contributors hit when running or testing Inroad, w
 
 ## Ports
 
-### `port 8000 is already in use; run '.../inroad-local.sh down' or stop it first`
+### `port 8000 is already in use; run '.../introlee-local.sh down' or stop it first`
 
 The script checks ports 3000, 8000, 8001 and 8002 before it starts. Something already listens there: a previous stack, another dev server, or a container.
 
-Fix: run `inroad-docs/local/inroad-local.sh down`, then `up`. If it still fails, find the process with `lsof -nP -iTCP:<port> -sTCP:LISTEN` and stop it. The `validation` profile uses 3100 and 8100 to 8102 so it can run beside `dev`.
+Fix: run `introlee-docs/local/introlee-local.sh down`, then `up`. If it still fails, find the process with `lsof -nP -iTCP:<port> -sTCP:LISTEN` and stop it. The `validation` profile uses 3100 and 8100 to 8102 so it can run beside `dev`.
 
 ### Postgres or Redis will not start: port 5432 or 6379 taken
 
-`inroad-api/docker-compose.yml` and `inroad-sourcing/docker-compose.yml` both publish 5432 and 6379. Run one at a time. A Postgres installed on the host (for example from Homebrew) also holds 5432.
+`introlee-api/docker-compose.yml` and `introlee-sourcing/docker-compose.yml` both publish 5432 and 6379. Run one at a time. A Postgres installed on the host (for example from Homebrew) also holds 5432.
 
 Fix: stop the other compose stack (`docker compose down` in that repo) or the host service. Use the sourcing compose file for the local script, because the script starts containers named `inroad-sourcing-postgres` and `inroad-sourcing-redis`.
 
@@ -36,13 +36,13 @@ The script runs `docker info` first. Start Docker Desktop (or the Docker daemon)
 
 ### `Error response from daemon: No such container: inroad-sourcing-postgres`
 
-The script uses `docker start`, which only starts existing containers. They are created by `docker compose up -d` in `inroad-sourcing`. Run that once.
+The script uses `docker start`, which only starts existing containers. They are created by `docker compose up -d` in `introlee-sourcing`. Run that once.
 
 ## Environment and settings
 
 ### API will not import, or crashes with an empty `DATABASE_URL`
 
-`DATABASE_URL` is required in `inroad-api`. Copy `.env.example` to `.env` and set it. In `inroad-sourcing`, `inroad-intelligence` and `inroad-agents`, an empty `DATABASE_URL` is allowed only while `ENV=development`. Otherwise startup fails with `DATABASE_URL is required when ENV is not 'development'`.
+`DATABASE_URL` is required in `introlee-api`. Copy `.env.example` to `.env` and set it. In `introlee-sourcing`, `introlee-intelligence` and `introlee-agents`, an empty `DATABASE_URL` is allowed only while `ENV=development`. Otherwise startup fails with `DATABASE_URL is required when ENV is not 'development'`.
 
 ### `ARQ_QUEUE_NAME must be set, and not to arq's shared default`
 
@@ -50,7 +50,7 @@ Sourcing, intelligence and agents refuse an empty queue name and arq's default `
 
 ### `FERNET_KEY is not configured`, or a decrypt or invalid key error
 
-`inroad-api` encrypts stored provider keys with a Fernet key. Generate one and set `FERNET_KEY`:
+`introlee-api` encrypts stored provider keys with a Fernet key. Generate one and set `FERNET_KEY`:
 
 ```bash
 uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
@@ -62,13 +62,13 @@ Do not reuse `JWT_SECRET`. If you change the key, anything already encrypted wit
 
 The script derives each profile's database URL from the repo's `.env` and asserts the database name at the end of it: `inroad` for sourcing, `inroad_api` for the API, `inroad_intel_dev` for intelligence. Edit the `DATABASE_URL` in that repo's `.env` so it ends in the expected name. The script then swaps in the profile's database.
 
-### `inroad-web/.env.local is missing` or `run: (cd inroad-web && pnpm install ...)`
+### `introlee-web/.env.local is missing` or `run: (cd introlee-web && pnpm install ...)`
 
-`up` needs `inroad-web/.env.local` (copy `.env.example`) and `inroad-web/node_modules`. Install with `pnpm install --frozen-lockfile`.
+`up` needs `introlee-web/.env.local` (copy `.env.example`) and `introlee-web/node_modules`. Install with `pnpm install --frozen-lockfile`.
 
 ### Login works but pages redirect to login, or tokens are rejected
 
-`JWT_SECRET` in `inroad-web/.env.local` must equal `JWT_SECRET` in `inroad-api/.env`. The web app verifies the access token's signature locally.
+`JWT_SECRET` in `introlee-web/.env.local` must equal `JWT_SECRET` in `introlee-api/.env`. The web app verifies the access token's signature locally.
 
 ## Browser and CORS
 
@@ -92,7 +92,7 @@ The API opens an arq pool on startup, so Redis must be reachable at `REDIS_URL` 
 
 ### Research or matching never finishes
 
-Background work runs only in workers. Check that the API worker (`arq app.jobs.worker.WorkerSettings` in `inroad-api`) and the sourcing worker are running. With the script, `status` prints `api-worker`, `sourcing-worker` and `intel-worker` as `up` or `DOWN`. A worker and its API must use the same `REDIS_URL` and queue name.
+Background work runs only in workers. Check that the API worker (`arq app.jobs.worker.WorkerSettings` in `introlee-api`) and the sourcing worker are running. With the script, `status` prints `api-worker`, `sourcing-worker` and `intel-worker` as `up` or `DOWN`. A worker and its API must use the same `REDIS_URL` and queue name.
 
 ### Jobs sit in the queue after you change a queue name
 
@@ -112,7 +112,7 @@ The API rate-limits auth and paid routes with counters in Redis (`INROAD_RATE_LI
 
 No trusted issuers are configured, so service authentication is unavailable and the route answers `503` before it looks at the request. Set `SERVICE_AUTH_TRUSTED_ISSUERS` with the caller's public key entry and put the caller in the service's allow-list (`INTELLIGENCE_CALLERS` in intelligence, the `*_CALLERS` lists in sourcing).
 
-Generate keys with `uv run python scripts/generate_service_keypair.py` in the calling repo. It prints the private key lines for that repo and the public entry for the callee. For intelligence calling sourcing, `inroad-docs/local/link-intelligence.py` does both sides for the local stack.
+Generate keys with `uv run python scripts/generate_service_keypair.py` in the calling repo. It prints the private key lines for that repo and the public entry for the callee. For intelligence calling sourcing, `introlee-docs/local/link-intelligence.py` does both sides for the local stack.
 
 ### 401 or 403 from a service call
 
@@ -202,7 +202,7 @@ The script reads the link from the API log. That works only when `GMAIL_REFRESH_
 
 ### Commit rejected: "Commit message contains an em dash" or "mentions an AI tool"
 
-The commit-msg hooks in `inroad-api` and `inroad-web` reject em dashes, `Co-Authored-By` lines, and the words `generated with`, `claude` and `anthropic` (case-insensitive). Rewrite the message. A `Signed-off-by` line is allowed.
+The commit-msg hooks in `introlee-api` and `introlee-web` reject em dashes, `Co-Authored-By` lines, and the words `generated with`, `claude` and `anthropic` (case-insensitive). Rewrite the message. A `Signed-off-by` line is allowed.
 
 ### Hook says `MALWARE-SCAN FAIL`
 
@@ -210,7 +210,7 @@ The scanner found a pattern it treats as a malicious loader. Read the file and r
 
 ### `pre-commit: command not found`
 
-Install it with `uv tool install pre-commit`, then `pre-commit install` in `inroad-api`. In `inroad-web` the hooks are Husky hooks installed by `pnpm install` (the `prepare` script). If you installed with `--ignore-scripts`, run `pnpm exec husky`.
+Install it with `uv tool install pre-commit`, then `pre-commit install` in `introlee-api`. In `introlee-web` the hooks are Husky hooks installed by `pnpm install` (the `prepare` script). If you installed with `--ignore-scripts`, run `pnpm exec husky`.
 
 ## Docker image builds
 

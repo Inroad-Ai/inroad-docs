@@ -1,13 +1,13 @@
 # Glossary
 
-Terms used in the Inroad codebase and interface. Each entry names where the term lives so it can be checked. Terms are grouped by area.
+Terms used in the Introlee codebase and interface. Each entry names where the term lives so it can be checked. Terms are grouped by area.
 
 ## Goals and journeys
 
 | Term | Meaning |
 | --- | --- |
-| **Goal** | One pipeline a user is running, such as a job search. Companies, people and drafts belong to a goal. Has a journey, title, intent, status (`active`, `paused`, `done`) and a priority. Model: `inroad-api/app/models/goal.py`. |
-| **Journey** | The kind of a goal: `job_seeker`, `founder`, `explore` or `meet_people`. A journey is a package plus one line in the registry. Code: `inroad-api/app/journeys/`. |
+| **Goal** | One pipeline a user is running, such as a job search. Companies, people and drafts belong to a goal. Has a journey, title, intent, status (`active`, `paused`, `done`) and a priority. Model: `introlee-api/app/models/goal.py`. |
+| **Journey** | The kind of a goal: `job_seeker`, `founder`, `explore` or `meet_people`. A journey is a package plus one line in the registry. Code: `introlee-api/app/journeys/`. |
 | **Journey spec** | The declaration of a journey: its intent model, run kinds and the background job for each. `journeys/spec.py`. |
 | **Intent** | The structured answers a journey needs, stored on the goal. For a job seeker: target roles, skills, work preference, location. For a founder: the product and customer types. |
 | **Run kind** | A type of background work a goal can start, such as `company_match` or `outreach_draft`. |
@@ -31,7 +31,7 @@ Terms used in the Inroad codebase and interface. Each entry names where the term
 
 | Term | Meaning |
 | --- | --- |
-| **Sourcing** | The service (`inroad-sourcing`) that reads public sources. It never holds user data. |
+| **Sourcing** | The service (`introlee-sourcing`) that reads public sources. It never holds user data. |
 | **Research run** | One background job that researches a company by domain. Progress is logged per source. |
 | **Dossier** | The saved research on one company. The sourcing service produces a versioned dossier (currently v2), and the API maps and saves it per user. |
 | **Sourced fact** | One claim in a dossier: a type, a value, the provider and model that produced it, and its evidence. |
@@ -53,8 +53,8 @@ Terms used in the Inroad codebase and interface. Each entry names where the term
 | **Rating** | A thumbs up (`up`, "Good fit") or down (`down`, "Not for me") on a company or one role. Model: `models/match_rating.py`. |
 | **Learning** | The patterns derived from a person's ratings and applied to later ranking, with consent. Can be reset. |
 | **Opportunity** | A current public event that makes a company worth contacting now. |
-| **Opportunity feed** | The opt-in flow that scores public signals against profile snapshots and turns the best into notifications. Service: `inroad-intelligence`. |
-| **Profile snapshot** | The minimal copy of a profile sent to `inroad-intelligence` for opted-in users. |
+| **Opportunity feed** | The opt-in flow that scores public signals against profile snapshots and turns the best into notifications. Service: `introlee-intelligence`. |
+| **Profile snapshot** | The minimal copy of a profile sent to `introlee-intelligence` for opted-in users. |
 | **Notification** | An in-app alert from the feed. Kind `hiring_fit` (a post that fits) or `followed_company` (news from a saved company). |
 | **Discover chips** | Search suggestions written from the profile. |
 
@@ -107,11 +107,11 @@ Terms used in the Inroad codebase and interface. Each entry names where the term
 
 | Term | Meaning |
 | --- | --- |
-| **Agent service** | `inroad-agents`: the system behind Ask Inroad, Projects, the resume tailor and the daily review. |
-| **Ask Inroad** | The chat panel. Its tool list is fixed, and changes wait for approval. |
-| **Concierge** | The agent behind Ask Inroad. |
+| **Agent service** | `introlee-agents`: the system behind Ask Introlee, Projects, the resume tailor and the daily review. |
+| **Ask Introlee** | The chat panel. Its tool list is fixed, and changes wait for approval. |
+| **Concierge** | The agent behind Ask Introlee. |
 | **Project** | Work a person asks an agent to do. Planned as missions, previewed, then run after approval. |
-| **Mission / plan** | One step of a project, with the agent that does it and the missions it waits for. Default plans live in `inroad-agents/app/journeys/playbooks.py`. |
+| **Mission / plan** | One step of a project, with the agent that does it and the missions it waits for. Default plans live in `introlee-agents/app/journeys/playbooks.py`. |
 | **Approval card** | The prompt where a person accepts or declines an action an agent proposes. |
 | **Resume tailor** | The agent that compares a resume to one role and proposes grounded edits. |
 
