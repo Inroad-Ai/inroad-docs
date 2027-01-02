@@ -7,7 +7,7 @@ changed, never a key.
 - inroad-sourcing trusts inroad-intelligence's public key.
 
 Run with inroad-intelligence's interpreter (it has `cryptography`):
-  inroad-intelligence/.venv/bin/python inroad-docs/local/link-intelligence.py
+  introlee-intelligence/.venv/bin/python introlee-docs/local/link-intelligence.py
 """
 
 from __future__ import annotations
@@ -21,12 +21,12 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 ROOT = Path(__file__).resolve().parents[2]
-API_ENV = ROOT / "inroad-api" / ".env"
-INTEL_ENV = ROOT / "inroad-intelligence" / ".env"
-SOURCING_ENV = ROOT / "inroad-sourcing" / ".env"
+API_ENV = ROOT / "introlee-api" / ".env"
+INTEL_ENV = ROOT / "introlee-intelligence" / ".env"
+SOURCING_ENV = ROOT / "introlee-sourcing" / ".env"
 TRUSTED = "SERVICE_AUTH_TRUSTED_ISSUERS"
 
-sys.path.insert(0, str(ROOT / "inroad-intelligence"))
+sys.path.insert(0, str(ROOT / "introlee-intelligence"))
 from app.core.service_tokens import generate_keypair  # noqa: E402
 
 
@@ -71,7 +71,7 @@ def main() -> None:
     api = read(API_ENV)
     intel = read(INTEL_ENV)
     if not api.get("INROAD_SERVICE_TOKEN_PRIVATE_KEY"):
-        sys.exit("inroad-api/.env has no INROAD_SERVICE_TOKEN_PRIVATE_KEY")
+        sys.exit("introlee-api/.env has no INROAD_SERVICE_TOKEN_PRIVATE_KEY")
 
     key_id, private_key = intel.get("SERVICE_TOKEN_KEY_ID"), intel.get("SERVICE_TOKEN_PRIVATE_KEY")
     if not (key_id and private_key):
@@ -93,13 +93,13 @@ def main() -> None:
             "INTELLIGENCE_CALLERS": '["inroad-api"]',
         },
     ):
-        changed.append("inroad-intelligence/.env")
+        changed.append("introlee-intelligence/.env")
     sourcing = read(SOURCING_ENV)
     trusted = with_issuer(
         sourcing.get(TRUSTED, ""), "inroad-intelligence", key_id, public_key(private_key)
     )
     if write(SOURCING_ENV, {TRUSTED: trusted}):
-        changed.append("inroad-sourcing/.env")
+        changed.append("introlee-sourcing/.env")
     print("updated: " + (", ".join(changed) if changed else "nothing, already linked"))
 
 

@@ -1,0 +1,4 @@
+# The FERNET_KEY in an early CI workflow was generated only for CI tests and
+# is never used against real data. If gitleaks ever flags a real secret, fix
+# the leak, do not add it here.
+9c28ab24c77b5746b0aa1748d140399825a8e794:.github/workflows/ci.yml:generic-api-key:31
