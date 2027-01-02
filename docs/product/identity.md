@@ -1,6 +1,6 @@
 # Product identity
 
-Core copy for IntroLee. Reused across the landing page hero, meta tags, and
+Core copy for Introlee. Reused across the landing page hero, meta tags, and
 onboarding welcome screen - this file is the source, don't restate it
 inline in multiple places and let copies drift.
 
@@ -12,7 +12,7 @@ No "AI," "agent," "powered," or "revolutionize." Under 8 words.
 
 ## Description
 
-IntroLee finds companies that actually match what you're looking for, digs
+Introlee finds companies that actually match what you're looking for, digs
 into the funding, team, and tech stack details that make a message worth
 reading, and helps you write outreach to someone who can actually hire you.
 It's for people who are done sending resumes into an applicant tracking
@@ -28,13 +28,13 @@ person who'd have no idea you did an hour of research to write it.
 ## Why not just use a job board
 
 Job boards get you into a queue behind a thousand other applicants and an
-ATS filter; IntroLee skips the queue and gets you a message in front of a
+ATS filter; Introlee skips the queue and gets you a message in front of a
 person, backed by research on their company that proves you didn't
 mass-apply.
 
 ## Note on the name
 
-"IntroLee" works cleanly as a noun ("get an intro," "IntroLee finds
+"Introlee" works cleanly as a noun ("get an intro," "Introlee finds
 companies"), but doesn't take a verb form gracefully. Use it as the product
 name or lean on the common-noun meaning of "an intro" - don't force it into
 a verb.

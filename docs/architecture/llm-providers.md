@@ -178,7 +178,7 @@ If the answer is `platform`, agents use the platform provider and model from the
 - Each failure is logged as `llm.call_failed` with the provider and model. The finished turn reports the model that answered.
 - `PLATFORM_LLM_FALLBACK=false` turns this off. A user's own key never falls back to a platform key.
 
-One Ask IntroLee question is about 10,000 tokens. Groq's free plan accepts 8,000 a minute (measured 31 December 2026), so a free Groq key cannot answer one and needs another provider behind it.
+One Ask Introlee question is about 10,000 tokens. Groq's free plan accepts 8,000 a minute (measured 31 December 2026), so a free Groq key cannot answer one and needs another provider behind it.
 
 Shared sourcing research never holds a user key.
 

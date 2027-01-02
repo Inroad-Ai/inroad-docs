@@ -1,6 +1,6 @@
-# IntroLee overview
+# Introlee overview
 
-IntroLee is a platform for people who want to reach a real person at a company instead of applying into a queue. A user builds a profile once. IntroLee finds companies that fit, researches each one from public sources, finds people to contact, and drafts outreach grounded in that research. The user reviews every message before it goes out.
+Introlee is a platform for people who want to reach a real person at a company instead of applying into a queue. A user builds a profile once. Introlee finds companies that fit, researches each one from public sources, finds people to contact, and drafts outreach grounded in that research. The user reviews every message before it goes out.
 
 The website is [introlee.com](https://introlee.com). The tagline is "Get an intro, not a rejection email."
 
@@ -8,7 +8,7 @@ The website is [introlee.com](https://introlee.com). The tagline is "Get an intr
 
 Job boards put a candidate in a queue behind many other applicants. Cold outreach works better, but it is slow to do well. Finding the right companies, reading about them, finding the right person and writing something specific takes hours for each target. Most people skip the research and send a template, which is why most cold email is ignored.
 
-IntroLee does the repeatable parts of that work and keeps the person in control of what is said and sent.
+Introlee does the repeatable parts of that work and keeps the person in control of what is said and sent.
 
 ## Who it is for
 
@@ -28,9 +28,9 @@ flowchart LR
 ```
 
 1. **Profile.** The person describes who they are and what they want. A resume upload fills most of it in. Everything later is a correction, not typing from scratch.
-2. **Match.** IntroLee finds companies, and open roles at them, that fit the profile. Each match carries reasons the person can read and a score.
-3. **Research.** For a company the person cares about, IntroLee builds a dossier: what it does, hiring, products, funding, people, news. Facts link back to the page they came from.
-4. **Outreach.** IntroLee finds people to contact, picks something specific to mention, and writes a draft. The person edits, approves and sends it from their own Gmail.
+2. **Match.** Introlee finds companies, and open roles at them, that fit the profile. Each match carries reasons the person can read and a score.
+3. **Research.** For a company the person cares about, Introlee builds a dossier: what it does, hiring, products, funding, people, news. Facts link back to the page they came from.
+4. **Outreach.** Introlee finds people to contact, picks something specific to mention, and writes a draft. The person edits, approves and sends it from their own Gmail.
 5. **Track.** Companies and people move through stages. Replies and bounces are detected, and follow-ups are suggested.
 
 The person's feedback (thumbs up or down on a match, edits to a draft) feeds back into later matches and drafts.
@@ -42,7 +42,7 @@ A **goal** is one pipeline a user is running, such as "Job search". Each goal ha
 | Journey | What the user wants | What it does today |
 | --- | --- | --- |
 | Job seeker | A role at a company that fits | Matches companies and open roles to the profile, researches companies, finds contacts, drafts outreach, tracks stages, tailors a resume to a company. |
-| Founder | Customers for a product | The founder describes a product. IntroLee reads the product's site, finds companies that could buy it, finds people there and drafts messages. |
+| Founder | Customers for a product | The founder describes a product. Introlee reads the product's site, finds companies that could buy it, finds people there and drafts messages. |
 | Meet people | Conversations with specific kinds of people | Finds people matching a description and drafts a first message for each. |
 | Explore | Learn about an industry | Shows one shared page per industry, refreshed daily: companies, problems, people, recent news and a primer. A person can ask for any industry, and a new one is built for them. See [Industry Explore](../architecture/industry-explore.md). |
 
@@ -62,7 +62,7 @@ This is a summary. [Features](features.md) has the detail.
 - Connectors: Gmail, Apollo, Hunter, Prospeo, and the user's own key for the language model.
 - Stage boards for companies and people, a daily "Today" view, and notifications.
 - Explore: shared industry pages rebuilt daily, asking for any industry, and saved and followed items at `/saved`.
-- Ask IntroLee, a chat assistant that can look things up and propose actions, and a Projects area for work the user asks agents to do (both run in `introlee-agents`).
+- Ask Introlee, a chat assistant that can look things up and propose actions, and a Projects area for work the user asks agents to do (both run in `introlee-agents`).
 
 ## What is not built
 
@@ -81,7 +81,7 @@ The browser talks only to `introlee-api`. The API calls other services for speci
 | `introlee-api` | Accounts, profiles, goals, matching and ranking, saved companies and people, outreach, Gmail. The only API the browser calls. |
 | `introlee-sourcing` | Reads public sources: company sites, hiring boards, people, news. Never holds user data. |
 | `introlee-intelligence` | Scores public signals against opted-in profile snapshots for the opportunity feed. |
-| `introlee-agents` | The agent system behind Ask IntroLee, Projects and the daily review. |
+| `introlee-agents` | The agent system behind Ask Introlee, Projects and the daily review. |
 | `introlee-admin` | Admin panel for maintainers. Early stage. |
 | `introlee-docs` | This documentation and the local full-stack scripts. |
 

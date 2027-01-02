@@ -1,6 +1,6 @@
 # Data model
 
-IntroLee stores data in PostgreSQL. Each service owns its own tables, and no table has a foreign key into another service's tables. This document lists what each service owns, shows the key relationships, explains how schema changes are made, and says where personal data lives.
+Introlee stores data in PostgreSQL. Each service owns its own tables, and no table has a foreign key into another service's tables. This document lists what each service owns, shows the key relationships, explains how schema changes are made, and says where personal data lives.
 
 Related documents: [system overview](overview.md), [sourcing](services/sourcing.md), [intelligence](services/intelligence.md), [API service](services/api.md), [agents service](services/agents.md), [service authentication](service-auth.md).
 

@@ -1,10 +1,10 @@
 # Security overview
 
-This page describes who IntroLee defends against and the controls the code implements, with the file where each one lives. It ends with the limitations we know about, because a reviewer should not have to discover them. IntroLee has no compliance certification, and nothing here should be read as one.
+This page describes who Introlee defends against and the controls the code implements, with the file where each one lives. It ends with the limitations we know about, because a reviewer should not have to discover them. Introlee has no compliance certification, and nothing here should be read as one.
 
 ## Threat model in plain words
 
-IntroLee holds an account, a résumé-derived profile, saved contacts, drafts of emails, and credentials that let it act on a user's behalf (a Gmail connection and optional provider keys). It also runs a crawler that fetches pages from the open internet on request. That leads to the following concerns, in rough order of severity.
+Introlee holds an account, a résumé-derived profile, saved contacts, drafts of emails, and credentials that let it act on a user's behalf (a Gmail connection and optional provider keys). It also runs a crawler that fetches pages from the open internet on request. That leads to the following concerns, in rough order of severity.
 
 | Threat | Who | What we protect |
 | --- | --- | --- |

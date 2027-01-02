@@ -1,6 +1,6 @@
 # Authentication and authorization
 
-IntroLee has two separate authentication systems. Users authenticate to `introlee-api` with their own tokens. Services authenticate to each other with short-lived, asymmetrically signed tokens. The two use different keys, different algorithms and different code, so a leak of one does not give access through the other.
+Introlee has two separate authentication systems. Users authenticate to `introlee-api` with their own tokens. Services authenticate to each other with short-lived, asymmetrically signed tokens. The two use different keys, different algorithms and different code, so a leak of one does not give access through the other.
 
 This document names environment variables only. It never contains key values. See [configuration](configuration.md) for the full list and [system overview](overview.md) for the service map.
 

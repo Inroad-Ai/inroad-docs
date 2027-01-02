@@ -1,6 +1,6 @@
 # Glossary
 
-Terms used in the IntroLee codebase and interface. Each entry names where the term lives so it can be checked. Terms are grouped by area.
+Terms used in the Introlee codebase and interface. Each entry names where the term lives so it can be checked. Terms are grouped by area.
 
 ## Goals and journeys
 
@@ -107,9 +107,9 @@ Terms used in the IntroLee codebase and interface. Each entry names where the te
 
 | Term | Meaning |
 | --- | --- |
-| **Agent service** | `introlee-agents`: the system behind Ask IntroLee, Projects, the resume tailor and the daily review. |
-| **Ask IntroLee** | The chat panel. Its tool list is fixed, and changes wait for approval. |
-| **Concierge** | The agent behind Ask IntroLee. |
+| **Agent service** | `introlee-agents`: the system behind Ask Introlee, Projects, the resume tailor and the daily review. |
+| **Ask Introlee** | The chat panel. Its tool list is fixed, and changes wait for approval. |
+| **Concierge** | The agent behind Ask Introlee. |
 | **Project** | Work a person asks an agent to do. Planned as missions, previewed, then run after approval. |
 | **Mission / plan** | One step of a project, with the agent that does it and the missions it waits for. Default plans live in `introlee-agents/app/journeys/playbooks.py`. |
 | **Approval card** | The prompt where a person accepts or declines an action an agent proposes. |

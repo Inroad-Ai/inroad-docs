@@ -1,6 +1,6 @@
 # Third-party services
 
-IntroLee calls a number of external services. This page lists each one, what IntroLee sends it, and which part of the system makes the call. It is grounded in the integration code in each repository. A self-hoster can leave most of these switched off by not configuring their credentials; the table says which ones are required and which are optional.
+Introlee calls a number of external services. This page lists each one, what Introlee sends it, and which part of the system makes the call. It is grounded in the integration code in each repository. A self-hoster can leave most of these switched off by not configuring their credentials; the table says which ones are required and which are optional.
 
 ## Summary
 
@@ -15,14 +15,14 @@ IntroLee calls a number of external services. This page lists each one, what Int
 | Open data (Hacker News, GDELT, Bluesky, Wikidata, news RSS) | `introlee-api`, `introlee-sourcing` | Hiring and news signals | Optional per source |
 | Google public DNS | `introlee-api` | Checking a sender domain's mail setup | Optional |
 
-Nothing here is a statement that a provider endorses IntroLee. Each provider's own terms govern its API. Users who connect their own account or key accept that provider's terms directly.
+Nothing here is a statement that a provider endorses Introlee. Each provider's own terms govern its API. Users who connect their own account or key accept that provider's terms directly.
 
 ## Google (sign-in and Gmail)
 
 | Flow | Scopes | What is sent and stored |
 | --- | --- | --- |
 | Sign in with Google | `openid email profile` | Google returns the user's verified email and name. The OAuth `state` is a signed, short-lived token. The client secret never reaches the browser, because the code exchange happens on the API |
-| Connect Gmail | `gmail.compose`, `gmail.metadata` | The user authorises their own mailbox. IntroLee stores the access and refresh tokens encrypted. It sends the message the user approved to the recipient the user chose, and it reads message headers (not bodies) to see replies and bounces |
+| Connect Gmail | `gmail.compose`, `gmail.metadata` | The user authorises their own mailbox. Introlee stores the access and refresh tokens encrypted. It sends the message the user approved to the recipient the user chose, and it reads message headers (not bodies) to see replies and bounces |
 | Account email | `gmail.send` on a dedicated sender account | Verification and password-reset emails are sent from a configured sender address, with a refresh token held by the operator |
 
 Gmail data is used only to run the user's own outreach. It is not used for advertising or to train models, and it is not shared with other users. See [outreach and consent](outreach-and-consent.md).
@@ -31,7 +31,7 @@ Gmail data is used only to run the user's own outreach. It is not used for adver
 
 Apollo (OAuth) and Hunter and Prospeo (API key) let a user find a professional email address for a person at a company. The user connects their own account, so the lookups run on the user's credentials, are counted against a per-user monthly cap, and are subject to that provider's terms.
 
-Sent: a person's name together with a company domain or organisation name. Received: an email address and a confidence status that IntroLee uses for its send guards. IntroLee stores the result with the person record. If a provider reports that the person has opted out of its data, the result is not used.
+Sent: a person's name together with a company domain or organisation name. Received: an email address and a confidence status that Introlee uses for its send guards. Introlee stores the result with the person record. If a provider reports that the person has opted out of its data, the result is not used.
 
 ## Language-model providers
 
@@ -49,7 +49,7 @@ What a model receives depends on the feature:
 | Matching and fit | Company facts and the profile fields needed to judge fit |
 | Drafting outreach | The user's relevant profile facts and public facts about the company and person |
 | Public-data extraction (`introlee-sourcing`) | Text from public company pages. No user data |
-| Agents and Ask IntroLee | The user's question and the context tools return, scoped to that user |
+| Agents and Ask Introlee | The user's question and the context tools return, scoped to that user |
 
 Providers retain and use API data under their own terms, which a deployer should read before choosing one. Passwords, tokens and keys are never put in a prompt.
 
@@ -85,7 +85,7 @@ The sender-domain check looks up SPF, DMARC and DKIM records for the user's own 
 
 ## Logos and trademarks
 
-Company, provider and product logos shown in the interface, for example on the Integrations screen and next to company names, belong to their owners and are used only to identify those services. Their use does not imply affiliation, endorsement or sponsorship. If you own a logo and want it removed, write to abdulmoiz3140@gmail.com or abdul.moiz@devweekends.com and it will be taken down. The IntroLee name and logo are covered separately in each repository's `TRADEMARKS.md`.
+Company, provider and product logos shown in the interface, for example on the Integrations screen and next to company names, belong to their owners and are used only to identify those services. Their use does not imply affiliation, endorsement or sponsorship. If you own a logo and want it removed, write to abdulmoiz3140@gmail.com or abdul.moiz@devweekends.com and it will be taken down. The Introlee name and logo are covered separately in each repository's `TRADEMARKS.md`.
 
 ## Checking the list
 

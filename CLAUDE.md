@@ -1,6 +1,6 @@
 # introlee-docs
 
-The documentation repository for IntroLee, a job search platform that matches a person to companies, researches each one with evidence, and drafts grounded outreach. This repo holds Markdown docs, the full-stack local dev script and the malware scan. It holds no application code. It is the canonical source for the cross-repo standards that every other IntroLee repo's `CLAUDE.md` mirrors.
+The documentation repository for Introlee, a job search platform that matches a person to companies, researches each one with evidence, and drafts grounded outreach. This repo holds Markdown docs, the full-stack local dev script and the malware scan. It holds no application code. It is the canonical source for the cross-repo standards that every other Introlee repo's `CLAUDE.md` mirrors.
 
 ## Commands
 
@@ -39,7 +39,7 @@ The scripts assume the repos are cloned as siblings (`introlee-api`, `introlee-w
 | Path | Contents |
 | --- | --- |
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `TRADEMARKS.md`, `LICENSE` | Community and legal files. MIT license |
-| `docs/product/` | What IntroLee is, who it is for, how it works, features, glossary, data and trust |
+| `docs/product/` | What Introlee is, who it is for, how it works, features, glossary, data and trust |
 | `docs/architecture/` | `overview.md`, `services/` (one page per service), `data-model.md`, `service-auth.md`, `async-jobs.md`, `configuration.md`, `llm-providers.md`, `data-sources.md`, `outreach.md` |
 | `docs/design/` | Design guideline: foundations, tokens, components, patterns, motion, accessibility, voice, brand |
 | `docs/engineering/` | Getting started, repositories, code standards, testing, CI and releases, migrations, contributing workflow, how-to guides, troubleshooting |
@@ -142,7 +142,7 @@ It does not check anchors or external URLs. Check anchors by hand.
 - The default branch is `main`. Branch from it and open the pull request into it. Use `docs/<short-description>` for documentation, `chore/` for tooling, `feat/` or `fix/` for changes to `local/` or `scripts/`.
 - `docs/decisions/README.md` says to target `staging` for ADRs. That is the model for the code repos `introlee-api` and `introlee-web`. In this repo the target is `main`.
 - Commit messages: imperative summary under about 60 characters, a blank line, then one to three sentences of context when the change is not obvious. No em dashes, no emojis.
-- Sign off every commit with `git commit -s` (DCO). No AI attribution and no `Co-Authored-By` lines. These are project rules that reviewers enforce: this repo has no commit-msg hook and no DCO check, and no IntroLee repo checks commit messages in CI. `introlee-api` (pre-commit) and `introlee-web` (Husky) block em dashes and AI attribution locally.
+- Sign off every commit with `git commit -s` (DCO). No AI attribution and no `Co-Authored-By` lines. These are project rules that reviewers enforce: this repo has no commit-msg hook and no DCO check, and no Introlee repo checks commit messages in CI. `introlee-api` (pre-commit) and `introlee-web` (Husky) block em dashes and AI attribution locally.
 - One logical change per pull request, small enough to review in one sitting (aim for under about 400 changed lines, excluding lockfiles and generated files). The description says what changed and why, and links related pull requests in other repos. Reply to every review comment, push fixes as new commits, and do not force-push after review starts.
 - Docs for a code change ship with it, or land immediately after with a link. A cross-repo change is one pull request per repo, callee first.
 - CI must be green before merge. Never use `--no-verify`. Never force-push a shared branch.

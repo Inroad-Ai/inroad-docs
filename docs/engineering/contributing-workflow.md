@@ -1,6 +1,6 @@
 # Contributing workflow
 
-This page describes how a change travels from an idea to a merged pull request across the IntroLee repositories: picking or filing an issue, branching, committing with sign-off, opening a pull request, review, and merge. Each repository also has its own `CONTRIBUTING.md` with the small differences. Read the repo's file before your first pull request, and use this page for the end-to-end view.
+This page describes how a change travels from an idea to a merged pull request across the Introlee repositories: picking or filing an issue, branching, committing with sign-off, opening a pull request, review, and merge. Each repository also has its own `CONTRIBUTING.md` with the small differences. Read the repo's file before your first pull request, and use this page for the end-to-end view.
 
 ## The repo guides
 
@@ -92,7 +92,7 @@ The contributing guides for `introlee-sourcing`, `introlee-intelligence` and `in
 git commit -s -m "Add retry for failed jobs"
 ```
 
-Sign off in every IntroLee repo. Three guides require it, the `introlee-api` and `introlee-web` guides do not mention it yet, and nothing forbids it. The commit-msg hooks allow `Signed-off-by` lines. If you forgot, amend the last commit with `git commit --amend -s --no-edit`, or for several commits use `git rebase --signoff <base>`.
+Sign off in every Introlee repo. Three guides require it, the `introlee-api` and `introlee-web` guides do not mention it yet, and nothing forbids it. The commit-msg hooks allow `Signed-off-by` lines. If you forgot, amend the last commit with `git commit --amend -s --no-edit`, or for several commits use `git rebase --signoff <base>`.
 
 Sign-off is a statement about authorship. It is not a signature. GPG or SSH commit signing is optional and separate.
 

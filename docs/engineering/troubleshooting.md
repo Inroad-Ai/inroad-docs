@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This page lists failures that contributors hit when running or testing IntroLee, with the cause and the fix. Each entry is tied to behavior in the code or scripts, and the exact message is quoted where one exists. If you solve a new problem, add it here.
+This page lists failures that contributors hit when running or testing Introlee, with the cause and the fix. Each entry is tied to behavior in the code or scripts, and the exact message is quoted where one exists. If you solve a new problem, add it here.
 
 ## How to look at what is happening
 

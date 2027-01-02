@@ -1,6 +1,6 @@
-# How IntroLee works
+# How Introlee works
 
-This document follows one person through IntroLee, from sign-up to tracking replies. For each step it names the web routes (in `introlee-web/app`) and the API areas (in `introlee-api/app/routers`) that implement it. The examples use the job seeker journey, the most developed one. Differences for other journeys are noted at the end.
+This document follows one person through Introlee, from sign-up to tracking replies. For each step it names the web routes (in `introlee-web/app`) and the API areas (in `introlee-api/app/routers`) that implement it. The examples use the job seeker journey, the most developed one. Differences for other journeys are noted at the end.
 
 ```mermaid
 flowchart TD
@@ -33,9 +33,9 @@ A person signs up with an email and password, or with Google. Email and password
 
 Onboarding is short. It does three things.
 
-1. **Look the person up.** From the verified account email, IntroLee checks a fixed chain of free public sources (for example the email's own domain, GitHub, Gravatar and a personal site). No language model is used in this step. The person sees what was found and can correct it or add a link. If nothing is found, they continue without it.
+1. **Look the person up.** From the verified account email, Introlee checks a fixed chain of free public sources (for example the email's own domain, GitHub, Gravatar and a personal site). No language model is used in this step. The person sees what was found and can correct it or add a link. If nothing is found, they continue without it.
 2. **Read two answers back.** The person writes a few free-text lines about themselves and what they want. One model call turns them into structured rows (target roles, work preference, regions and so on). The person confirms the read-back before anything is written to the profile.
-3. **Choose a path.** IntroLee suggests a journey (job seeker, founder, explore, meet people) and the person picks one. Founders add a product and its website, which IntroLee can read to prefill the details.
+3. **Choose a path.** Introlee suggests a journey (job seeker, founder, explore, meet people) and the person picks one. Founders add a product and its website, which Introlee can read to prefill the details.
 
 Progress is saved as an onboarding draft, so leaving and coming back resumes the flow. On completion the API creates the profile and the first goal.
 
@@ -57,7 +57,7 @@ The profile is the single source the rest of the product runs on. Editing it cha
 | Web | `/research` (Find companies), `/companies`, `/opportunities` |
 | API | `POST /api/companies/match`, `GET /api/companies/match/latest` and `/{run_id}`, `POST /api/companies/match/{run_id}/stop`; `/api/goals/{goal_id}/job-seeker/readiness`; `/api/discover/*` |
 
-A match run is a background job. IntroLee builds a minimal discovery request from the profile (roles, skills, city, remote flag) and sends it to `introlee-sourcing`, which returns candidate companies and open roles from public sources. `introlee-api` ranks them against the full profile, applies the person's exclusions, and researches the best candidates. Jobs are saved and shown one by one while the run goes, and the best goes first when it ends. The person can stop the run at any time and keeps the jobs found so far; no more companies are researched.
+A match run is a background job. Introlee builds a minimal discovery request from the profile (roles, skills, city, remote flag) and sends it to `introlee-sourcing`, which returns candidate companies and open roles from public sources. `introlee-api` ranks them against the full profile, applies the person's exclusions, and researches the best candidates. Jobs are saved and shown one by one while the run goes, and the best goes first when it ends. The person can stop the run at any time and keeps the jobs found so far; no more companies are researched.
 
 Each match has a **fit score**, **reasons** in plain words, and the role it matched, with a link to the posting. A **readiness** check tells the person how complete their profile is for matching and what to add. A person can rate a match or a role with a thumbs up or down. Ratings change later ranking. See [features](features.md#match-ratings-and-learning).
 
@@ -83,9 +83,9 @@ A company can also be sent to the resume tailor at `/companies/[id]/tailor`, whi
 | Web | `/contacts`, `/contacts/[id]` |
 | API | `GET /people`, `GET /people/{id}`, `POST /companies/{id}/contacts/search`, `POST /people/{id}/enrich`, `PATCH /people/{id}/stage`, `POST /people/{id}/outcome` |
 
-For a researched company IntroLee lists people found from public sources, grouped by role (founder, executive, HR, recruiter, employee) and ranked for who is worth writing to, with a reason. An email address carries a **status** that says how it was obtained or checked: published on a company page, verified, accept-all, unverified, guessed, bounced or unknown. If the person has connected Apollo, Hunter or Prospeo, IntroLee can use those to look up or check an address, with the person's own key.
+For a researched company Introlee lists people found from public sources, grouped by role (founder, executive, HR, recruiter, employee) and ranked for who is worth writing to, with a reason. An email address carries a **status** that says how it was obtained or checked: published on a company page, verified, accept-all, unverified, guessed, bounced or unknown. If the person has connected Apollo, Hunter or Prospeo, Introlee can use those to look up or check an address, with the person's own key.
 
-Anyone can be marked with an outcome (bounced, wrong person, no reply) so IntroLee stops suggesting them.
+Anyone can be marked with an outcome (bounced, wrong person, no reply) so Introlee stops suggesting them.
 
 ## 7. Outreach
 
@@ -96,12 +96,12 @@ Anyone can be marked with an outcome (bounced, wrong person, no reply) so IntroL
 
 Drafting is a background run for one person. In order:
 
-1. IntroLee builds an **evidence pack** for the person: facts from their public pages and the company dossier, each with a source and a strength. The pack is marked ready, thin or needs context.
+1. Introlee builds an **evidence pack** for the person: facts from their public pages and the company dossier, each with a source and a strength. The pack is marked ready, thin or needs context.
 2. Code chooses the angle. The model writes one message from the chosen fact.
 3. A checker rejects drafts that invent numbers or praise, paste page text, include links, use placeholders or stock phrases, or ask for a job, a referral or money. A failed draft is repaired a few times and then refused rather than shown.
 4. The draft is saved. It waits in the **review queue** at `/messages/review`.
 
-The person edits the draft and decides. They can save it as a draft in their own Gmail, send it now, or schedule it. Before any send, IntroLee checks the do-not-contact list, whether the address has bounced, the daily cap, and the sender's domain setup. A draft that was already sent is never sent twice. Scheduled sends sit in the database and are picked up by a worker, so a restart loses nothing.
+The person edits the draft and decides. They can save it as a draft in their own Gmail, send it now, or schedule it. Before any send, Introlee checks the do-not-contact list, whether the address has bounced, the daily cap, and the sender's domain setup. A draft that was already sent is never sent twice. Scheduled sends sit in the database and are picked up by a worker, so a restart loses nothing.
 
 Follow-ups are offered in a sequence whose length follows the person's cadence setting (light, standard or aggressive). A follow-up is drafted only if there was no reply, no bounce and the gap has passed.
 
@@ -115,7 +115,7 @@ Sending mode is `manual` by default: the person approves every message. An `auto
 | API | `GET /today`, `PATCH /companies/{id}/stage`, `PATCH /people/{id}/stage`, `/notifications` |
 
 - **Stages.** Companies move through researched, contacted, responded, interviewing and closed (or rejected). People move through found, contacted, replied and closed. Moving a company or person updates the board.
-- **Replies and bounces.** For mail sent from the person's Gmail, IntroLee reads message headers only. A reply marks the person as replied and stops follow-ups. A bounce marks the address bad. Automatic replies are ignored. Threads older than a set window are not watched.
+- **Replies and bounces.** For mail sent from the person's Gmail, Introlee reads message headers only. A reply marks the person as replied and stops follow-ups. A bounce marks the address bad. Automatic replies are ignored. Threads older than a set window are not watched.
 - **Today.** A daily list of what needs attention: replies to answer, interviews, follow-ups that are due and new people to reach out to. Items can be snoozed or marked done.
 - **Notifications.** If the person opts in, new public hiring posts and company news that fit their roles appear in a bell and at `/notifications`. Each shows why it matched and links to its source. See the [opportunity feed](../architecture/services/intelligence.md).
 
@@ -133,5 +133,5 @@ A person can switch between goals from the goal switcher in the dashboard. Each 
 
 Two surfaces run in `introlee-agents` and are reached through `introlee-api`:
 
-- **Ask IntroLee**, a chat panel (`/api/ask/*`). It can read the person's pipeline, answer questions, and propose actions such as writing a message. Actions that change anything wait for the person's approval.
+- **Ask Introlee**, a chat panel (`/api/ask/*`). It can read the person's pipeline, answer questions, and propose actions such as writing a message. Actions that change anything wait for the person's approval.
 - **Projects** (`/projects`, `/api/projects/*`), work the person asks for that an agent plans and runs. The person can preview, approve, pause and resume.

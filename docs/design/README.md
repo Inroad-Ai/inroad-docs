@@ -1,6 +1,6 @@
-# IntroLee design guideline
+# Introlee design guideline
 
-This is the design guideline for IntroLee. It describes the interface as it is built in `introlee-web`, so a contributor or designer can add to it without guessing. Every rule here is taken from the code. When this guide and the code disagree, the code is right and this guide needs a fix.
+This is the design guideline for Introlee. It describes the interface as it is built in `introlee-web`, so a contributor or designer can add to it without guessing. Every rule here is taken from the code. When this guide and the code disagree, the code is right and this guide needs a fix.
 
 ## Contents
 
@@ -37,7 +37,7 @@ All paths are in the `introlee-web` repository.
 These are the principles the current interface follows. Each one is visible in the code.
 
 1. **Quiet by default.** The page is warm paper and ink. Colour is rare, so when it appears it means something. The primary button is ink, not a bright colour. Amber is a mark for progress and the current item, never a normal button (see the comment on `--color-signal-amber` in `tokens.css`).
-2. **Say where a fact came from.** IntroLee shows research, so it shows sources. The `Provenance` component always pairs a dot with words ("Public source", "Inferred by IntroLee", "You told us"). Colour is never the only signal.
+2. **Say where a fact came from.** Introlee shows research, so it shows sources. The `Provenance` component always pairs a dot with words ("Public source", "Inferred by Introlee", "You told us"). Colour is never the only signal.
 3. **Tokens, not values.** Colour, type, spacing and motion come from `styles/tokens.css`. No raw hex, no arbitrary pixel values, no inline font declarations outside it. If a token is missing, add it first.
 4. **Two tiers of components.** `components/ui/` holds primitives and is the only place allowed to touch raw tokens. `components/composed/` builds features out of those primitives.
 5. **Light and dark are equal.** Both themes are complete and both are checked against the same contrast targets. The default preference is light, and users can choose dark or follow the system.

@@ -1,12 +1,12 @@
 # System overview
 
-IntroLee is a set of cooperating services. A web app talks to one API. The API owns user data and calls three internal services: sourcing (public company data), intelligence (opportunity matching) and agents (planning and chat). This page shows how they connect, who may call whom, and how the three main journeys flow through them.
+Introlee is a set of cooperating services. A web app talks to one API. The API owns user data and calls three internal services: sourcing (public company data), intelligence (opportunity matching) and agents (planning and chat). This page shows how they connect, who may call whom, and how the three main journeys flow through them.
 
 ## System context
 
 ```mermaid
 flowchart LR
-    user(["Person using IntroLee<br/>(browser)"])
+    user(["Person using Introlee<br/>(browser)"])
 
     subgraph web["introlee-web :3000"]
         ui["Next.js pages<br/>typed API client"]
@@ -75,7 +75,7 @@ flowchart LR
 
 Ports are the local defaults. Each service has an HTTP process and, where noted, a separate worker process.
 
-The product was renamed from Inroad to IntroLee on 1 January 2027. Names the running services must agree on still start with `inroad`: service token issuers and callers, settings, cookies, request headers, containers and databases. Changing one on one side only breaks sign-in or the calls between services.
+The product was renamed from Inroad to Introlee on 1 January 2027. Names the running services must agree on still start with `inroad`: service token issuers and callers, settings, cookies, request headers, containers and databases. Changing one on one side only breaks sign-in or the calls between services.
 
 | Service | Default port | Processes | Queue name | Owns |
 |---|---|---|---|---|
@@ -95,7 +95,7 @@ The API keeps arq's default queue name so jobs already queued survive upgrades. 
 | Web | API | Every data call, using the user's access token |
 | API | Sourcing | Company research, match discovery, people and signal runs, customer and people searches |
 | API | Intelligence | Send opted-in profile snapshots and ratings, read opportunity matches |
-| API | Agents | Hand off goal runs, relay Ask IntroLee chat, tailoring, projects, industry and founder briefs |
+| API | Agents | Hand off goal runs, relay Ask Introlee chat, tailoring, projects, industry and founder briefs |
 | Agents | API | User-scoped tools under `/internal/v1` (read context, save matches, draft outreach, and so on) |
 | Agents | Sourcing | Read-only catalogue search (companies, jobs, funding) |
 | Intelligence | Sourcing | Read the signal feed |

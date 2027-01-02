@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-IntroLee shows people a dossier about a company: what it does, its products,
+Introlee shows people a dossier about a company: what it does, its products,
 leaders, engineering stack, and hiring. Much of that is produced by a language
 model reading crawled pages. Models invent plausible details. A user who
 writes to a founder based on an invented fact is worse off than one who had

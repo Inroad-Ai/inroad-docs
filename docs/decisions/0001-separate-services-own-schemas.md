@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-IntroLee does several unrelated kinds of work: it holds user accounts and
+Introlee does several unrelated kinds of work: it holds user accounts and
 private data, it reads the public web, it matches public events to users, and
 it runs agents. These have different failure modes, different load, and
 different privacy rules. The public-web work in particular must never hold
@@ -16,7 +16,7 @@ makes the privacy rule above a matter of discipline instead of structure.
 
 ## Decision
 
-IntroLee is split into services, each owning its own code, process, and data:
+Introlee is split into services, each owning its own code, process, and data:
 
 | Service | Owns |
 |---|---|

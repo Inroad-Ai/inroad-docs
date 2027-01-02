@@ -1,17 +1,17 @@
 # Data and trust
 
-This document explains, at the product level, what data IntroLee handles, how it shows where facts came from, what the user controls, and the rules the product follows so that it does not mislead anyone. The technical security design (token handling, encryption, network boundaries) is covered separately in the security documentation.
+This document explains, at the product level, what data Introlee handles, how it shows where facts came from, what the user controls, and the rules the product follows so that it does not mislead anyone. The technical security design (token handling, encryption, network boundaries) is covered separately in the security documentation.
 
 ## Principles
 
 1. **Show the source.** A fact about a company is shown with the page it came from. If there is no source, the product says it does not know.
-2. **No invented specifics.** Outreach may only mention things IntroLee can point to. Drafts that invent numbers, praise or details are rejected.
-3. **The person decides.** IntroLee drafts. The person reviews and sends. Automatic sending is off by default and is restricted when on.
+2. **No invented specifics.** Outreach may only mention things Introlee can point to. Drafts that invent numbers, praise or details are rejected.
+3. **The person decides.** Introlee drafts. The person reviews and sends. Automatic sending is off by default and is restricted when on.
 4. **Collect the minimum.** Services receive only what they need. Public-data services never receive profile text.
 5. **User keys stay the user's.** Keys for third-party providers are write-only and are used only for that user's requests.
 6. **Say when the data is thin.** Gaps and disagreements are displayed, not hidden.
 
-## What IntroLee collects
+## What Introlee collects
 
 ### From the user
 
@@ -34,7 +34,7 @@ This document explains, at the product level, what data IntroLee handles, how it
 
 ### From the user's mailbox
 
-If the person connects Gmail, IntroLee uses it to save drafts, send messages the person approved, and read **message headers** to detect replies and bounces. It does not read message bodies for tracking. Automatic replies are ignored. Threads older than a set window are no longer watched.
+If the person connects Gmail, Introlee uses it to save drafts, send messages the person approved, and read **message headers** to detect replies and bounces. It does not read message bodies for tracking. Automatic replies are ignored. Threads older than a set window are no longer watched.
 
 ### At sign-up
 
@@ -73,7 +73,7 @@ An email address carries a status: published on a company page, verified, accept
 
 ### Outreach
 
-Before drafting, IntroLee builds an evidence pack. Each fact has a source and a strength (generic, pointer, specific). The pack is marked ready, thin or needs context. A thin pack is shown as thin. The checker rejects drafts that:
+Before drafting, Introlee builds an evidence pack. Each fact has a source and a strength (generic, pointer, specific). The pack is marked ready, thin or needs context. A thin pack is shown as thin. The checker rejects drafts that:
 
 - state numbers or praise not supported by the evidence;
 - paste page text;

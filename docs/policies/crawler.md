@@ -1,16 +1,16 @@
-# IntroLeeSourcingBot
+# IntroleeSourcingBot
 
-IntroLeeSourcingBot is the web crawler run by `introlee-sourcing`, the public-data service behind IntroLee. It reads the public pages of company websites so that job seekers can learn about a company before they reach out. It identifies itself honestly, obeys `robots.txt`, rate-limits itself per host, and stops if you tell it to. This page is the page its User-Agent points to, and everything here is checked against the crawler's source.
+IntroleeSourcingBot is the web crawler run by `introlee-sourcing`, the public-data service behind Introlee. It reads the public pages of company websites so that job seekers can learn about a company before they reach out. It identifies itself honestly, obeys `robots.txt`, rate-limits itself per host, and stops if you tell it to. This page is the page its User-Agent points to, and everything here is checked against the crawler's source.
 
 ## How to recognise it
 
 Every request carries this header:
 
 ```
-User-Agent: IntroLeeSourcingBot/1.0 (+https://github.com/Introlee/introlee-sourcing#crawling-and-data-policy)
+User-Agent: IntroleeSourcingBot/1.0 (+https://github.com/Introlee/introlee-sourcing#crawling-and-data-policy)
 ```
 
-The product token is `IntroLeeSourcingBot`. The same constant is used for the HTTP header and for matching `robots.txt` groups, so the bot cannot claim one identity on the wire and another when it reads your rules. It lives in `introlee-sourcing/app/net/identity.py`. The link in the header leads to the "Crawling and data policy" section of the `introlee-sourcing` README, which summarises this page.
+The product token is `IntroleeSourcingBot`. The same constant is used for the HTTP header and for matching `robots.txt` groups, so the bot cannot claim one identity on the wire and another when it reads your rules. It lives in `introlee-sourcing/app/net/identity.py`. The link in the header leads to the "Crawling and data policy" section of the `introlee-sourcing` README, which summarises this page.
 
 The crawler sends `Accept-Encoding: gzip` and `Accept-Language: en-US,en;q=0.9`. It does not log in, submit forms or run your scripts.
 
@@ -27,7 +27,7 @@ The crawler follows RFC 9309 and reads `robots.txt` before it reads anything els
 | A page is disallowed | Skips it. If the homepage is disallowed, the run ends without fetching it |
 | A sitemap on the host is disallowed | Skips it |
 
-A rule written for `User-agent: IntroLeeSourcingBot` takes precedence over `User-agent: *`.
+A rule written for `User-agent: IntroleeSourcingBot` takes precedence over `User-agent: *`.
 
 ### Crawl-delay
 
@@ -63,7 +63,7 @@ For pages that only render in a browser, the crawler may ask a rendering service
 
 ### Network safety
 
-All website traffic goes through one fetcher (`app/net/fetcher.py`). Before connecting it resolves the host and refuses private, loopback, link-local, multicast, reserved and cloud-metadata addresses. Redirects are followed manually and each hop is revalidated, and responses are size-capped. This protects third parties from being reached through the crawler as much as it protects IntroLee.
+All website traffic goes through one fetcher (`app/net/fetcher.py`). Before connecting it resolves the host and refuses private, loopback, link-local, multicast, reserved and cloud-metadata addresses. Redirects are followed manually and each hop is revalidated, and responses are size-capped. This protects third parties from being reached through the crawler as much as it protects Introlee.
 
 ## What it collects
 
@@ -80,18 +80,18 @@ People records are kept for a limited time (90 days for observations, a provisio
 Add this to `https://your-site/robots.txt`. The bot checks it on every run:
 
 ```
-User-agent: IntroLeeSourcingBot
+User-agent: IntroleeSourcingBot
 Disallow: /
 ```
 
-Disallowing `*` also stops it. To slow it down instead, set `Crawl-delay` for `IntroLeeSourcingBot`. To allow most of your site but not a section, use a normal `Disallow: /private/` rule.
+Disallowing `*` also stops it. To slow it down instead, set `Crawl-delay` for `IntroleeSourcingBot`. To allow most of your site but not a section, use a normal `Disallow: /private/` rule.
 
 ## Removal requests and problems
 
-If a person's details appear in IntroLee and should not, or if the crawler misbehaves on your site, write to abdulmoiz3140@gmail.com or abdul.moiz@devweekends.com with the domain, the person's name if relevant, and what you saw in your logs (time and path help). Removal is recorded as a one-way keyed fingerprint so the person or domain is not collected again; nothing else about the request is kept.
+If a person's details appear in Introlee and should not, or if the crawler misbehaves on your site, write to abdulmoiz3140@gmail.com or abdul.moiz@devweekends.com with the domain, the person's name if relevant, and what you saw in your logs (time and path help). Removal is recorded as a one-way keyed fingerprint so the person or domain is not collected again; nothing else about the request is kept.
 
 If you believe the crawler can be made to reach something it should not (for example an internal address), report it privately instead, as described in [reporting](../security/reporting.md).
 
 ## Self-hosters
 
-If you run your own IntroLee, the User-Agent still names this project. Do not change the identity to hide the bot, and if you fork it, change the contact link in `identity.py` to a page you control so site owners can reach you and not us.
+If you run your own Introlee, the User-Agent still names this project. Do not change the identity to hide the bot, and if you fork it, change the contact link in `identity.py` to a page you control so site owners can reach you and not us.

@@ -1,6 +1,6 @@
 # Features
 
-A reference for what IntroLee does, feature by feature. Each section says what the feature is, where it lives in the UI, and which API area backs it. For the order in which a person meets these features, see [how it works](how-it-works.md).
+A reference for what Introlee does, feature by feature. Each section says what the feature is, where it lives in the UI, and which API area backs it. For the order in which a person meets these features, see [how it works](how-it-works.md).
 
 ## Contents
 
@@ -16,7 +16,7 @@ A reference for what IntroLee does, feature by feature. Each section says what t
 - [Gmail and other connectors](#gmail-and-other-connectors)
 - [Today, stages and notifications](#today-stages-and-notifications)
 - [Resume tailor](#resume-tailor)
-- [Ask IntroLee and Projects](#ask-inroad-and-projects)
+- [Ask Introlee and Projects](#ask-inroad-and-projects)
 - [Founder journey](#founder-journey)
 - [Explore journey](#explore-journey)
 - [Settings](#settings)
@@ -85,7 +85,7 @@ Web: rating controls on the match list and company page; `/settings`. API: `PUT`
 
 ## Company dossier and evidence
 
-The dossier is IntroLee's research on one company. It is produced by `introlee-sourcing` from the company's own pages and other public sources, then mapped and saved per user by `introlee-api`.
+The dossier is Introlee's research on one company. It is produced by `introlee-sourcing` from the company's own pages and other public sources, then mapped and saved per user by `introlee-api`.
 
 A dossier can include:
 
@@ -106,7 +106,7 @@ Web: `/research`, `/companies/[id]`. API: `/companies/*`, `/api/research/history
 
 - People are found from public sources at a researched company, or for a meet-people goal from a description.
 - Each person has a role category, a title, links, how they were found and, where relevant, a fit score and a reason.
-- For a company, IntroLee ranks who is worth contacting and gives a reason. A fallback pick is marked as such.
+- For a company, Introlee ranks who is worth contacting and gives a reason. A fallback pick is marked as such.
 - **Email status** ranks how far an address can be trusted: published, verified, accept-all, unverified, guessed, unknown, bounced. When two addresses exist for one person, the more trusted one wins.
 - A person can be marked with an outcome: bounced, wrong person or no reply.
 - People move through the stages found, contacted, replied and closed.
@@ -171,11 +171,11 @@ For one open role, the tailor reads the requirements and shows how the resume me
 
 Web: `/companies/[id]/tailor`. API: `/api/companies/{company_id}/tailor`.
 
-## Ask IntroLee and Projects
+## Ask Introlee and Projects
 
 Both run in `introlee-agents`. The person's token is checked in `introlee-api`, and the agent service receives a capability limited to that user.
 
-- **Ask IntroLee** is a chat panel. It has a fixed tool list. It can read the person's pipeline and research, and write messages. Anything that changes data is only proposed, and the person approves it on an approval card. It streams its steps live.
+- **Ask Introlee** is a chat panel. It has a fixed tool list. It can read the person's pipeline and research, and write messages. Anything that changes data is only proposed, and the person approves it on an approval card. It streams its steps live.
 - **Projects** are pieces of work the person asks for. An agent plans them as missions (for example find roles, find companies, judge fit, save matches), shows a preview, and runs after approval. A project can be paused and resumed.
 
 Agents include a role scout, company scout, fit judge, match saver, message writer, resume tailor, customer scout, market mapper, industry mapper, journey recommender and concierge.
@@ -184,13 +184,13 @@ Web: the Ask panel, `/projects`. API: `/api/ask/*`, `/api/projects/*`.
 
 ## Founder journey
 
-A founder adds a product and its website. IntroLee can read the site and prefill the details. The founder lists customer types and places to include or leave out. A search finds companies that could buy, ranks them, and finds people there. Competitors are shown on their own page. Messages use the founder's own writer, and the founder confirms what was sent.
+A founder adds a product and its website. Introlee can read the site and prefill the details. The founder lists customer types and places to include or leave out. A search finds companies that could buy, ranks them, and finds people there. Competitors are shown on their own page. Messages use the founder's own writer, and the founder confirms what was sent.
 
 Web: `/product`, `/product/new`, `/research`, `/companies`, `/companies/competitors`, `/companies/customers/[rank]`. API: `/api/goals/{goal_id}/founder/*`.
 
 ## Explore journey
 
-Each industry has one shared page, rebuilt daily from public data: the companies in it, the problems they work on, who to follow, what is moving (funding, hiring, launches) and a short primer with numbered sources. A person can type any industry, with an optional place. One IntroLee has opens at once. A new one is built for them and the page shows its progress. People and communities can be followed, and industries, problems, companies and people can be saved.
+Each industry has one shared page, rebuilt daily from public data: the companies in it, the problems they work on, who to follow, what is moving (funding, hiring, launches) and a short primer with numbered sources. A person can type any industry, with an optional place. One Introlee has opens at once. A new one is built for them and the page shows its progress. People and communities can be followed, and industries, problems, companies and people can be saved.
 
 Web: `/explore`, `/explore/[industry]` and its pages, `/saved`. API: `/api/explore/*`, `/api/saved`. See [Industry Explore](../architecture/industry-explore.md).
 
