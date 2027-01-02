@@ -1,6 +1,6 @@
 # ADR 0020: Product analytics go from the browser to PostHog
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
