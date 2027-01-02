@@ -230,6 +230,8 @@ See [Page standards](../../design/page-standards.md), [Design tokens](../../desi
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | Browser and server | Base URL of the API. No trailing slash. The API's `ALLOWED_ORIGIN` must include the origin this app runs on |
 | `JWT_SECRET` | Server only | Same signing secret as the API, used only to verify access tokens locally |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Browser | PostHog project key. Empty, the default, sends no analytics. Inlined at build time. See [ADR 0020](../../decisions/0020-product-analytics-from-the-browser.md) |
+| `NEXT_PUBLIC_POSTHOG_HOST` | Browser | PostHog address. Defaults to `https://us.i.posthog.com` |
 
 ## Running and testing
 

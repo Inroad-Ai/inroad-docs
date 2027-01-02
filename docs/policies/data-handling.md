@@ -84,6 +84,8 @@ To ask for removal, see the [crawler page](crawler.md#removal-requests-and-probl
 
 Settings has "Delete account" (`POST /api/auth/delete-account`). The person types their email and, when they have one, their password. `introlee-agents` is erased first; if it cannot be, nothing is deleted. The database then removes every row that belongs to the user. The opportunity sync removes their copy in `introlee-intelligence` on its next run. Shared public research stays. Access granted to Google is not revoked at Google; the person can remove it from their Google account.
 
+Product events already sent to PostHog are not deleted with the account. A person who wants them removed writes to a contact address below before deleting the account, because the account ID is what finds them. The steps are in [ADR 0020](../decisions/0020-product-analytics-from-the-browser.md).
+
 ### What is not implemented
 
 - There is no self-service "export my data" endpoint. Users who want a copy of their data should write to abdulmoiz3140@gmail.com or abdul.moiz@devweekends.com.
@@ -92,7 +94,7 @@ Settings has "Delete account" (`POST /api/auth/delete-account`). The person type
 
 ## Logs and analytics
 
-The API logs requests with a request ID and the authenticated user ID. Rate-limit and send-guard events are logged by limit name, not by address. Errors from providers are logged without echoing stored credentials. The web app includes no analytics or advertising code. The project's privacy page states that user information is not sold and is not used for advertising, and nothing in the code contradicts that: there is no integration that exports user data to a data buyer or ad network.
+The API logs requests with a request ID and the authenticated user ID. Rate-limit and send-guard events are logged by limit name, not by address. Errors from providers are logged without echoing stored credentials. The web app includes no advertising code. When configured, it sends ten named product events to PostHog, with the account ID or a random ID and no names, emails or text (see [ADR 0020](../decisions/0020-product-analytics-from-the-browser.md)). It also counts page views with Vercel Web Analytics, without the query or fragment of the address. The project's privacy page states that user information is not sold and is not used for advertising, and nothing in the code contradicts that: there is no integration that exports user data to a data buyer or ad network.
 
 ## Contact
 
