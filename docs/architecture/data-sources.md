@@ -1,6 +1,6 @@
 # Data sources
 
-This is the catalogue of public data sources that `inroad-sourcing` reads. Every entry is implemented in the sourcing code. Use it to see what the service touches, whether a source needs a key, and how its data is used.
+This is the catalogue of public data sources that `introlee-sourcing` reads. Every entry is implemented in the sourcing code. Use it to see what the service touches, whether a source needs a key, and how its data is used.
 
 Related documents: [sourcing](services/sourcing.md), [data model](data-model.md), [configuration](configuration.md).
 
@@ -108,7 +108,7 @@ Each is read once a day by its own cron job, produces one lead per employer, and
 | BetaList | directory | None | New startups | Leads |
 | Wikidata, through the QLever public endpoint | directory | None | CC0 data: companies founded recently with website and founder or CEO names | Leads with founders from a clean licence. Also the first companies of a new Explore industry, found by industry field |
 | GitHub search API | directory | Optional token (`GITHUB_TOKEN`) for rate limit headroom | Organisations found by repository search, kept when the repository names a homepage. Public profiles and repositories for the people-search pipeline | Leads, and developer finding in the people-search pipeline |
-| Overture Maps public places data | directory | None | Local places by city | Founder customer pipeline. Read with DuckDB and copied once per city |
+| Overture Maps public places data | directory | None | Local places by city | Founder customer pipeline. Read with DuckDB and copied once per city. On by default |
 
 ## Providers called by sourcing
 

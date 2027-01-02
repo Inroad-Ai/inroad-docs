@@ -13,9 +13,9 @@ the server, and the drift shows up as runtime errors in the browser.
 The web app reaches the backend only through a typed client generated from
 the API's own OpenAPI document.
 
-- FastAPI publishes `/openapi.json` for `inroad-api`.
+- FastAPI publishes `/openapi.json` for `introlee-api`.
 - `pnpm generate-api-client` runs `openapi-typescript` against that document
-  and writes `lib/api-client/schema.d.ts` (see `inroad-web/package.json`).
+  and writes `lib/api-client/schema.d.ts` (see `introlee-web/package.json`).
 - Runtime calls go through `openapi-fetch` with that schema, in
   `lib/api-client/client.ts`. The client is the only way the web reaches the
   backend, with the API base URL taken from one public environment variable.
@@ -24,7 +24,7 @@ the API's own OpenAPI document.
 - The generated schema file is committed, so a type error appears in the pull
   request that changed the route, not later.
 - The web never calls sourcing, intelligence, agents, or a provider directly
-  (ADR 0001). Only routes on `inroad-api` appear in the schema.
+  (ADR 0001). Only routes on `introlee-api` appear in the schema.
 - Response models on the server are explicit, so the generated types describe
   what is actually returned.
 

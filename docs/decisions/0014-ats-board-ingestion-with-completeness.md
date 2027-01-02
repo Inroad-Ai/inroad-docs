@@ -18,7 +18,7 @@ decides whether a scan may be trusted to prove absence.
 
 - **Adapters.** Greenhouse, Lever, Ashby, Workable, SmartRecruiters,
   Recruitee, Workday, and iCIMS each have an adapter in
-  `inroad-sourcing/app/ats/`, built on a shared template-method base. An
+  `introlee-sourcing/app/ats/`, built on a shared template-method base. An
   adapter says how to read its provider, which fixed hosts it may contact,
   and how to identify and normalize one entry.
 - **Detection.** A board is found when a company's own site links to a

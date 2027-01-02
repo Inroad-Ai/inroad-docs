@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-Inroad drafts personal messages to people a user wants to meet and can send
+Introlee drafts personal messages to people a user wants to meet and can send
 them through the user's own mailbox. Two risks follow. A draft can state
 something false or generic, and a send can be wrong, repeated, unwanted, or
 harmful to the user's sender reputation. The user must stay in control, and

@@ -1,14 +1,14 @@
 # Adding an agent tool
 
-This guide explains how to give `inroad-agents` a new capability. In this repo a "tool" can be one of three things, and a new capability usually touches more than one. A connector method fetches data from another Inroad service. A sub-agent is a catalogue entry the planner can put in a plan. A Concierge tool is a function the Ask Inroad chat model can call. This page shows the real files for each, the order to build them in, and how to test them. It is written against the code as it is today.
+This guide explains how to give `introlee-agents` a new capability. In this repo a "tool" can be one of three things, and a new capability usually touches more than one. A connector method fetches data from another Introlee service. A sub-agent is a catalogue entry the planner can put in a plan. A Concierge tool is a function the Ask Introlee chat model can call. This page shows the real files for each, the order to build them in, and how to test them. It is written against the code as it is today.
 
 ## How the pieces fit
 
 ```text
 planner or playbook ---> plan (missions over the fixed catalogue) ---> executor ---> sub-agent.run(ctx, brief, inputs)
                                                                                          |
-Ask Inroad chat model ---> Concierge tool (StructuredTool) ----------------------------> connector method ---> signed call
-                                                                                         to inroad-api, sourcing or intelligence
+Ask Introlee chat model ---> Concierge tool (StructuredTool) ----------------------------> connector method ---> signed call
+                                                                                         to introlee-api, sourcing or intelligence
 ```
 
 | Piece | Location | Who uses it |
@@ -16,7 +16,7 @@ Ask Inroad chat model ---> Concierge tool (StructuredTool) ---------------------
 | Connector client and methods | `app/connectors/<service>/client.py`, `tools.py` | Sub-agents and Concierge tools |
 | Sub-agent | `app/agents/<name>/agent.py`, registered in `app/catalog/registry.py` | The planner, playbooks and the executor |
 | Plan validator | `app/catalog/plan.py` | The one gate every model-written plan passes |
-| Concierge tools | `build_tools` in `app/agents/concierge/tools.py` | The Ask Inroad chat model |
+| Concierge tools | `build_tools` in `app/agents/concierge/tools.py` | The Ask Introlee chat model |
 | Prompts | `app/prompts/*.md`, loaded by `app/prompts/loader.py` | Agents that call a model |
 
 Design rules that apply to every tool (from the repo's `CLAUDE.md`):
@@ -121,7 +121,7 @@ The read-only pattern is `search_companies`:
 
 ```python
 async def search_companies(query: str, country: str | None = None, hiring_only: bool = False) -> str:
-    """Search Inroad's company data by name, industry, product or description. ..."""
+    """Search Introlee's company data by name, industry, product or description. ..."""
     async with d.emitter.tool("search_companies", "Searching our company data", query) as progress:
         found, widened = await _widening(lambda f: d.tools.sourcing.search_companies(q=query, **f, limit=10), filters)
         progress.done(f"Found {len(found)} companies", sources=len(found))

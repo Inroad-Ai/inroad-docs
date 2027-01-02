@@ -1,6 +1,6 @@
 # Outreach engine
 
-The outreach engine writes, schedules and sends messages to people at companies a user cares about. It works from sourced evidence, writes each message in code-checked form, and sends only through the user's own Gmail account. By default nothing is sent until the person approves it. The code lives in `inroad-api`.
+The outreach engine writes, schedules and sends messages to people at companies a user cares about. It works from sourced evidence, writes each message in code-checked form, and sends only through the user's own Gmail account. By default nothing is sent until the person approves it. The code lives in `introlee-api`.
 
 ## Principles
 
@@ -28,7 +28,7 @@ flowchart TB
     governor --> draft
 ```
 
-The Outreach Writer agent (`inroad-agents`) writes through the API's brief and submit routes. The checker is the gate, so an agent cannot save a message that fails it. See [Agents write the messages](#agents-write-the-messages).
+The Outreach Writer agent (`introlee-agents`) writes through the API's brief and submit routes. The checker is the gate, so an agent cannot save a message that fails it. See [Agents write the messages](#agents-write-the-messages).
 
 ## Packages
 
@@ -82,7 +82,7 @@ A failed check is sent back to the model with the reason, a limited number of ti
 
 ## Agents write the messages
 
-Messages are written by the Outreach Writer agent in `inroad-agents`
+Messages are written by the Outreach Writer agent in `introlee-agents`
 (`app/agents/outreach_writer/`), for every journey and every way in: Ask, plans,
 projects, the daily review, the app's Write button and the nightly routine. The api
 supplies the evidence, the checker, the follow-up governor and the sending rules, as

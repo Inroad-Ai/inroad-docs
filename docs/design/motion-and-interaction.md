@@ -1,6 +1,6 @@
 # Motion and interaction
 
-This page sets the rules for animation, reduced motion, keyboard use and focus in the Inroad web app. Motion is restrained. It shows that something changed state or arrived, and nothing more. The values here come from `styles/tokens.css`, `tailwind.config.ts`, `app/globals.css` and `lib/landing-motion.ts` in `inroad-web`.
+This page sets the rules for animation, reduced motion, keyboard use and focus in the Introlee web app. Motion is restrained. It shows that something changed state or arrived, and nothing more. The values here come from `styles/tokens.css`, `tailwind.config.ts`, `app/globals.css` and `lib/landing-motion.ts` in `introlee-web`.
 
 ## Principles
 

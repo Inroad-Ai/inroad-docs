@@ -1,6 +1,6 @@
 # Data handling
 
-This page explains what personal data Inroad stores, which service holds it, what is sent to other services and third parties, and how long it is kept. It describes what the code does, and it says plainly where the code does not do something (for example, there is no self-service data export yet). Inroad makes no compliance certification claims.
+This page explains what personal data Introlee stores, which service holds it, what is sent to other services and third parties, and how long it is kept. It describes what the code does, and it says plainly where the code does not do something (for example, there is no self-service data export yet). Introlee makes no compliance certification claims.
 
 ## Principles
 
@@ -9,7 +9,7 @@ This page explains what personal data Inroad stores, which service holds it, wha
 3. **Uploads are processed in memory.** A resume file is parsed and discarded; the parsed fields are kept, not the file.
 4. **Everything a user owns is filtered by user.** Every query against a user-data table filters by the signed-in user. The application is the only enforcement point, as there is no database row-level security, so this is treated as the highest-severity class of bug.
 
-## What `inroad-api` stores about a user
+## What `introlee-api` stores about a user
 
 | Data | Where | Notes |
 | --- | --- | --- |
@@ -32,13 +32,13 @@ A user can connect their own Gmail account and their own enrichment and language
 
 Disconnecting a provider deletes the stored credential.
 
-## What leaves `inroad-api`
+## What leaves `introlee-api`
 
 | Destination | What is sent | What is not |
 | --- | --- | --- |
-| `inroad-sourcing` (company discovery) | A structured, minimised request: target roles, a few generic skill terms, a city-level location and a remote flag | Resume text, work history, summary, name, anything identifying |
-| `inroad-sourcing` (company research) | A company domain or name | Any user identifier, profile, saved company list or enrichment result |
-| `inroad-intelligence` | For opted-in users only: target roles, skills, location, work preference, saved company domains, a computed years-of-experience number and excluded countries | The work history itself, the resume, the name, the email address. When a user opts out or is deleted, the copy is deleted from intelligence |
+| `introlee-sourcing` (company discovery) | A structured, minimised request: target roles, a few generic skill terms, a city-level location and a remote flag | Resume text, work history, summary, name, anything identifying |
+| `introlee-sourcing` (company research) | A company domain or name | Any user identifier, profile, saved company list or enrichment result |
+| `introlee-intelligence` | For opted-in users only: target roles, skills, location, work preference, saved company domains, a computed years-of-experience number and excluded countries | The work history itself, the resume, the name, the email address. When a user opts out or is deleted, the copy is deleted from intelligence |
 | Language-model providers | The text a feature needs to do its job (for example the resume text when parsing a resume, or company facts when drafting) | Passwords, tokens, other users' data |
 | Gmail | The message the user approved, to the recipient the user chose | Nothing is sent without a connected Gmail and an approved or rule-approved draft |
 | Enrichment providers | A person's name and company domain, when the user asks to find a contact, using the user's own key | Anything else |
@@ -52,9 +52,9 @@ Resume parsing always runs on the platform's model key and not on a user's own k
 
 When a user verifies an email address, an optional lookup can pre-fill the profile from public facts: Gravatar is queried by a hash of the address, and GitHub is queried for a public email match. Anything found is held as an unconfirmed draft that is deleted after a short time (a configurable window of hours) if the user does not confirm it, and a periodic job removes expired drafts. The lookup can be turned off in configuration. A link a user pastes during onboarding is read through GitHub's API or as a personal-site description. LinkedIn pages are not fetched for this.
 
-## What `inroad-sourcing` stores
+## What `introlee-sourcing` stores
 
-`inroad-sourcing` holds public information about companies, with the page each fact came from. It receives no user data (this is a documented boundary, see [security overview](../security/overview.md)).
+`introlee-sourcing` holds public information about companies, with the page each fact came from. It receives no user data (this is a documented boundary, see [security overview](../security/overview.md)).
 
 When people collection is enabled, it records people a company's own site publishes: a name and job title, and the page they appeared on. It does not guess email addresses, fetch profile pages on other sites, or use LinkedIn, search engines or enrichment vendors for this.
 
@@ -85,7 +85,9 @@ To ask for removal, see the [crawler page](crawler.md#removal-requests-and-probl
 
 ### Deleting an account
 
-Settings has "Delete account" (`POST /api/auth/delete-account`). The person types their email and, when they have one, their password. `inroad-agents` is erased first; if it cannot be, nothing is deleted. The database then removes every row that belongs to the user. The opportunity sync removes their copy in `inroad-intelligence` on its next run. Shared public research stays. Access granted to Google is not revoked at Google; the person can remove it from their Google account.
+Settings has "Delete account" (`POST /api/auth/delete-account`). The person types their email and, when they have one, their password. `introlee-agents` is erased first; if it cannot be, nothing is deleted. The database then removes every row that belongs to the user. The opportunity sync removes their copy in `introlee-intelligence` on its next run. Shared public research stays. Access granted to Google is not revoked at Google; the person can remove it from their Google account.
+
+Product events already sent to PostHog are not deleted with the account. A person who wants them removed writes to a contact address below before deleting the account, because the account ID is what finds them. The steps are in [ADR 0020](../decisions/0020-product-analytics-from-the-browser.md).
 
 ### What is not implemented
 
@@ -95,7 +97,7 @@ Settings has "Delete account" (`POST /api/auth/delete-account`). The person type
 
 ## Logs and analytics
 
-The API logs requests with a request ID and the authenticated user ID. Rate-limit and send-guard events are logged by limit name, not by address. Errors from providers are logged without echoing stored credentials. The web app includes no analytics or advertising code. The project's privacy page states that user information is not sold and is not used for advertising, and nothing in the code contradicts that: there is no integration that exports user data to a data buyer or ad network.
+The API logs requests with a request ID and the authenticated user ID. Rate-limit and send-guard events are logged by limit name, not by address. Errors from providers are logged without echoing stored credentials. The web app includes no advertising code. When configured, it sends ten named product events to PostHog, with the account ID or a random ID and no names, emails or text (see [ADR 0020](../decisions/0020-product-analytics-from-the-browser.md)). It also counts page views with Vercel Web Analytics, without the query or fragment of the address. The project's privacy page states that user information is not sold and is not used for advertising, and nothing in the code contradicts that: there is no integration that exports user data to a data buyer or ad network.
 
 ## Contact
 

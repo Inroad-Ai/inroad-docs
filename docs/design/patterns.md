@@ -1,6 +1,6 @@
 # Patterns
 
-This page describes the page-level patterns used in the Inroad web app: the shell, lists, cards, forms, dialogs, notices, empty and loading states, long research runs, and data-heavy views such as the company dossier. Each pattern names the components that implement it. Reuse these before inventing a new layout.
+This page describes the page-level patterns used in the Introlee web app: the shell, lists, cards, forms, dialogs, notices, empty and loading states, long research runs, and data-heavy views such as the company dossier. Each pattern names the components that implement it. Reuse these before inventing a new layout. The layouts shared by every pipeline are in [Page standards](page-standards.md).
 
 ## App shell
 
@@ -39,6 +39,7 @@ Other route groups have their own frames: marketing (`PublicLayout`, landing sec
 
 - Primary navigation is the side rail. Its items depend on the active goal type.
 - Switching between a few views of the same page uses `Tabs`. `underline` is the quiet style for page-level views. `segmented` is for compact switches inside a section.
+- Put `ListTools` above a list that can grow long. Keep the box on screen while something is typed in it, even if the list has become short, or the person cannot clear the search.
 - Use `Pagination` for long lists. It says "Showing 11 to 20 of 34" and renders nothing when one page is enough.
 - Menus use `Menu`. Use it for actions, not for choosing a form value. For form values use `Select`.
 
@@ -151,7 +152,8 @@ Distinguish the reasons for emptiness. "We did not look", "we looked and found n
 | First load of a known layout | Skeleton that matches the final layout. `CompanyReportSkeleton`, `TodaySkeleton`, `IntegrationsSkeleton`. Skeleton blocks are `aria-hidden`; the container sets `aria-busy`. |
 | Action in a button | `Button loading`. |
 | Inline wait | `Spinner`, announced as "Working". |
-| A step list for a background job | `LiveSteps` or `ResearchSteps`. |
+| A background job with steps | `PipelineLoader`: `list` where the results will be, `strip` above results that are already there, `inline` for one line. `LiveSteps` wraps it for steps read from the API. Pass `working` when the page knows the job is still going, because between two steps every listed step is done. A failed step stays open with its reason. |
+| A step list for one company's research | `ResearchSteps`. |
 | Measured progress | `ProgressBar` with a `label`. |
 | Upload or parse with no real percentage | `FileUpload` cycles honest phrases and shows an indeterminate bar. It does not fake a percentage. |
 
@@ -202,7 +204,7 @@ The company report (`components/composed/dashboard/company-report/`) is the dens
 
 Each fact should say where it came from.
 
-- `Provenance` gives a dot and a label: Verified, Public source, Possible signal, Inferred by Inroad, You told us, Connected account, Unknown. Both parts always appear.
+- `Provenance` gives a dot and a label: Verified, Public source, Possible signal, Inferred by Introlee, You told us, Connected account, Unknown. Both parts always appear.
 - Facts link to their source with `ExternalLink` or `TextLink external`, which opens a new tab.
 - Inferred data is visually separate from sourced data (violet against teal), and its wording says it is inferred.
 - If you show confidence, show it as a word, not a bare score.
@@ -226,7 +228,7 @@ Each fact should say where it came from.
 - Touch targets: below 640px, and on any touch screen, every `Button` size, `Tabs`, `Menu` trigger and row, `IconButton`, `Input` and `Select` is at least 44px tall. The smaller sizes are for a mouse. The primitives do this with the `touch` variant, so do not add `max-sm:h-11` at the call site. Use `touch:` for a control that is not a primitive.
 - Text fields: 16px text at the same sizes (`touch:text-base`), because iOS zooms the page into any field with smaller text.
 - `Tabs` stay on one line that scrolls sideways below 640px, and the chosen tab scrolls into view. Pass `phoneColumns` for a few tabs that should all be seen at once, in two or three equal columns.
-- Filters: up to one search box and one Filter button in the page. The rest go in a sheet (`MeetFilterSheet`), or a drawer when there are many (`ShowOnly`), with the number of filters that are on shown on the button.
+- Filters: one search box and one Filters button in the page, with the number of filters that are on shown on the button. Use `ListTools` with `panel`, which puts the filters in a side panel. See [Page standards](page-standards.md).
 - A board shows one stage at a time, picked from tabs that carry the counts (`BoardColumns` in Meet people). The Deals board in Find customers scrolls sideways instead, and can be read as a list.
 - A bar held at the bottom sits above the tab bar: `bottom-tabbar`, or `bottom-over-tabbar` in Find customers when it would touch the raised Talk button. A bar at the very edge of the screen leaves room for the phone's home bar (`pb-safe`).
 - A wide table scrolls inside its own container, or switches to cards. The page itself must not scroll sideways.

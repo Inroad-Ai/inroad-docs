@@ -1,6 +1,6 @@
-# inroad-api
+# introlee-api
 
-`inroad-api` is the FastAPI backend and its arq worker. It owns every user's data, authenticates users, runs matching and outreach, and is the only service the web app calls. It delegates public company data to sourcing, opportunity alerts to intelligence, and planning and chat to agents, and it signs every one of those calls with a service token.
+`introlee-api` is the FastAPI backend and its arq worker. It owns every user's data, authenticates users, runs matching and outreach, and is the only service the web app calls. It delegates public company data to sourcing, opportunity alerts to intelligence, and planning and chat to agents, and it signs every one of those calls with a service token.
 
 ## Responsibilities
 
@@ -9,7 +9,7 @@
 - Goals (one per journey) and the pipeline runs that work on them.
 - Saved companies, people, notes, ratings and the daily "today" queue.
 - Outreach: evidence, drafting, scheduling, sending through the user's Gmail, reply tracking. See [../outreach.md](../outreach.md).
-- Connections: Gmail and Apollo over OAuth, and API keys for Hunter, Prospeo, OpenAI, Groq, ModelScope and Gemini, encrypted at rest.
+- Connections: Gmail and Apollo over OAuth, and API keys for Hunter, Prospeo, OpenAI, Groq, ModelScope, Gemini, Grok (xAI) and Claude, encrypted at rest.
 - The internal tool surface that agents calls (`/internal/v1`).
 
 It does not crawl the web. Reading the outside world is sourcing's job: [sourcing.md](sourcing.md).
@@ -72,7 +72,7 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 | Profile and resume | `/api/profile`, `/api/resume`, `/api/career-arc` | Profile read and write, resume parse, career-arc parse run and document |
 | Goals | `/api/goals` | Create, list, order, update, pause, resume, finish, delete, start a run, read the latest or a specific run |
 | Companies | `/api/companies` | List, overview, insights, recently funded, detail, stage, primary contact, ratings, research stream and status, contact search |
-| Matching | `/api/companies/match`, `/api/goals/{id}/job-seeker/match` | Start a match run, list runs, latest, by id |
+| Matching | `/api/companies/match`, `/api/goals/{id}/job-seeker/match` | Start a match run, list runs, latest, by id, stop (`POST /{run_id}/stop`, keeps the jobs found) |
 | People | `/api/people` | List, detail, stage, outcomes, enrichment (`/{id}/enrich`, `/{id}/outcome`) |
 | Outreach | `/api/people/{id}/outreach`, `/api/outreach` | Drafts, draft runs, save edits, Gmail draft, send, schedule, cancel schedule, batch approve, auto-send log, evidence pack, sender domain check |
 | Today, review, messages, notifications | `/api/today`, `/api/review`, `/api/messages`, `/api/notifications` | Daily queue and its actions, items waiting for review, message threads, opportunity notifications |
@@ -81,10 +81,14 @@ All routes require a user access token unless noted. Prefixes are shown as mount
 | Founder and explore | `/api/goals/{id}/founder/...`, `/api/founder-brief`, `/api/industries`, `/api/discover` | Founder products and customer runs, briefs, industry maps, discover queries |
 | Explore and saved | `/api/explore`, `/api/saved` | Industry pages, asking for an industry, search history, the news feed, saved and followed items. See [Industry Explore](../industry-explore.md) |
 | Journey-specific | `/api/goals/{id}/meet-people/...` | Meet-people search runs and people |
-| Agents relay | `/api/ask`, `/api/projects`, `/api/tailor`, `/api/journey-recommendation` | Thin relays to inroad-agents. The user's token is checked here, then the call is forwarded with a service token. |
-| Internal | `/internal/v1` | Tools for inroad-agents. Hidden from the OpenAPI schema. Service token and user capability required. |
+| Agents relay | `/api/ask`, `/api/projects`, `/api/tailor`, `/api/journey-recommendation` | Thin relays to introlee-agents. The user's token is checked here, then the call is forwarded with a service token. |
+| Internal | `/internal/v1` | Tools for introlee-agents. Hidden from the OpenAPI schema. Service token and user capability required. |
 
 A founder can say a company is not a fit (`PUT /api/goals/{id}/founder/products/{product_id}/not-a-fit`, with a reason) and put it back (`DELETE` with `?name=`). The list is kept on the product. The company leaves the results, later searches are told to leave it out, emails waiting to go to it are cancelled, and automatic sending skips it. The reason can also leave out its whole kind, such as agencies.
+
+`GET /api/goals/{id}/work/history` lists every run of a goal that ended in the last 1 to 90 days, in pages, with totals by day and kind. The filters narrow the list and never the totals. Days are the caller's own, through `utc_offset` in minutes. It looks at the newest 500 runs of the period at most, and one offset covers the whole period, so a run close to midnight before a clock change can fall on the neighbouring day. A person belongs to the newest search that found them, so an older search keeps its number but can name fewer people than it found.
+
+A Meet people search scores its best 25 people in up to three model calls side by side, at most nine people each. The people a finished call keeps show as checked while the others wait. Two rules need everybody, so they are applied again after each call: a reason to meet given to three or more people is removed, and someone left without a reason is capped at 79. Who stays is decided once all calls are in. A call that fails leaves only its own people to be scored from their titles, and the run says so in a note.
 
 The interactive schema is served at `/docs` and `/openapi.json`. The web app's typed client is generated from it.
 
@@ -121,9 +125,9 @@ Every goal run is a row in `pipeline_runs` with a status. A shared job wrapper c
 
 | Integration | Used for | Notes |
 |---|---|---|
-| inroad-sourcing | Research, discovery, people and signal runs | `SourcingClient` signs each call, retries rate-limit and server errors with backoff, never follows redirects, and never logs tokens |
-| inroad-intelligence | Opt-in profile snapshots, ratings, opportunity matches | Sync is a no-op when unconfigured |
-| inroad-agents | Hand-off of runs, Ask Inroad relay | Off by default. Disabled means fixed pipelines run and Ask answers 503 |
+| introlee-sourcing | Research, discovery, people and signal runs | `SourcingClient` signs each call, retries rate-limit and server errors with backoff, never follows redirects, and never logs tokens |
+| introlee-intelligence | Opt-in profile snapshots, ratings, opportunity matches | Sync is a no-op when unconfigured |
+| introlee-agents | Hand-off of runs, Ask Introlee relay | Off by default. Disabled means fixed pipelines run and Ask answers 503 |
 | Gmail | Create drafts, send, and read message headers for reply and bounce detection | The user's own account over OAuth. Scopes are compose and metadata, never message bodies |
 | Apollo, Hunter, Prospeo | Contact lookup and email checks | The user's own credentials. Lookups are capped per user per month |
 | LLM providers | Resume parsing, outreach drafts, legacy research paths | See [LLM providers](../llm-providers.md) |
@@ -152,7 +156,7 @@ Settings are read from environment variables by two modules: `core/settings.py` 
 | Request limits | `INROAD_RATE_LIMIT_ENABLED`, `INROAD_TRUSTED_PROXY_HOPS`, `INROAD_ENRICHMENT_MONTHLY_CAP` |
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GMAIL_REDIRECT_URI`, `GMAIL_SENDER_EMAIL`, `GMAIL_REFRESH_TOKEN` |
 | Apollo | `APOLLO_CLIENT_ID`, `APOLLO_CLIENT_SECRET`, `APOLLO_REDIRECT_URI`, `APOLLO_BASE_URL` |
-| LLM | `LLM_PROVIDER`, `RESUME_PARSE_LLM_PROVIDER`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLAUDE_API_KEY`, `CLAUDE_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL`, `MODELSCOPE_MODEL`, `MODELSCOPE_DISABLE_THINKING` |
+| LLM | `LLM_PROVIDER`, `RESUME_PARSE_LLM_PROVIDER`, `LLM_MAX_OUTPUT_TOKENS`, `LLM_TIMEOUT_SECONDS`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLAUDE_API_KEY`, `CLAUDE_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `XAI_API_KEY`, `XAI_MODEL`, `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL`, `MODELSCOPE_MODEL`, `MODELSCOPE_DISABLE_THINKING` |
 | Legacy research | `OLOSTEP_API_KEY`, `OLOSTEP_BASE_URL`, `OLOSTEP_TIMEOUT_SECONDS`, `CAREERS_ROLES_TIMEOUT_SECONDS`, `SERVICE_TIMEOUT`, `TOTAL_TIMEOUT`, `CONNECT_TIMEOUT`, `USER_AGENT`, `MAX_NEWS_ITEMS`, `MAX_HOMEPAGE_BYTES`, `CACHE_TTL_SECONDS`, `HISTORY_LIMIT` |
 
 ## Running and testing

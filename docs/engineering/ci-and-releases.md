@@ -6,13 +6,13 @@ Every pull request and every push to an integration branch runs GitHub Actions. 
 
 | Repo | `ci.yml` jobs | `malware-scan.yml` | `dependabot.yml` |
 | --- | --- | --- | --- |
-| `inroad-api` | `branch-flow`, `malware-scan`, `gitleaks`, `backend` | yes | uv and GitHub Actions, weekly, target `staging` |
-| `inroad-web` | `branch-flow`, `malware-scan`, `gitleaks`, `frontend` | yes | npm and GitHub Actions, weekly |
-| `inroad-agents` | `branch-flow`, `malware-scan`, `gitleaks`, `agents` | yes | uv and GitHub Actions, weekly, target `staging` |
-| `inroad-sourcing` | `malware-scan`, `gitleaks`, `sourcing` | yes | uv and GitHub Actions, weekly, target `main` |
-| `inroad-intelligence` | `gitleaks`, `intelligence` | yes | uv and GitHub Actions, weekly, target `main` |
-| `inroad-docs` | none (separate `secrets-scan.yml`) | yes | GitHub Actions, weekly, target `main` |
-| `inroad-admin` | none (separate `secrets-scan.yml`) | none | GitHub Actions, weekly, target `main` |
+| `introlee-api` | `branch-flow`, `malware-scan`, `gitleaks`, `backend` | yes | uv and GitHub Actions, weekly, target `staging` |
+| `introlee-web` | `branch-flow`, `malware-scan`, `gitleaks`, `frontend` | yes | npm and GitHub Actions, weekly |
+| `introlee-agents` | `branch-flow`, `malware-scan`, `gitleaks`, `agents` | yes | uv and GitHub Actions, weekly, target `staging` |
+| `introlee-sourcing` | `malware-scan`, `gitleaks`, `sourcing` | yes | uv and GitHub Actions, weekly, target `main` |
+| `introlee-intelligence` | `gitleaks`, `intelligence` | yes | uv and GitHub Actions, weekly, target `main` |
+| `introlee-docs` | none (separate `secrets-scan.yml`) | yes | GitHub Actions, weekly, target `main` |
+| `introlee-admin` | none (separate `secrets-scan.yml`) | none | GitHub Actions, weekly, target `main` |
 
 Triggers:
 
@@ -23,17 +23,17 @@ Triggers:
 
 ### Branch flow
 
-In `inroad-api`, `inroad-web` and `inroad-agents`, a `branch-flow` job fails any pull request into `main` whose head branch is not `staging`. The message tells you to retarget the pull request to `staging`.
+In `introlee-api`, `introlee-web` and `introlee-agents`, a `branch-flow` job fails any pull request into `main` whose head branch is not `staging`. The message tells you to retarget the pull request to `staging`.
 
 ### Lint, format, types and tests
 
 | Repo | What runs |
 | --- | --- |
-| `inroad-api` | `ruff check .`, `ruff format --check .`, `pytest` against Postgres 15 and Redis 7 |
-| `inroad-sourcing` | The same, plus `mypy app` |
-| `inroad-intelligence` | `ruff check .`, `ruff format --check .`, `mypy app tests scripts`, `pytest` against Postgres 15 |
-| `inroad-agents` | `ruff check .`, `ruff format --check .`, `mypy app tests`, `pytest` against Postgres 15 and Redis 7 |
-| `inroad-web` | `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build` on Node 22 |
+| `introlee-api` | `ruff check .`, `ruff format --check .`, `pytest` against Postgres 15 and Redis 7 |
+| `introlee-sourcing` | The same, plus `mypy app` |
+| `introlee-intelligence` | `ruff check .`, `ruff format --check .`, `mypy app tests scripts`, `pytest` against Postgres 15 |
+| `introlee-agents` | `ruff check .`, `ruff format --check .`, `mypy app tests`, `pytest` against Postgres 15 and Redis 7 |
+| `introlee-web` | `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm build` on Node 22 |
 
 Python jobs run on Python 3.12 and install with `uv sync --frozen`, so a stale `uv.lock` fails the job. The web job installs with `pnpm install --frozen-lockfile`. Test jobs use throwaway credentials (`inroad` user and password for the service containers) and, for the API, a test `JWT_SECRET` and `FERNET_KEY` that protect nothing. See [Testing](testing.md) for what the suites cover.
 
@@ -44,7 +44,7 @@ Reproduce a job locally by running the same commands from the repo root.
 The `gitleaks` job checks out full history (`fetch-depth: 0`) and runs a pinned gitleaks container over the whole repository with redaction on. It fails the pull request if it finds a committed secret.
 
 - Never commit `.env` files, keys, tokens or passwords.
-- `inroad-api` and `inroad-sourcing` carry a `.gitleaksignore` of fingerprints for known-fake test values (fixture secrets and the CI test key). The file's header says: if gitleaks flags a real secret, fix the leak, do not add it here.
+- `introlee-api` and `introlee-sourcing` carry a `.gitleaksignore` of fingerprints for known-fake test values (fixture secrets and the CI test key). The file's header says: if gitleaks flags a real secret, fix the leak, do not add it here.
 - If you committed a real secret, treat it as exposed. Rotate it, then remove it from history with a maintainer's help. Deleting it in a later commit is not enough.
 
 ### Malware scan
@@ -61,15 +61,15 @@ Install the hooks once per clone so you find problems before CI does:
 
 | Repo | How |
 | --- | --- |
-| `inroad-api` | `pre-commit install` (installs the pre-commit, commit-msg and pre-push hooks from `.pre-commit-config.yaml`) |
-| `inroad-web` | `pnpm install` runs the `prepare` script, which installs Husky hooks |
-| `inroad-docs`, `inroad-sourcing`, `inroad-intelligence` | `bash scripts/install-malware-hooks.sh` |
+| `introlee-api` | `pre-commit install` (installs the pre-commit, commit-msg and pre-push hooks from `.pre-commit-config.yaml`) |
+| `introlee-web` | `pnpm install` runs the `prepare` script, which installs Husky hooks |
+| `introlee-docs`, `introlee-sourcing`, `introlee-intelligence` | `bash scripts/install-malware-hooks.sh` |
 
 Hooks are local conveniences. CI is the check that must pass, because a hook only protects a clone that installed it. Never use `--no-verify`.
 
 ## Dependency updates
 
-Dependabot opens weekly pull requests in `inroad-api`, `inroad-web` and `inroad-agents`.
+Dependabot opens weekly pull requests in `introlee-api`, `introlee-web` and `introlee-agents`.
 
 - Routine minor and patch updates are grouped into one pull request per ecosystem.
 - Security updates are never grouped, so each stays its own pull request.
@@ -84,10 +84,10 @@ Two models are in use today.
 
 | Model | Repos | Integration branch | Production branch |
 | --- | --- | --- | --- |
-| Staging then main | `inroad-api`, `inroad-web` | `staging` (default) | `main` |
-| Main only | `inroad-sourcing`, `inroad-intelligence`, `inroad-docs`, `inroad-admin` | `main` (default) | `main` |
+| Staging then main | `introlee-api`, `introlee-web` | `staging` (default) | `main` |
+| Main only | `introlee-sourcing`, `introlee-intelligence`, `introlee-docs`, `introlee-admin` | `main` (default) | `main` |
 
-`inroad-agents` has a `staging` branch and a CI `branch-flow` check like the API, but its contributing guide tells you to branch from and target `main`. Ask a maintainer which branch to target before you open a pull request there.
+`introlee-agents` has a `staging` branch and a CI `branch-flow` check like the API, but its contributing guide tells you to branch from and target `main`. Ask a maintainer which branch to target before you open a pull request there.
 
 Rules that hold everywhere:
 
@@ -104,7 +104,7 @@ In the staging-then-main repos, `main` is production and only receives a release
 - The Python and web manifests carry a version (`1.0.0` in the API and web, `0.1.0` in sourcing, intelligence and agents). These numbers are placeholders. They are not bumped per release.
 - The repositories do not use git tags or changelog files.
 - A release is identified by the commit on `main` (or the merge commit of a release pull request) and by the container image built from it.
-- The shared contract that must stay in step across repos is the dossier fixture, `tests/contract/research_dossier_v2.json`, present in both `inroad-api` and `inroad-sourcing`. Change both copies together.
+- The shared contract that must stay in step across repos is the dossier fixture, `tests/contract/research_dossier_v2.json`, present in both `introlee-api` and `introlee-sourcing`. Change both copies together.
 
 If you need to mark a release, ask a maintainer. Do not invent a tagging scheme in a pull request.
 
@@ -123,7 +123,7 @@ Deployment is performed by maintainers and is not defined in these repositories.
 A typical release, written generally:
 
 1. Merge pull requests into the integration branch. CI runs on each push.
-2. For `inroad-api` and `inroad-web`, a maintainer opens a release pull request from `staging` into `main`, waits for CI and merges it.
+2. For `introlee-api` and `introlee-web`, a maintainer opens a release pull request from `staging` into `main`, waits for CI and merges it.
 3. The new `main` (or integration) commit is built into an image or a web build by the maintainers' platform.
 4. Migrations run, then the API and worker processes restart on the new image. Sourcing, intelligence and agents follow the same steps.
 5. Maintainers check `/health` and the logs.
