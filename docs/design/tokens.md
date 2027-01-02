@@ -1,6 +1,6 @@
 # Design tokens
 
-This is the reference for every design token in Inroad. The source of truth is `inroad-web/styles/tokens.css`. Tailwind class names come from `inroad-web/tailwind.config.ts`. If this page and those files disagree, the files are right and this page needs a fix.
+This is the reference for every design token in Introlee. The source of truth is `introlee-web/styles/tokens.css`. Tailwind class names come from `introlee-web/tailwind.config.ts`. If this page and those files disagree, the files are right and this page needs a fix.
 
 Values are shown as hex for readability. In the CSS they are stored as `R G B` triplets (for example `28 26 23`) so Tailwind opacity modifiers work. Reference them from raw CSS as `rgb(var(--color-ink))`, and from components as classes such as `text-ink` or `bg-ink/5`.
 
@@ -66,7 +66,7 @@ Every accent has a base and a `-subtle` tint for backgrounds.
 | `--color-warning-subtle` | `#F4EAD6` | `#342A16` | Warning background. |
 | `--color-blue` | `#2F5597` | `#8CAAE6` | You told us, connected account. |
 | `--color-blue-subtle` | `#E5EBF5` | `#1C2438` | Blue background. |
-| `--color-violet` | `#5B4796` | `#B4A0EB` | Inferred by Inroad. |
+| `--color-violet` | `#5B4796` | `#B4A0EB` | Inferred by Introlee. |
 | `--color-violet-subtle` | `#ECE8F5` | `#28223C` | Violet background. |
 
 ### Semantic aliases
@@ -85,7 +85,7 @@ When choosing between accents, use the meaning, not the look.
 | From a public web page | teal (`Provenance` kind `public`) |
 | Verified | success (`verified`) |
 | A weak or possible signal | amber (`signal`) |
-| Derived by Inroad | violet (`inferred`) |
+| Derived by Introlee | violet (`inferred`) |
 | Entered by the user or from their account | blue (`told`, `connected`) |
 | Unknown origin | faint ink (`unknown`) |
 | A failure | rose |
@@ -147,6 +147,10 @@ Each size has a `-size` and a `-line-height` variable. The Tailwind class sets b
 | Token | Value | Class | Use |
 | --- | --- | --- | --- |
 | `--space-page` | clamp(1.25rem, 3vw, 2.5rem) | `p-page` and variants | Page side gutter. |
+| `--space-gutter` | 1.25rem | `-mx-gutter` and variants | Dashboard side margin below 1024px. 1rem in Find customers below 768px. |
+| `--space-safe` | env(safe-area-inset-bottom, 0px) | `pb-safe` and variants | Room for a phone's home bar. |
+| `--size-tabbar` | calc(4rem + var(--space-safe)) | `bottom-tabbar`, `h-tabbar` | Bottom tab bar on a phone. |
+| `--size-over-tabbar` | calc(var(--size-tabbar) + 2rem) | `bottom-over-tabbar` | Clear of the raised button on the Find customers bar. |
 | `--size-page` | 100rem | `max-w-page` | Dashboard content width cap. |
 | `--size-reading` | 42.5rem | `max-w-reading` | Reading column for dossiers and primers. |
 | `--size-panel` | 44rem | `max-w-panel` | Right-hand editing drawer. |

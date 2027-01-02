@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-Inroad does several unrelated kinds of work: it holds user accounts and
+Introlee does several unrelated kinds of work: it holds user accounts and
 private data, it reads the public web, it matches public events to users, and
 it runs agents. These have different failure modes, different load, and
 different privacy rules. The public-web work in particular must never hold
@@ -16,29 +16,29 @@ makes the privacy rule above a matter of discipline instead of structure.
 
 ## Decision
 
-Inroad is split into services, each owning its own code, process, and data:
+Introlee is split into services, each owning its own code, process, and data:
 
 | Service | Owns |
 |---|---|
-| `inroad-web` | Screens only. Talks to the API and nothing else. |
-| `inroad-api` | Users, auth, profiles, saved companies, outreach, the only public API. |
-| `inroad-sourcing` | Everything that reads the outside world. Public data only. |
-| `inroad-intelligence` | The opportunity feed: matching public signals to opted-in users. |
-| `inroad-agents` | Goals, plans, agent runs, memory, conversations. |
+| `introlee-web` | Screens only. Talks to the API and nothing else. |
+| `introlee-api` | Users, auth, profiles, saved companies, outreach, the only public API. |
+| `introlee-sourcing` | Everything that reads the outside world. Public data only. |
+| `introlee-intelligence` | The opportunity feed: matching public signals to opted-in users. |
+| `introlee-agents` | Goals, plans, agent runs, memory, conversations. |
 
 Rules that hold the split together:
 
 - Each service has its own database or schema and its own migrations. The
   sourcing tables live in a dedicated `sourcing` schema (see
-  `app/models/base.py` in `inroad-sourcing`, which sets the metadata schema).
+  `app/models/base.py` in `introlee-sourcing`, which sets the metadata schema).
 - No foreign key crosses a service boundary. Foreign keys exist only between
   tables of the same service. Identifiers from another service (a user id, a
   company domain) are plain values, not references.
 - No service reads another service's tables. Data moves over HTTP, through
   the callee's documented routes.
-- `inroad-sourcing` stores no `user_id`, resume, or profile text. It is called
+- `introlee-sourcing` stores no `user_id`, resume, or profile text. It is called
   by a service, never by a person.
-- The browser only calls `inroad-api`.
+- The browser only calls `introlee-api`.
 
 ## Consequences
 
@@ -49,7 +49,7 @@ Rules that hold the split together:
 - Positive: services can share a Postgres cluster in development (separate
   databases) and still be separable in production.
 - Negative: no joins across services, so features that combine private and
-  public data are composed in `inroad-api` after separate calls.
+  public data are composed in `introlee-api` after separate calls.
 - Negative: referential integrity across services is by convention. A deleted
   user must be propagated explicitly (for example, the profile snapshot in the
   intelligence service has an explicit delete route).

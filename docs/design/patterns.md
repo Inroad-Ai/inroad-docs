@@ -1,6 +1,6 @@
 # Patterns
 
-This page describes the page-level patterns used in the Inroad web app: the shell, lists, cards, forms, dialogs, notices, empty and loading states, long research runs, and data-heavy views such as the company dossier. Each pattern names the components that implement it. Reuse these before inventing a new layout.
+This page describes the page-level patterns used in the Introlee web app: the shell, lists, cards, forms, dialogs, notices, empty and loading states, long research runs, and data-heavy views such as the company dossier. Each pattern names the components that implement it. Reuse these before inventing a new layout. The layouts shared by every pipeline are in [Page standards](page-standards.md).
 
 ## App shell
 
@@ -20,8 +20,8 @@ Implemented in `components/composed/dashboard/DashboardShell.tsx` and styled in 
 | --- | --- |
 | Side rail | Logo, goal switcher, a Search button showing `Ctrl K`, two nav groups, and the signed-in person with a sign out button. The current page has `aria-current="page"` and a quiet fill. While the nav is loading it shows four placeholder rows. |
 | Top bar | A title for where you are (not a poster), then product menu, Ask button, theme menu and the notification bell. The bell has an accessible name that includes the unread count, and the badge caps at 99+. |
-| Content | 28px above, 56px at the sides, 72px below on desktop. 20px at the sides below 1024px. |
-| Small screens | Below 1024px the rail becomes an off-canvas panel. A scrim button ("Close menu") covers the page while it is open. Choosing a link closes it. |
+| Content | 28px above, 56px at the sides, 72px below on desktop. 20px at the sides below 1024px, and 16px in Find customers below 768px. |
+| Small screens | Below 1024px the rail becomes an off-canvas panel. A scrim button ("Close menu") covers the page while it is open. Choosing a link closes it. Below 768px, Find customers and Meet people have a bottom tab bar whose More button opens the panel. |
 | Command palette | `Ctrl K` or `Cmd K` opens it from any page. |
 
 Other route groups have their own frames: marketing (`PublicLayout`, landing sections), auth (`AuthSplit`), and onboarding (`OnboardingFrame`).
@@ -39,6 +39,7 @@ Other route groups have their own frames: marketing (`PublicLayout`, landing sec
 
 - Primary navigation is the side rail. Its items depend on the active goal type.
 - Switching between a few views of the same page uses `Tabs`. `underline` is the quiet style for page-level views. `segmented` is for compact switches inside a section.
+- Put `ListTools` above a list that can grow long. Keep the box on screen while something is typed in it, even if the list has become short, or the person cannot clear the search.
 - Use `Pagination` for long lists. It says "Showing 11 to 20 of 34" and renders nothing when one page is enough.
 - Menus use `Menu`. Use it for actions, not for choosing a form value. For form values use `Select`.
 
@@ -97,7 +98,7 @@ Built from `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `TagInp
 
 | Component | Use it when |
 | --- | --- |
-| `Modal` | A short, focused decision or small form: confirm, enter a key, name a goal. Centred, max width 28rem. |
+| `Modal` | A short, focused decision or small form: confirm, enter a key, name a goal. Centred, max width 28rem. On a phone it is a sheet at the bottom edge, full width and at most 85% of the screen high. |
 | `Drawer` side `right` | Editing or reading beside the page: the message writer, a contact, the Ask panel. `wide` for a workspace with its own history rail. |
 | `Drawer` side `left` | Navigation on small screens. |
 | `Menu` | A short list of actions from a button. |
@@ -151,7 +152,8 @@ Distinguish the reasons for emptiness. "We did not look", "we looked and found n
 | First load of a known layout | Skeleton that matches the final layout. `CompanyReportSkeleton`, `TodaySkeleton`, `IntegrationsSkeleton`. Skeleton blocks are `aria-hidden`; the container sets `aria-busy`. |
 | Action in a button | `Button loading`. |
 | Inline wait | `Spinner`, announced as "Working". |
-| A step list for a background job | `LiveSteps` or `ResearchSteps`. |
+| A background job with steps | `PipelineLoader`: `list` where the results will be, `strip` above results that are already there, `inline` for one line. `LiveSteps` wraps it for steps read from the API. Pass `working` when the page knows the job is still going, because between two steps every listed step is done. A failed step stays open with its reason. |
+| A step list for one company's research | `ResearchSteps`. |
 | Measured progress | `ProgressBar` with a `label`. |
 | Upload or parse with no real percentage | `FileUpload` cycles honest phrases and shows an indeterminate bar. It does not fake a percentage. |
 
@@ -202,7 +204,7 @@ The company report (`components/composed/dashboard/company-report/`) is the dens
 
 Each fact should say where it came from.
 
-- `Provenance` gives a dot and a label: Verified, Public source, Possible signal, Inferred by Inroad, You told us, Connected account, Unknown. Both parts always appear.
+- `Provenance` gives a dot and a label: Verified, Public source, Possible signal, Inferred by Introlee, You told us, Connected account, Unknown. Both parts always appear.
 - Facts link to their source with `ExternalLink` or `TextLink external`, which opens a new tab.
 - Inferred data is visually separate from sourced data (violet against teal), and its wording says it is inferred.
 - If you show confidence, show it as a word, not a bare score.
@@ -222,7 +224,12 @@ Each fact should say where it came from.
 
 ## Mobile
 
-- Everything works at 360px wide. Stacked layouts first, columns from `lg`.
-- Touch targets: `Button` sizes `md` and `lg` are 44px and 48px tall, which meet the usual touch guidance. `xs` (32px) and `sm` (36px) are for dense desktop areas. Prefer `md` for the main action on a page.
+- Everything works at 320px wide. Stacked layouts first, columns from `lg`.
+- Touch targets: below 640px, and on any touch screen, every `Button` size, `Tabs`, `Menu` trigger and row, `IconButton`, `Input` and `Select` is at least 44px tall. The smaller sizes are for a mouse. The primitives do this with the `touch` variant, so do not add `max-sm:h-11` at the call site. Use `touch:` for a control that is not a primitive.
+- Text fields: 16px text at the same sizes (`touch:text-base`), because iOS zooms the page into any field with smaller text.
+- `Tabs` stay on one line that scrolls sideways below 640px, and the chosen tab scrolls into view. Pass `phoneColumns` for a few tabs that should all be seen at once, in two or three equal columns.
+- Filters: one search box and one Filters button in the page, with the number of filters that are on shown on the button. Use `ListTools` with `panel`, which puts the filters in a side panel. See [Page standards](page-standards.md).
+- A board shows one stage at a time, picked from tabs that carry the counts (`BoardColumns` in Meet people). The Deals board in Find customers scrolls sideways instead, and can be read as a list.
+- A bar held at the bottom sits above the tab bar: `bottom-tabbar`, or `bottom-over-tabbar` in Find customers when it would touch the raised Talk button. A bar at the very edge of the screen leaves room for the phone's home bar (`pb-safe`).
 - A wide table scrolls inside its own container, or switches to cards. The page itself must not scroll sideways.
 - Menus use a portal and flip near the bottom of the viewport, so they work in small windows.

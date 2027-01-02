@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-Inroad's research depends on reading the public web: company sites, public
+Introlee's research depends on reading the public web: company sites, public
 job boards, public registers, and open feeds. Site owners did not agree to
 be read by us, so the crawler has to be a good citizen. Fetching arbitrary
 user-influenced URLs from a server is also a classic source of server-side
@@ -16,7 +16,7 @@ Only public data is collected, and every fetch goes through one hardened,
 identified, rule-respecting path.
 
 - **Public sources.** Company pages, public job-board APIs, open registers
-  and feeds (the intake jobs under `inroad-sourcing/app/jobs/`), and public
+  and feeds (the intake jobs under `introlee-sourcing/app/jobs/`), and public
   people information published on a company's own pages. No logins, no
   form submissions, no scripts run on a target site, no following links to
   other sites. The crawler documents this in its public policy

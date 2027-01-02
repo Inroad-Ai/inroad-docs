@@ -1,16 +1,16 @@
 # Onboarding intake
 
-How the first screen learns who a new person is and what they want. It is for engineers working on onboarding in `inroad-web`, `inroad-api` and `inroad-agents`.
+How the first screen learns who a new person is and what they want. It is for engineers working on onboarding in `introlee-web`, `introlee-api` and `introlee-agents`.
 
 Intake is a short conversation. A model reads each answer into a small profile card and proposes the next question. Code checks every quote, every question and decides when the conversation ends. When intake is off or unavailable, onboarding shows its two fixed questions.
 
 ## Flow
 
 ```
-answer -> inroad-web -> POST /api/onboarding/intake/turn (inroad-api)
+answer -> introlee-web -> POST /api/onboarding/intake/turn (introlee-api)
                            |  loads the draft's card, adds facts with a basis
                            v
-                     POST /v1/intake/turn (inroad-agents), one model call
+                     POST /v1/intake/turn (introlee-agents), one model call
                            |  updates the card, proposes a question and a path
                            v
               code in agents: check quotes, check the question, ready or not
@@ -18,7 +18,7 @@ answer -> inroad-web -> POST /api/onboarding/intake/turn (inroad-api)
         question to ask  <-+->  ending: confident, assumed or options
 ```
 
-`inroad-api` keeps the card and the person's answers on their onboarding draft, so a reload or a step back picks the conversation up where it was. `inroad-agents` stores nothing. The browser never sees the quotes, only each value and how it is known.
+`introlee-api` keeps the card and the person's answers on their onboarding draft, so a reload or a step back picks the conversation up where it was. `introlee-agents` stores nothing. The browser never sees the quotes, only each value and how it is known.
 
 A finished conversation can be rewritten. The web shows everything the person wrote in one box, and sends the edited text with `restart: true`. The API drops the stored card and ending and reads the new text as a first message. If nothing changed, the web keeps the ending it has and makes no call.
 
@@ -59,7 +59,7 @@ The path is one of `job_seeker`, `founder`, `explore`, `meet_people` or `general
 
 ## Model and key
 
-Intake uses its own Gemini key and model, set in `inroad-agents` (`INTAKE_GEMINI_API_KEY`, `INTAKE_GEMINI_MODEL`). It never resolves a user's own key, because the person has not had the chance to add one. With no key configured, the agents route answers 503 and `inroad-api` tells the web to use the fixed questions. See [configuration.md](configuration.md).
+Intake uses its own Gemini key and model, set in `introlee-agents` (`INTAKE_GEMINI_API_KEY`, `INTAKE_GEMINI_MODEL`). It never resolves a user's own key, because the person has not had the chance to add one. With no key configured, the agents route answers 503 and `introlee-api` tells the web to use the fixed questions. See [configuration.md](configuration.md).
 
 ## Limits and fallback
 
@@ -83,9 +83,9 @@ Each turn sends agents the card, the new answer, the pending question and a shor
 
 | Part | Path |
 |---|---|
-| Card, rules, agent, prompt | `inroad-agents` `app/agents/intake/`, `app/prompts/intake.md` |
-| Agents route | `inroad-agents` `app/intake/router.py` |
-| Intake model choice | `inroad-agents` `app/llm/intake_choice.py` |
-| API route and state | `inroad-api` `app/routers/onboarding.py`, `app/services/onboarding/intake.py`, `intake_state.py`, `basis.py` |
-| Web step | `inroad-web` `components/composed/onboarding/StepIntake.tsx`, `lib/onboarding/intake.ts` |
-| Benchmark across models | `inroad-agents` `evals/intake/` |
+| Card, rules, agent, prompt | `introlee-agents` `app/agents/intake/`, `app/prompts/intake.md` |
+| Agents route | `introlee-agents` `app/intake/router.py` |
+| Intake model choice | `introlee-agents` `app/llm/intake_choice.py` |
+| API route and state | `introlee-api` `app/routers/onboarding.py`, `app/services/onboarding/intake.py`, `intake_state.py`, `basis.py` |
+| Web step | `introlee-web` `components/composed/onboarding/StepIntake.tsx`, `lib/onboarding/intake.ts` |
+| Benchmark across models | `introlee-agents` `evals/intake/` |

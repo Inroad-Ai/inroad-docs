@@ -10,7 +10,7 @@ Several repositories ship together, so the same rules should apply to each.
 
 ## Decision
 
-Every Inroad repository uses two long-lived branches (see each repository's
+Every Introlee repository uses two long-lived branches (see each repository's
 `CONTRIBUTING.md`):
 
 | Branch | Purpose |

@@ -13,8 +13,8 @@ Onboarding asked two fixed questions and sorted each person into one of four jou
 - **At most four questions.** A question must target an open slot not asked before, stay short, and avoid personal topics. Otherwise a plain template question is used.
 - **No silent default.** An unsure ending lists two or three paths with a reason each. The unclear case in the path screen no longer falls back to Job seeker.
 - **Intake has its own Gemini key and model.** It never resolves a user's key, so its spend and quota are separate. Without the key, or on any error or limit, the web shows the two fixed questions. Onboarding never blocks on it.
-- **The API owns the card.** `inroad-api` stores the card on the onboarding draft, enforces the per-person limits and answers `fallback` instead of an error. `inroad-agents` is stateless for this route.
-- **The model is to be chosen by a benchmark.** `inroad-agents/evals/intake/` runs invented people through the real loop on several models and scores the path, the card, the question count and how often a template question had to replace the model's own. The benchmark has not been completed, so the default model is not yet backed by results.
+- **The API owns the card.** `introlee-api` stores the card on the onboarding draft, enforces the per-person limits and answers `fallback` instead of an error. `introlee-agents` is stateless for this route.
+- **The model is to be chosen by a benchmark.** `introlee-agents/evals/intake/` runs invented people through the real loop on several models and scores the path, the card, the question count and how often a template question had to replace the model's own. The benchmark has not been completed, so the default model is not yet backed by results.
 
 The detail is in [onboarding-intake.md](../architecture/onboarding-intake.md).
 
@@ -23,7 +23,7 @@ The detail is in [onboarding-intake.md](../architecture/onboarding-intake.md).
 - A person with no public footprint gets the same conversation as anyone else.
 - One model call per answer, two to four calls per person, on a platform-paid key. The per-person limits bound the spend.
 - The first screen depends on a model, so the fixed questions stay as a permanent fallback.
-- Merge order: `inroad-agents`, `inroad-api`, `inroad-web`, `inroad-docs`.
+- Merge order: `introlee-agents`, `introlee-api`, `introlee-web`, `introlee-docs`.
 
 ## Alternatives
 

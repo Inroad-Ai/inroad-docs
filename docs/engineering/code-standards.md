@@ -1,6 +1,6 @@
 # Code standards
 
-These are the rules Inroad code follows. Some are enforced by tools (ruff, mypy, ESLint, Prettier, TypeScript strict mode, git hooks, CI). Others are enforced in review. This page says which is which, so you know what a green CI run proves and what a reviewer will still check. If a rule here conflicts with a task, raise it in the pull request rather than quietly breaking it.
+These are the rules Introlee code follows. Some are enforced by tools (ruff, mypy, ESLint, Prettier, TypeScript strict mode, git hooks, CI). Others are enforced in review. This page says which is which, so you know what a green CI run proves and what a reviewer will still check. If a rule here conflicts with a task, raise it in the pull request rather than quietly breaking it.
 
 ## What is enforced by tools
 
@@ -8,13 +8,13 @@ These are the rules Inroad code follows. Some are enforced by tools (ruff, mypy,
 | --- | --- | --- |
 | Python lint | ruff, `[tool.ruff]` in each `pyproject.toml` | Rule sets `E`, `F`, `I`, `UP`, `B`, `SIM`. Line length 100. `alembic/versions/` is excluded. Import order puts `app` as first-party |
 | Python format | `ruff format --check .` | One formatter, no style debates |
-| Python types | mypy, `[tool.mypy]`, run in sourcing (`mypy app`), intelligence (`mypy app tests scripts`) and agents (`mypy app tests`) | Type errors. `ignore_missing_imports` is on. It is not strict mode. `inroad-api` has no mypy step |
+| Python types | mypy, `[tool.mypy]`, run in sourcing (`mypy app`), intelligence (`mypy app tests scripts`) and agents (`mypy app tests`) | Type errors. `ignore_missing_imports` is on. It is not strict mode. `introlee-api` has no mypy step |
 | Frontend lint | ESLint, `.eslintrc.json` extends `next/core-web-vitals` | React and Next.js correctness rules |
 | Frontend format | Prettier, `.prettierrc.json` | Print width 100, trailing commas everywhere |
 | Frontend types | `tsc --noEmit`, `tsconfig.json` has `"strict": true` | Strict TypeScript |
-| Commit messages | `commit-msg` hook in `inroad-api` (pre-commit) and `inroad-web` (Husky) | No em dash, no `Co-Authored-By` line, no AI tool names |
+| Commit messages | `commit-msg` hook in `introlee-api` (pre-commit) and `introlee-web` (Husky) | No em dash, no `Co-Authored-By` line, no AI tool names |
 | Malware and secrets | `scripts/detect-malware.py`, `scripts/malware-scan.sh`, gitleaks in CI | Obfuscated loader patterns and committed secrets |
-| Branch flow | `branch-flow` CI job in `inroad-api`, `inroad-web`, `inroad-agents` | Pull requests into `main` must come from `staging` |
+| Branch flow | `branch-flow` CI job in `introlee-api`, `introlee-web`, `introlee-agents` | Pull requests into `main` must come from `staging` |
 
 Run the same checks locally before you push. The exact commands per repo are in [Repositories](repositories.md). Ruff decides formatting. Do not argue with it in review.
 
@@ -30,7 +30,7 @@ Run the same checks locally before you push. The exact commands per repo are in 
 
 Keep each file to one job. If you cannot describe a file in one sentence without "and", split it. Treat 200 to 300 lines as a prompt to ask whether it is two files.
 
-### inroad-api and inroad-sourcing (layer-first)
+### introlee-api and introlee-sourcing (layer-first)
 
 | Layer | Directory (API / sourcing) | Rule |
 | --- | --- | --- |
@@ -42,21 +42,21 @@ Keep each file to one job. If you cannot describe a file in one sentence without
 | Jobs | `jobs/` | arq job functions. Thin: they call services and hold no business logic |
 | Core | `core/` | Settings, logging, auth, database, Redis, errors. Only `core/` reads environment variables |
 
-Extra rules for `inroad-api`:
+Extra rules for `introlee-api`:
 
 - `pipelines/` holds LangGraph graphs and nodes. A node calls a service or the shared `BaseLLMProvider`, never Postgres or a scraping provider directly.
 - A node is one file named for the verb it performs (`discover_candidates.py`, `save_matches.py`). The graph file (`company_match_graph.py`) only wires nodes together.
 - Every node runs through the shared wrapper in `app/pipelines/step_logging.py`, so entry, exit and failure are written to `pipeline_steps` in one place.
 - A user journey has its own folder, `pipelines/<journey>/`, with the same layers inside. Code only that journey uses stays there. One journey never imports from another.
 
-Extra rules for `inroad-sourcing`:
+Extra rules for `introlee-sourcing`:
 
 - `domain/` holds pure types and policy objects with no SQLAlchemy, httpx or Pydantic.
 - `net/` is the network boundary. `SafeFetcher` is the only thing that fetches public sites. Nothing outside `net/` imports `httpx` or `httpcore` for crawling.
 - `discovery/`, `ats/`, `signals/`, `people/` hold pure parsers and policies. They fetch nothing. A `services/` orchestrator owns the fetcher and calls them.
 - `utils/` holds small pure helpers only.
 
-### inroad-intelligence and inroad-agents (feature-first)
+### introlee-intelligence and introlee-agents (feature-first)
 
 Each feature or module is one package with fixed file names:
 
@@ -70,7 +70,7 @@ Each feature or module is one package with fixed file names:
 
 A feature uses another through its module by name, never by reaching into its tables. A feature owns its tables. `core/` imports no feature. In agents, one package per sub-agent (`agent.py`, `schemas.py`, `tools.py` as needed) and one package per connector (`client.py`, `tools.py`, `schemas.py`).
 
-### inroad-web
+### introlee-web
 
 - `components/ui/` holds design-system primitives. It is the only place allowed to reference raw design tokens. A `ui/` component never imports the API client or app state.
 - `components/composed/` builds features out of `ui/` primitives. It never hardcodes a color, spacing value or font size.
@@ -81,17 +81,17 @@ A feature uses another through its module by name, never by reaching into its ta
 
 ## Service boundaries
 
-- The browser calls only `inroad-api`.
+- The browser calls only `introlee-api`.
 - A service reads and writes only its own schema. No cross-service foreign keys, and no service reads another's tables. Use the other service's API.
-- `inroad-sourcing` tables hold public company data only. User data never goes there.
+- `introlee-sourcing` tables hold public company data only. User data never goes there.
 - Service-to-service calls use Ed25519 service tokens, verified against configured trusted issuers, with an audience, a scope and a caller allow-list. Never add a route that skips verification.
 
 ## Data and security
 
 - Every table holding user data has `user_id UUID NOT NULL` from its first migration.
 - Every query on a user-data table filters by `user_id` explicitly. There is no row-level security behind it, so a missing filter is a security bug, not a style issue. This applies inside arq jobs and pipeline nodes too: a job knows which user it runs for and filters on every call.
-- In `inroad-intelligence`, a deliberate cross-user read (scoring, the match feed) says so in its docstring.
-- Secrets are never committed, logged, put in an error message or echoed in a response. In `inroad-agents`, secrets are `SecretStr` and a user's own model key is held in memory for one call only.
+- In `introlee-intelligence`, a deliberate cross-user read (scoring, the match feed) says so in its docstring.
+- Secrets are never committed, logged, put in an error message or echoed in a response. In `introlee-agents`, secrets are `SecretStr` and a user's own model key is held in memory for one call only.
 - Validation errors never echo a request body when the body is user data.
 - Validate everything at the boundary: request bodies, third-party responses, scraped pages, and LLM output. Parse LLM JSON into a Pydantic model before anything downstream trusts it.
 
@@ -115,11 +115,11 @@ A feature uses another through its module by name, never by reaching into its ta
 - Pipeline nodes and jobs are named for the verb they perform, not their position in a graph.
 - A function does what its name says and nothing extra. A side effect is either in the name or the caller makes the second call explicitly.
 - TypeScript: PascalCase components, camelCase functions and variables. Route folder names in `app/` are kebab-case.
-- New environment variables follow the naming already used in that repo's `.env.example`. New `inroad-api` settings use the `INROAD_` prefix. Older settings such as `DATABASE_URL` and `JWT_SECRET` do not, and are not renamed.
+- New environment variables follow the naming already used in that repo's `.env.example`. New `introlee-api` settings use the `INROAD_` prefix. Older settings such as `DATABASE_URL` and `JWT_SECRET` do not, and are not renamed.
 
 ## Magic values
 
-A number or string with meaning gets a name: `MAX_RETRIES = 3`, not `if retries > 3`. This covers status strings, timeouts, queue names and model names. Model and provider identifiers live in configuration and resolve through the provider interface (`BaseLLMProvider` in `inroad-api`, `StructuredLLMProvider` in `inroad-sourcing`, per-role model choice in `inroad-agents`), never as a literal inside a node.
+A number or string with meaning gets a name: `MAX_RETRIES = 3`, not `if retries > 3`. This covers status strings, timeouts, queue names and model names. Model and provider identifiers live in configuration and resolve through the provider interface (`BaseLLMProvider` in `introlee-api`, `StructuredLLMProvider` in `introlee-sourcing`, per-role model choice in `introlee-agents`), never as a literal inside a node.
 
 ## One way to do each thing
 
@@ -162,14 +162,14 @@ Applies to comments, commit messages, docs and user-facing copy:
 
 - Add or update tests for every behavior you change, including the failure path (timeout, malformed response, empty result).
 - Tests never reach the public network. See [Testing](testing.md).
-- If you change a router or schema in `inroad-api`, confirm `/openapi.json` still reflects reality, then regenerate the web client.
+- If you change a router or schema in `introlee-api`, confirm `/openapi.json` still reflects reality, then regenerate the web client.
 - If you change a table, add a migration. See [Database migrations](database-migrations.md).
 
 ## Git and commits
 
 - One logical change per commit. The repo should build and pass tests at every commit.
 - Subject line in the imperative, about 60 characters or fewer, then a blank line and one to three sentences of context if the change is not obvious. Describe the change, not the process: "Add stage transition endpoint with first-touch timestamp", not "Update companies.py".
-- No AI or tool attribution in a commit message. The hooks in `inroad-api` and `inroad-web` reject messages that mention an AI tool or carry a `Co-Authored-By` line.
+- No AI or tool attribution in a commit message. The hooks in `introlee-api` and `introlee-web` reject messages that mention an AI tool or carry a `Co-Authored-By` line.
 - Sign off every commit (`git commit -s`). See [Contributing workflow](contributing-workflow.md).
 - Branch names start with `feat/`, `fix/`, `refactor/`, `chore/` or `docs/`.
 - Never skip hooks with `--no-verify`.

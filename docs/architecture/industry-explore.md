@@ -1,17 +1,17 @@
 # Industry Explore
 
-This page explains how Explore works from end to end: how industries are defined, how `inroad-sourcing` builds one shared package per industry each day, how `inroad-api` copies it and serves it, and how `inroad-web` shows it. It is for engineers who work on any of the three parts. The code is in `inroad-sourcing/app/pipelines/industry_explore/`, `inroad-api/app/pipelines/industry_explore/` with `inroad-api/app/journeys/explore/`, and `inroad-web/components/composed/journeys/explore/`.
+This page explains how Explore works from end to end: how industries are defined, how `introlee-sourcing` builds one shared package per industry each day, how `introlee-api` copies it and serves it, and how `introlee-web` shows it. It is for engineers who work on any of the three parts. The code is in `introlee-sourcing/app/pipelines/industry_explore/`, `introlee-api/app/pipelines/industry_explore/` with `introlee-api/app/journeys/explore/`, and `introlee-web/components/composed/journeys/explore/`.
 
-Industry data is public company data and is the same for every person. Sourcing stores no user data for it. Saved items, follows and search history live in `inroad-api`.
+Industry data is public company data and is the same for every person. Sourcing stores no user data for it. Saved items, follows and search history live in `introlee-api`.
 
-The feature was added in Inroad-Ai/inroad-sourcing#108, Inroad-Ai/inroad-api#196 and Inroad-Ai/inroad-web#183.
+The feature was added in Introlee/introlee-sourcing#108, Introlee/introlee-api#196 and Introlee/introlee-web#183.
 
 ## Flow
 
 ```mermaid
 flowchart LR
-    W[inroad-web] -->|POST /api/explore/industries| A[inroad-api]
-    A -->|POST /v1/industries/requests| S[inroad-sourcing]
+    W[introlee-web] -->|POST /api/explore/industries| A[introlee-api]
+    A -->|POST /v1/industries/requests| S[introlee-sourcing]
     S -->|new industry| D[(industry_definitions)]
     S --> Seed[seed_industry job]
     Seed -->|web pool and Wikidata| L[(leads)]
@@ -35,7 +35,7 @@ A person can type any industry, with an optional country or region. Sourcing's `
 3. Words someone asked before.
 4. Otherwise the model, told which known industries share a word. A match is saved as an alias. A new definition is stored, and its seed is queued.
 
-The model is asked only when a new industry could still be made. `inroad-api` sends `allow_new` as false once the person has started 3 new industries (`MAX_NEW_PER_USER`). Asking for one that exists never counts. Sourcing allows 20 new industries per UTC day across everyone (`MAX_NEW_PER_DAY`). It checks the count before the model call and again under a database lock when it writes the row. A place must be a short plain place name. It is passed to the model as data, never in its instructions. An industry in a place is its own build.
+The model is asked only when a new industry could still be made. `introlee-api` sends `allow_new` as false once the person has started 3 new industries (`MAX_NEW_PER_USER`). Asking for one that exists never counts. Sourcing allows 20 new industries per UTC day across everyone (`MAX_NEW_PER_DAY`). It checks the count before the model call and again under a database lock when it writes the row. A place must be a short plain place name. It is passed to the model as data, never in its instructions. An industry in a place is its own build.
 
 The answer has a status: `existing`, `created`, `not_found` (no room for a new one), `daily_limit`, `not_an_industry` or `unavailable`. Nothing is stored or queued while `INDUSTRY_EXPLORE_ENABLED` is off.
 
@@ -75,9 +75,9 @@ Publish rules (`steps/publish/rules.py`):
 - A held version can be published by hand with `scripts/approve_industry_refresh.py`.
 - After each refresh, only the newest 5 published versions and the newest held one keep their package JSON. Older rows keep their totals.
 
-## Copy into inroad-api
+## Copy into introlee-api
 
-`inroad-api` serves Explore from its own copy, so a page never waits on sourcing and never mixes two versions.
+`introlee-api` serves Explore from its own copy, so a page never waits on sourcing and never mixes two versions.
 
 - The `copy_industries` cron runs at 06:20, 12:20 and 18:20 UTC. It is off unless `INROAD_EXPLORE_COPY_ENABLED=true` and does nothing without a configured sourcing client.
 - It reads `GET /v1/industries` and fetches only industries newer than its copy. Each industry is replaced in its own transaction. One that fails is logged and retried next run, and the others still copy.
@@ -120,7 +120,7 @@ A person can hold up to 500 saved and followed items together (`MAX_SAVED_PER_US
 | Route | Screen |
 |---|---|
 | `/explore` | Search for an industry, then a place, the person's search history, and the industry grid |
-| `/explore/map` | The industry map from `/api/industries`, served by `inroad-agents` |
+| `/explore/map` | The industry map from `/api/industries`, served by `introlee-agents` |
 | `/explore/[industry]`, `/explore/[industry]/[problem]` | Industry page and problem page |
 | `/explore/[industry]/people`, `/primer`, `/moving` | People, primer and the news feed. `?kind=` opens a filter |
 | `/explore/people`, `/explore/primer`, `/explore/moving` | The same for the active goal's industry, or the first industry |
@@ -139,9 +139,9 @@ Data behaviour, in `lib/data/`:
 
 | Setting | Repo | Default | Effect |
 |---|---|---|---|
-| `INDUSTRY_EXPLORE_ENABLED` | `inroad-sourcing` | `false` | Industry requests, seeds and refreshes. Off: requests answer `unavailable` and jobs do nothing |
-| `OLOSTEP_COLLECTION_ENABLED` | `inroad-sourcing` | `false` | Whether the seed can use the shared web pool |
-| `INROAD_EXPLORE_COPY_ENABLED` | `inroad-api` | `false` | The copy cron |
+| `INDUSTRY_EXPLORE_ENABLED` | `introlee-sourcing` | `false` | Industry requests, seeds and refreshes. Off: requests answer `unavailable` and jobs do nothing |
+| `OLOSTEP_COLLECTION_ENABLED` | `introlee-sourcing` | `false` | Whether the seed can use the shared web pool |
+| `INROAD_EXPLORE_COPY_ENABLED` | `introlee-api` | `false` | The copy cron |
 
 ## Jobs
 
@@ -157,7 +157,7 @@ Data behaviour, in `lib/data/`:
 
 | Repo | Tables |
 |---|---|
-| `inroad-sourcing` | `industry_definitions`, `industry_aliases`, `industry_refreshes`, `industry_companies_raw`, `industry_labels`, `industry_news_hits` |
-| `inroad-api` | `industries`, `industry_companies`, `industry_problems`, `industry_events`, `explore_primers` (public copy, no user id); `explore_industry_requests`, `saved_items` (per user) |
+| `introlee-sourcing` | `industry_definitions`, `industry_aliases`, `industry_refreshes`, `industry_companies_raw`, `industry_labels`, `industry_news_hits` |
+| `introlee-api` | `industries`, `industry_companies`, `industry_problems`, `industry_events`, `explore_primers` (public copy, no user id); `explore_industry_requests`, `saved_items` (per user) |
 
 In the copy, `industry_events` only grows. A problem a newer version drops stays with `active = false`, so a saved link still opens.

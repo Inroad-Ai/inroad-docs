@@ -1,6 +1,6 @@
-# inroad-agents
+# introlee-agents
 
-`inroad-agents` is Inroad's agent system. One super agent writes a plan for a goal over a fixed catalogue of tested sub-agents, runs the plan, checks every result, and falls back to a default plan if anything goes wrong. The same service runs Ask Inroad, the chat assistant. It is called only by `inroad-api`, and it reaches user data only through the API's internal tool routes.
+`introlee-agents` is Introlee's agent system. One super agent writes a plan for a goal over a fixed catalogue of tested sub-agents, runs the plan, checks every result, and falls back to a default plan if anything goes wrong. The same service runs Ask Introlee, the chat assistant. It is called only by `introlee-api`, and it reaches user data only through the API's internal tool routes.
 
 ## What it is, and what it is not
 
@@ -13,8 +13,8 @@
 
 ```mermaid
 flowchart LR
-    api["inroad-api"]
-    subgraph agents["inroad-agents"]
+    api["introlee-api"]
+    subgraph agents["introlee-agents"]
         routes["HTTP routes<br/>plans, conversations, projects,<br/>reviews, tailor, briefs"]
         worker["Worker (arq)"]
         planner["Planner"]
@@ -25,8 +25,8 @@ flowchart LR
         mem[("agents schema<br/>Postgres")]
         redis[("Redis<br/>event streams, approvals")]
     end
-    sourcing["inroad-sourcing"]
-    tools["inroad-api /internal/v1"]
+    sourcing["introlee-sourcing"]
+    tools["introlee-api /internal/v1"]
     llm["LLM provider"]
 
     api -->|"service token"| routes
@@ -59,7 +59,7 @@ A validator is the single gate a model-written plan passes before anything runs.
 
 If the planner has no model key, the model errors, or the plan is invalid, the default plan for the journey runs unchanged. A model outage never stops a goal.
 
-A `general` goal has no journey pipeline to adjust. There the model describes what the goal needs and code builds the plan from the same catalogue (`app/planner/journey.py`). `app/journeys/limits.py` lists what Inroad does not do. See [agentic-journeys.md](../agentic-journeys.md#journeys-decided-at-runtime).
+A `general` goal has no journey pipeline to adjust. There the model describes what the goal needs and code builds the plan from the same catalogue (`app/planner/journey.py`). `app/journeys/limits.py` lists what Introlee does not do. See [agentic-journeys.md](../agentic-journeys.md#journeys-decided-at-runtime).
 
 Default plans ("playbooks") live in `app/journeys/playbooks.py`. A new journey is a new function there.
 
@@ -83,7 +83,7 @@ Other agent packages serve specific features rather than plans: the Concierge (c
 
 The executor is a small async runner that works through missions in dependency waves. Each mission's result is stored as an artifact the next missions read by id. The critic applies two rules to every candidate: it must be grounded (a source and a domain) and new (not already saved by the person). Runs and missions are recorded in the `agents` schema, and recovery cron jobs re-offer plans whose lease has expired.
 
-### Ask Inroad (the Concierge)
+### Ask Introlee (the Concierge)
 
 The Concierge is a LangGraph chat agent with a checkpointer. Its tools:
 
@@ -109,12 +109,12 @@ A proposal does not change anything. It creates a pending approval record in Red
 
 The rules that hold them are code, not the prompt:
 
-- An id is accepted only when it is in the workspace that `inroad-api` returned for this user and goal. The card names them from those stored records. What the person asked to add (a note, a role, an address to block) is shown on the card as it will be saved.
+- An id is accepted only when it is in the workspace that `introlee-api` returned for this user and goal. The card names them from those stored records. What the person asked to add (a note, a role, an address to block) is shown on the card as it will be saved.
 - A company is saved only under an address that was in this turn's web results or pages, in the person's own message, or in our data. An address the model only remembers is refused.
 - When a name fits more than one record, the lookup says so and tells the model to ask which one. When a name matches nothing, it returns the whole goal with a note saying so.
-- An approved change goes to `POST /internal/v1/users/{u}/goals/{g}/actions` in `inroad-api`, which runs the same service as the app's own button and refuses what that journey does not have.
+- An approved change goes to `POST /internal/v1/users/{u}/goals/{g}/actions` in `introlee-api`, which runs the same service as the app's own button and refuses what that journey does not have.
 
-The page the person has open is sent as an id with each message. `inroad-api` looks it up among that user's own records and passes its name on, so "move this" means that company or person.
+The page the person has open is sent as an id with each message. `introlee-api` looks it up among that user's own records and passes its name on, so "move this" means that company or person.
 
 Ask cannot delete an account or a goal, change a password, connect an app or a key, or change the sending mode. It says where to do that instead.
 
@@ -134,7 +134,7 @@ Calls into the API carry a capability that the API minted for the user. It trave
 
 ## Model choice
 
-Models are chosen per role, not globally. The roles are concierge, planner, writer and reader. For each role the service asks the API which provider and model the user selected. If the user connected their own key for that purpose, it is used for that call only. Otherwise the platform default is used. Platform defaults come from environment variables and can be overridden per role. Supported providers in this service are OpenAI, Gemini, Groq and ModelScope.
+Models are chosen per role, not globally. The roles are concierge, planner, writer and reader. For each role the service asks the API which provider and model the user selected. If the user connected their own key for that purpose, it is used for that call only. Otherwise the platform default is used. Platform defaults come from environment variables and can be overridden per role. Supported providers in this service are OpenAI, Gemini, Grok (xAI), Claude, Groq and ModelScope. When the platform's provider fails, the call moves to the next one that has a key: see [When the platform provider fails](../llm-providers.md#when-the-platform-provider-fails).
 
 ## How the API calls it
 
@@ -143,7 +143,7 @@ The API is the only caller. Each call is signed with a service token whose audie
 | Area | Routes | Used for |
 |---|---|---|
 | Plans | `/v1/plans` (start, events, steps by run) | Hand-off of a goal run, progress events |
-| Conversations | `/v1/conversations` (list, messages, send, turn events, resume, delete) | Ask Inroad, relayed by the API as `/api/ask` |
+| Conversations | `/v1/conversations` (list, messages, send, turn events, resume, delete) | Ask Introlee, relayed by the API as `/api/ask` |
 | Projects | `/v1/projects` (preview, create, list, get, pause, resume, approve) | Longer multi-step requests |
 | Reviews | `/v1/reviews` | The daily review: new matches and the day's drafts, which wait for approval |
 | Tailor, founder brief, industries, journey recommendation | `/v1/tailor`, `/v1/founder-brief`, `/v1/industries`, `/v1/journey-recommendation` | Background jobs relayed from the matching `/api` routes |
@@ -151,7 +151,7 @@ The API is the only caller. Each call is signed with a service token whose audie
 | Users | `/v1/users/{id}` (delete) | Erase a user, including conversation checkpoints |
 | Health | `/health` | Liveness |
 
-When agents is disabled in the API (the default), goal runs use the journeys' fixed pipelines and Ask Inroad answers 503.
+When agents is disabled in the API (the default), goal runs use the journeys' fixed pipelines and Ask Introlee answers 503.
 
 ## Data
 
@@ -166,7 +166,7 @@ All tables are in the `agents` schema and managed by Alembic. Every table holdin
 - `journeys/`: invented people whose goals fit none of the four journeys. Each goal is planned for real, and some are run on frozen pages. `uv run python -m evals.journeys.run` checks that each gets the right people, companies and research, or the right refusal.
 - `intake/`: invented people through the onboarding conversation, with goals that fit none of the four journeys among them.
 - `run_planner.py` and `people.json`: a harness that runs the planner against a fixed set of sample people.
-- `live/scenarios.py`: end-to-end scenarios that create users, a profile and a goal, then drive Ask Inroad turns and a goal run through the whole stack against a real model. Reports are written to `evals/reports/`.
+- `live/scenarios.py`: end-to-end scenarios that create users, a profile and a goal, then drive Ask Introlee turns and a goal run through the whole stack against a real model. Reports are written to `evals/reports/`.
 
 `evals/EVALUATION.md` records what the live scenarios found. Two limits it names are worth knowing: planner output can vary between runs on the same input, so the validator and the default plan carry much of the reliability; and result quality depends on how much job and company data sourcing holds.
 
@@ -182,8 +182,8 @@ Names only. See `.env.example`.
 | Inbound auth | `SERVICE_AUTH_TRUSTED_ISSUERS`, `AGENTS_CALLERS` |
 | Outbound auth | `SERVICE_TOKEN_ISSUER`, `SERVICE_TOKEN_KEY_ID`, `SERVICE_TOKEN_PRIVATE_KEY`, `SERVICE_TOKEN_LIFETIME_SECONDS` |
 | Peers | `INROAD_API_BASE_URL`, `SOURCING_BASE_URL`, `INTELLIGENCE_BASE_URL`, `HTTP_TIMEOUT_SECONDS` |
-| Platform model | `PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, `PLATFORM_MODEL_CONCIERGE`, `PLATFORM_MODEL_PLANNER`, `PLATFORM_MODEL_WRITER`, `PLATFORM_MODEL_READER`, `LLM_TIMEOUT_SECONDS` |
-| Provider keys | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL` |
+| Platform model | `PLATFORM_LLM_PROVIDER`, `PLATFORM_LLM_MODEL`, `PLATFORM_LLM_FALLBACK`, `PLATFORM_MODEL_CONCIERGE`, `PLATFORM_MODEL_PLANNER`, `PLATFORM_MODEL_WRITER`, `PLATFORM_MODEL_READER`, `LLM_TIMEOUT_SECONDS` |
+| Provider keys and models | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `XAI_BASE_URL`, `CLAUDE_API_KEY`, `GROQ_API_KEY`, `MODELSCOPE_API_KEY`, `MODELSCOPE_BASE_URL`, and a `*_MODEL` variable for each provider |
 
 Secrets are `SecretStr`. They are never logged, never in a `repr`, an error message or an event, and validation errors never echo input.
 
