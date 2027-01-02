@@ -220,7 +220,7 @@ Company registers, grant and contract awards, job feeds and directories are read
 | `likely_hiring` | An active `hiring_announcement` signal |
 | `early_signal` | An active `funding` signal |
 
-A cron job projects postings and signals into the table in resumable batches and expires stale rows. `POST /v1/opportunities/search` answers from the table only and carries roles, keywords, places and flags, never user identifiers. It is off unless `OPPORTUNITY_INDEX_ENABLED` is set.
+A cron job projects postings and signals into the table in resumable batches and expires stale rows. `POST /v1/opportunities/search` answers from the table only and carries roles, keywords, places and flags, never user identifiers. It is off unless `OPPORTUNITY_INDEX_ENABLED` is set. How matching uses it is in [job seeker matching](../job-seeker-matching.md).
 
 ## Founder and people-search pipelines
 

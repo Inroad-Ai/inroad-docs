@@ -32,6 +32,7 @@ Start with the overview, then read the pages for the services you will touch.
 7. [onboarding-intake.md](onboarding-intake.md): the adaptive first screen and how it decides.
 8. [outreach.md](outreach.md): drafting, scheduling and sending outreach, and the safety rules around it.
 9. [industry-explore.md](industry-explore.md): how Explore defines, builds, copies and shows industries.
+10. [job-seeker-matching.md](job-seeker-matching.md): hiring evidence, profile readiness and career fields in a job search.
 
 ## Related documents
 

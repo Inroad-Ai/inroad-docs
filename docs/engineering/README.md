@@ -77,7 +77,7 @@ Every schema change is an Alembic migration. Every query on user data filters by
 | Service token | A short-lived Ed25519-signed JWT one Introlee service sends to another, with an audience and a scope |
 | Dossier | The structured, evidence-backed company report that sourcing produces and the API stores per user |
 | Intake | A scheduled sourcing job that pulls leads from one public source into `register_discoveries` |
-| Profile (local stack) | A named set of databases, Redis DBs, queues and ports used by `introlee-local.sh`: `dev`, `acceptance`, `validation` |
+| Profile (local stack) | A named set of databases, Redis DBs, queues and ports used by `introlee-local.sh`: `dev`, `acceptance`, `validation`, `signals` |
 | Journey | A user path through the product, such as job seeker or founder. Backends keep journey code in `pipelines/<journey>/` |
 | Concierge | The Ask Introlee chat agent in `introlee-agents` |
 | Sub-agent | A catalogue entry in `introlee-agents` that the planner can schedule |

@@ -24,12 +24,13 @@ The malware scan exits 0 when clean, 1 when it finds indicators and 2 on a usage
 
 The scripts assume the repos are cloned as siblings (`introlee-api`, `introlee-web`, `introlee-sourcing`, `introlee-intelligence`, `introlee-docs`) and that each backend has a `.venv`. They do not start `introlee-agents` or `introlee-admin`. See `docs/engineering/getting-started.md` for the full setup.
 
-- `local/introlee-local.sh up [dev|acceptance|validation] [--mock-olostep] [--gemini|--fixture-extraction]` starts Postgres and Redis (the `introlee-sourcing` compose containers, loopback only), the sourcing, intelligence and API services with their workers, and the web app. The profile defaults to `dev`.
+- `local/introlee-local.sh up [dev|acceptance|validation|signals] [--mock-olostep] [--gemini|--fixture-extraction]` starts Postgres and Redis (the `introlee-sourcing` compose containers, loopback only), the sourcing, intelligence and API services with their workers, and the web app. The profile defaults to `dev`.
 - Each profile has its own databases, Redis DBs and queues, created on first use. Nothing else is touched.
-- Ports for `dev` and `acceptance`: web 3000, API 8000, sourcing 8001, intelligence 8002. The `validation` profile adds 100 to each so it runs next to `dev`.
+- Ports for `dev` and `acceptance`: web 3000, API 8000, sourcing 8001, intelligence 8002. The `validation` profile adds 100 to each and `signals` adds 200, so they run next to `dev`.
 - Extraction is stubbed (no model calls) unless you pass `--gemini` (real, budgeted calls) or `--fixture-extraction`. Olostep is used only if `OLOSTEP_COLLECTION_ENABLED=true` in `introlee-sourcing/.env`, or mocked with `--mock-olostep`.
 - `up acceptance --fresh` recreates only the acceptance profile's own databases. `restart|stop|start <service> [profile]` controls one process (`api`, `api-worker`, `web`, `sourcing-api`, `sourcing-worker`, `intel-api`, `intel-worker`).
 - `local/introlee-local.sh eval run` and `eval report <run dir>` drive the matching eval stack on the `validation` profile.
+- `up signals` turns on every sourcing collector that needs no key, the opportunity index and live Olostep discovery, capped at 150 calls a day (`INROAD_SIGNALS_OLOSTEP_PER_DAY`). `coverage signals` reports what the index holds. See `docs/architecture/job-seeker-matching.md`.
 - `INROAD_API_APP=module:app` starts the API from another ASGI app, such as a test app that stubs the model.
 - Secrets stay in each repo's `.env`. The script derives URLs from them and never prints them. Do not add a code path that echoes a secret or passes one on a command line.
 - Run `introlee-intelligence/.venv/bin/python introlee-docs/local/link-intelligence.py` once to set up service-token trust for intelligence. It is idempotent, edits only gitignored `.env` files and never prints a key.
