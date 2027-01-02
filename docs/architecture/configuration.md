@@ -44,7 +44,7 @@ In the API, `JWT_SECRET` (signs user access tokens) and `FERNET_KEY` (encrypts s
 | `INROAD_RESEARCH_BACKEND` | `sourcing` | `sourcing` or `legacy`. Where company research runs. No automatic fallback between them |
 | `INROAD_MATCH_DISCOVERY_BACKEND` | `sourcing` | Same choice for match discovery |
 | `INROAD_RESEARCH_ORCHESTRATION` | `job` | `job` hands research to the worker (survives an API restart). `inline` keeps the old in-process task |
-| `INROAD_AGENTS_ENABLED` | off | Hand goal runs to agents and enable Ask IntroLee. Off: fixed pipelines run and Ask answers 503 |
+| `INROAD_AGENTS_ENABLED` | off | Hand goal runs to agents and enable Ask Introlee. Off: fixed pipelines run and Ask answers 503 |
 | `INROAD_AGENTS_DAILY_REVIEW_ENABLED` | off | Daily hand-off of opted-in users to agents |
 | `INROAD_JOB_SEEKER_READINESS_ENABLED` | off | Profile readiness check. Off: its routes answer 404 |
 | `INROAD_JOB_SEEKER_EVIDENCE_ENABLED` | off | Matching also asks sourcing's opportunity index. Needs the index enabled in sourcing |

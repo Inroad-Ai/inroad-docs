@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-IntroLee's research depends on reading the public web: company sites, public
+Introlee's research depends on reading the public web: company sites, public
 job boards, public registers, and open feeds. Site owners did not agree to
 be read by us, so the crawler has to be a good citizen. Fetching arbitrary
 user-influenced URLs from a server is also a classic source of server-side

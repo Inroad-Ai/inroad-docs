@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/introlee-logo-dark.png">
-    <img alt="IntroLee" src=".github/assets/introlee-logo-light.png" height="56">
+    <img alt="Introlee" src=".github/assets/introlee-logo-light.png" height="56">
   </picture>
 </p>
 
-<h3 align="center">IntroLee documentation</h3>
+<h3 align="center">Introlee documentation</h3>
 
 <p align="center">
   A job search platform that replaces the job board with a pipeline.
@@ -17,16 +17,16 @@
 </p>
 
 <p align="center">
-  <img alt="The IntroLee landing page" src=".github/assets/introlee-preview.png" width="900">
+  <img alt="The Introlee landing page" src=".github/assets/introlee-preview.png" width="900">
 </p>
 
 ---
 
-Build your profile once. IntroLee matches you to companies that actually fit,
+Build your profile once. Introlee matches you to companies that actually fit,
 researches each one in depth, and drafts outreach grounded in that
 research, not a template with the company name swapped in.
 
-This repository is the documentation for the whole project: what IntroLee is,
+This repository is the documentation for the whole project: what Introlee is,
 how it is built, how to run it, how to contribute, and why the main
 decisions were made. It holds no application code.
 
@@ -50,7 +50,7 @@ release becomes Apache-2.0 after two years. See each repo's `LICENSE`.
 
 | Section | What you will find |
 | --- | --- |
-| [Product](docs/product/README.md) | What IntroLee is, who it is for, how it works for a user, features, a glossary |
+| [Product](docs/product/README.md) | What Introlee is, who it is for, how it works for a user, features, a glossary |
 | [Architecture](docs/architecture/README.md) | The system overview, each service, the data model, service authentication, background jobs, LLM providers and data sources |
 | [Design](docs/design/README.md) | The design guideline: foundations, tokens, components, patterns, motion, accessibility, voice and brand assets |
 | [Engineering](docs/engineering/README.md) | Getting started, repository map, code standards, testing, CI and releases, migrations, how to add a data source or an agent tool, troubleshooting |
@@ -92,7 +92,7 @@ Report vulnerabilities privately, never in a public issue. See
 
 [MIT](LICENSE).
 
-The IntroLee name and logo are not covered by the license: see [TRADEMARKS.md](TRADEMARKS.md).
+The Introlee name and logo are not covered by the license: see [TRADEMARKS.md](TRADEMARKS.md).
 
 ---
 
@@ -106,7 +106,7 @@ The IntroLee name and logo are not covered by the license: see [TRADEMARKS.md](T
 </p>
 
 <p align="center">
-  <strong>IntroLee is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
+  <strong>Introlee is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
   DWOSI is an initiative of <a href="https://devweekends.com/">Dev Weekends</a>. Free and open to every contributor.
 </p>
 

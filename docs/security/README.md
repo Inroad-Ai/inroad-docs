@@ -1,6 +1,6 @@
 # Security
 
-This section explains how IntroLee is defended, how to deploy it safely, and how to report a problem. It is written for security researchers, deployers who self-host, and engineers reviewing the project before relying on it. IntroLee is not certified against any compliance standard, and these pages avoid implying otherwise: they describe controls that exist in the code and name the ones that do not.
+This section explains how Introlee is defended, how to deploy it safely, and how to report a problem. It is written for security researchers, deployers who self-host, and engineers reviewing the project before relying on it. Introlee is not certified against any compliance standard, and these pages avoid implying otherwise: they describe controls that exist in the code and name the ones that do not.
 
 ## Index
 

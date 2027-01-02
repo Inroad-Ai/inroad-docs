@@ -1,6 +1,6 @@
 # Contributing
 
-IntroLee is open under the MIT license (docs and web) or source-available under FSL-1.1-Apache-2.0 (api, sourcing, intelligence, agents) and part of DWOSI, the Dev
+Introlee is open under the MIT license (docs and web) or source-available under FSL-1.1-Apache-2.0 (api, sourcing, intelligence, agents) and part of DWOSI, the Dev
 Weekends Open Source Initiative. Anyone can contribute. The repos:
 [`introlee-api`](https://github.com/Introlee/introlee-api),
 [`introlee-web`](https://github.com/Introlee/introlee-web),

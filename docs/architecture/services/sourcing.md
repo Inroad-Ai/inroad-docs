@@ -1,6 +1,6 @@
 # introlee-sourcing
 
-`introlee-sourcing` is the service that reads the public outside world for IntroLee. It discovers companies, crawls their own websites, reads public job boards, collects dated company signals and public people listings, and turns all of it into structured, evidence-backed records. It holds no user data. It is called by other services, never by a browser.
+`introlee-sourcing` is the service that reads the public outside world for Introlee. It discovers companies, crawls their own websites, reads public job boards, collects dated company signals and public people listings, and turns all of it into structured, evidence-backed records. It holds no user data. It is called by other services, never by a browser.
 
 - Stack: Python, FastAPI, SQLAlchemy 2.0 (async), PostgreSQL, Redis, arq workers.
 - Database: its own tables, all in the `sourcing` schema.

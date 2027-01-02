@@ -1,6 +1,6 @@
 # Repositories
 
-IntroLee is seven repositories under one GitHub organization. Five run code (web, API, sourcing, intelligence, agents), one is an admin panel that is still being built, and one holds documentation and the local stack scripts. This page lists what each one is for, how to run and test it, which port and branch it uses, how it is released, and who calls whom.
+Introlee is seven repositories under one GitHub organization. Five run code (web, API, sourcing, intelligence, agents), one is an admin panel that is still being built, and one holds documentation and the local stack scripts. This page lists what each one is for, how to run and test it, which port and branch it uses, how it is released, and who calls whom.
 
 ## Map
 
@@ -10,7 +10,7 @@ IntroLee is seven repositories under one GitHub organization. Five run code (web
 | `introlee-api` | Users, auth, profile and resume, matching and ranking, saved companies, outreach, Gmail, enrichment. The only API the browser calls | Python 3.11+, FastAPI, SQLAlchemy async, arq, LangGraph | 8000 | `staging` | FSL-1.1-Apache-2.0 |
 | `introlee-sourcing` | Reads the public outside world: discovery, crawling, extraction with evidence, ATS job boards, public people, signals. Holds no user data | Python 3.11+, FastAPI, SQLAlchemy async, arq | 8001 | `main` | FSL-1.1-Apache-2.0 |
 | `introlee-intelligence` | Matching and recommendation: the opportunity feed, rating-based learning, domain queries | Python 3.11+, FastAPI, SQLAlchemy async, arq | 8002 | `main` | FSL-1.1-Apache-2.0 |
-| `introlee-agents` | A planner over a fixed catalogue of sub-agents, plus the Ask IntroLee chat (the Concierge) | Python 3.12+, FastAPI, SQLAlchemy async, arq, LangGraph | 8003 | `main` | FSL-1.1-Apache-2.0 |
+| `introlee-agents` | A planner over a fixed catalogue of sub-agents, plus the Ask Introlee chat (the Concierge) | Python 3.12+, FastAPI, SQLAlchemy async, arq, LangGraph | 8003 | `main` | FSL-1.1-Apache-2.0 |
 | `introlee-admin` | Admin panel for maintainers (user lookup, service health, usage, audit log). Early stage | none yet | none | `main` | MIT |
 | `introlee-docs` | Architecture and engineering docs, shared rules, local stack scripts | Markdown, Bash, Python, Node | none | `main` | MIT |
 
@@ -45,7 +45,7 @@ flowchart LR
 Rules the diagram encodes:
 
 - The browser talks only to `introlee-api`. Sourcing, intelligence and agents are never reachable from a browser.
-- Sourcing never calls another IntroLee service.
+- Sourcing never calls another Introlee service.
 - Intelligence calls only sourcing. It never calls the API; the API pushes profile snapshots to it and pulls matches.
 - Agents calls the API for fast, user-scoped tools and for approvals, and calls sourcing and intelligence for public data and matches.
 - Each service owns one Postgres schema and its own Alembic history. There are no cross-service foreign keys.

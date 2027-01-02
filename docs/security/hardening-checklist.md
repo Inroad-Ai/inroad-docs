@@ -1,6 +1,6 @@
 # Hardening checklist for self-hosters
 
-This checklist is for anyone running their own IntroLee deployment. The defaults in the repositories are tuned for local development: they use a known database password, trust no proxy headers, listen on all interfaces inside containers, and leave several secrets empty. Work through this list before exposing a deployment to anyone else. Each item names the setting or file it comes from, so you can verify it. For the reasoning behind the controls, read the [security overview](overview.md).
+This checklist is for anyone running their own Introlee deployment. The defaults in the repositories are tuned for local development: they use a known database password, trust no proxy headers, listen on all interfaces inside containers, and leave several secrets empty. Work through this list before exposing a deployment to anyone else. Each item names the setting or file it comes from, so you can verify it. For the reasoning behind the controls, read the [security overview](overview.md).
 
 ## 1. Generate and set the secrets
 
@@ -73,7 +73,7 @@ Rate limits depend on knowing the client's real address.
 ## 8. Third-party credentials
 
 - Use dedicated accounts for platform keys (language models, the scraping API, Google OAuth, the sender account). Give each only the access it needs, and set spending limits at the provider.
-- Create the Google OAuth client with only the scopes IntroLee uses. See [third-party services](../policies/third-party-services.md).
+- Create the Google OAuth client with only the scopes Introlee uses. See [third-party services](../policies/third-party-services.md).
 - Review the data each provider receives before enabling it, and set your own privacy notice accordingly.
 
 ## 9. Key rotation

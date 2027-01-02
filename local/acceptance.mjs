@@ -1,4 +1,4 @@
-// Browser acceptance for the local IntroLee stack (local/introlee-local.sh up
+// Browser acceptance for the local Introlee stack (local/introlee-local.sh up
 // acceptance --fresh --mock-olostep --fixture-extraction). Drives the real
 // frontend, API, API worker and sourcing in Chromium. No paid providers:
 // extraction is the "[fixture]" provider (no model), Olostep (gap-filling and

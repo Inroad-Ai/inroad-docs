@@ -1,6 +1,6 @@
 # Testing
 
-IntroLee has four Python test suites, one Vitest suite for the web app, a browser acceptance script that drives the whole stack, and evals that measure matching and agent quality. This page explains what each one covers, the fixtures and databases they use, how to run them, and how CI runs them. The core rule is simple: no test may reach the public network or spend a paid provider key.
+Introlee has four Python test suites, one Vitest suite for the web app, a browser acceptance script that drives the whole stack, and evals that measure matching and agent quality. This page explains what each one covers, the fixtures and databases they use, how to run them, and how CI runs them. The core rule is simple: no test may reach the public network or spend a paid provider key.
 
 ## Summary
 

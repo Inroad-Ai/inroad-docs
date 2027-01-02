@@ -1,10 +1,10 @@
 # Voice and content
 
-This page sets the voice, microcopy rules and formatting conventions for text in the IntroLee interface. It builds on `docs/product-identity.md` and the voice rule in `CLAUDE.md`, and it uses real strings from `introlee-web` as examples. The same voice applies to error messages, code comments and commit messages.
+This page sets the voice, microcopy rules and formatting conventions for text in the Introlee interface. It builds on `docs/product-identity.md` and the voice rule in `CLAUDE.md`, and it uses real strings from `introlee-web` as examples. The same voice applies to error messages, code comments and commit messages.
 
 ## Voice
 
-IntroLee speaks like an engineer explaining something to another engineer. It is direct, plain and specific. It does not sell, and it does not apologise more than once.
+Introlee speaks like an engineer explaining something to another engineer. It is direct, plain and specific. It does not sell, and it does not apologise more than once.
 
 | We are | We are not |
 | --- | --- |
@@ -29,9 +29,9 @@ The core copy lives in `docs/product-identity.md`. Do not restate it in new plac
 
 ### Naming the product
 
-- The product is **IntroLee**. Capitalise the I and the L. Do not write "Introlee" or "INTROLEE".
-- "IntroLee" works as a noun ("get an intro", "IntroLee finds companies"). It does not take a verb form. Do not write "introleeing" or "to introlee".
-- Use "IntroLee" when the product is the actor ("Inferred by IntroLee"). Use "we" when the team is speaking ("We could not load this company.").
+- The product is **Introlee**. Capitalise only the first letter.
+- "Introlee" works as a noun ("get an intro", "Introlee finds companies"). It does not take a verb form. Do not write "introleeing" or "to introlee".
+- Use "Introlee" when the product is the actor ("Inferred by Introlee"). Use "we" when the team is speaking ("We could not load this company.").
 
 ## Principles for microcopy
 
@@ -125,7 +125,7 @@ Use these names consistently. They come from the navigation, badges and componen
 | Goal | Goal | A person can have more than one. |
 | Where a fact came from | Source | Shown with a provenance label. |
 
-Provenance labels, exactly as shown: Verified, Public source, Possible signal, Inferred by IntroLee, You told us, Connected account, Unknown.
+Provenance labels, exactly as shown: Verified, Public source, Possible signal, Inferred by Introlee, You told us, Connected account, Unknown.
 
 Pipeline stage labels: Researched, Contacted, Responded, Interviewing, Closed, Rejected.
 

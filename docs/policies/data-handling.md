@@ -1,6 +1,6 @@
 # Data handling
 
-This page explains what personal data IntroLee stores, which service holds it, what is sent to other services and third parties, and how long it is kept. It describes what the code does, and it says plainly where the code does not do something (for example, there is no self-service data export yet). IntroLee makes no compliance certification claims.
+This page explains what personal data Introlee stores, which service holds it, what is sent to other services and third parties, and how long it is kept. It describes what the code does, and it says plainly where the code does not do something (for example, there is no self-service data export yet). Introlee makes no compliance certification claims.
 
 ## Principles
 

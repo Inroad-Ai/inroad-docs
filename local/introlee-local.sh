@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# IntroLee on localhost: Postgres + Redis (inroad-sourcing's compose containers,
+# Introlee on localhost: Postgres + Redis (inroad-sourcing's compose containers,
 # loopback only), inroad-sourcing API + its local worker, inroad-intelligence
 # API + worker (opportunity alerts), inroad-api with the sourcing research
 # backend, and inroad-web.

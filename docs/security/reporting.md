@@ -1,6 +1,6 @@
 # Reporting a vulnerability
 
-If you find a security problem in IntroLee, please tell us privately so that we can fix it before it is public. This page explains how, what is in scope, and what you can expect. The authoritative policy is [`SECURITY.md` in introlee-api](https://github.com/Introlee/introlee-api/blob/HEAD/SECURITY.md), which covers every repository in the organisation; this page summarises it and adds guidance.
+If you find a security problem in Introlee, please tell us privately so that we can fix it before it is public. This page explains how, what is in scope, and what you can expect. The authoritative policy is [`SECURITY.md` in introlee-api](https://github.com/Introlee/introlee-api/blob/HEAD/SECURITY.md), which covers every repository in the organisation; this page summarises it and adds guidance.
 
 ## How to report
 
@@ -42,7 +42,7 @@ Only the latest commit on the default branch receives security fixes. There are 
 
 In scope:
 
-- All IntroLee repositories, and the boundaries between them, including the service tokens that `introlee-api` uses to call `introlee-sourcing` and `introlee-intelligence`.
+- All Introlee repositories, and the boundaries between them, including the service tokens that `introlee-api` uses to call `introlee-sourcing` and `introlee-intelligence`.
 - How the code uses Postgres, Redis, Gmail OAuth, enrichment connections, the scraping API and the language-model providers.
 - The crawler's behaviour toward third-party sites, including any way to make it reach an internal address.
 

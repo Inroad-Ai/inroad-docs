@@ -1,13 +1,13 @@
 # Brand and assets
 
-This page covers how to use the IntroLee logo, where the brand files live, and the rules for third-party logos. The legal terms are in `TRADEMARKS.md` in the `introlee-web` repository. If this page and that file disagree, `TRADEMARKS.md` wins.
+This page covers how to use the Introlee logo, where the brand files live, and the rules for third-party logos. The legal terms are in `TRADEMARKS.md` in the `introlee-web` repository. If this page and that file disagree, `TRADEMARKS.md` wins.
 
 ## The logo
 
 The logo has two parts.
 
 - **The mark.** Folded Road: a blue rounded square holding a white ribbon of road that folds and rises to the right. The middle fold is white at 60% opacity. It is drawn on a 64-unit grid.
-- **The wordmark.** "IntroLee" set in Inter Bold with slightly tight tracking.
+- **The wordmark.** "Introlee" set in Inter Bold with slightly tight tracking.
 
 The two together are the full logo. The mark alone is used where space is tight, such as a favicon or an avatar.
 
@@ -32,7 +32,7 @@ Inside the app, render the logo with `Logo` from `components/ui/Logo.tsx`. Do no
 <Logo variant="mark" />   // mark only
 ```
 
-The component sets the mark as `aria-hidden`, so give any link around it a name. The app shell does this: `<Link href="/overview" aria-label="IntroLee home">`.
+The component sets the mark as `aria-hidden`, so give any link around it a name. The app shell does this: `<Link href="/overview" aria-label="Introlee home">`.
 
 ## Clear space
 
@@ -65,7 +65,7 @@ Below these sizes use the mark alone, or leave the logo out.
 - Add shadows, outlines, glows or animation.
 - Put the logo on busy photos or low-contrast colours.
 - Use the logo as a pattern or a decoration.
-- Write the name as "Introlee" or "INTROLEE". See [Voice and content](voice-and-content.md#naming-the-product).
+- Capitalise the L or write the name in all caps. See [Voice and content](voice-and-content.md#naming-the-product).
 
 ## Where brand files live
 
@@ -76,7 +76,7 @@ All paths are in `introlee-web`.
 | `components/ui/Logo.tsx` | The logo component. Source of truth for the artwork in the app. |
 | `app/icon.svg` | The favicon. Next.js serves it automatically. |
 | `.github/assets/` | README logo PNGs (light and dark) and the preview image. |
-| `public/logos/` | Third-party logos for the Connections page (`apollo.svg`, `gmail.svg`, `hunter.png`, `prospeo.svg`). Not IntroLee's own brand. |
+| `public/logos/` | Third-party logos for the Connections page (`apollo.svg`, `gmail.svg`, `hunter.png`, `prospeo.svg`). Not Introlee's own brand. |
 | `public/templates/` | Career arc templates (`.docx`, `.md`). Not brand files. |
 | `TRADEMARKS.md` | The trademark policy. |
 
@@ -84,31 +84,31 @@ When you change the artwork, update the component, the favicon and both PNGs tog
 
 ## Trademark note
 
-"IntroLee", the IntroLee logo and the IntroLee wordmark are trademarks of the IntroLee project and its maintainers. The repository license covers the code, not the name or the logo.
+"Introlee", the Introlee logo and the Introlee wordmark are trademarks of the Introlee project and its maintainers. The repository license covers the code, not the name or the logo.
 
 You may:
 
 - Fork, study and modify the code, as the license allows.
-- Say your project is "based on IntroLee" or "compatible with IntroLee", as long as that is true and does not suggest we made or endorse it.
+- Say your project is "based on Introlee" or "compatible with Introlee", as long as that is true and does not suggest we made or endorse it.
 
 You may not, without written permission:
 
-- Use "IntroLee" or the logo as the name, logo or domain of your own product or service.
+- Use "Introlee" or the logo as the name, logo or domain of your own product or service.
 - Use a name or logo that is confusingly similar.
-- Suggest your fork or hosted service is the official IntroLee.
+- Suggest your fork or hosted service is the official Introlee.
 
-If you publish a modified version, rename it and remove the IntroLee logos from it. For permission or questions, use the contact in `TRADEMARKS.md`.
+If you publish a modified version, rename it and remove the Introlee logos from it. For permission or questions, use the contact in `TRADEMARKS.md`.
 
-For contributors, this means: do not add the IntroLee logo to a fork's marketing, and do not reuse it in a project that is not IntroLee. Using it in a pull request to this repository is fine.
+For contributors, this means: do not add the Introlee logo to a fork's marketing, and do not reuse it in a project that is not Introlee. Using it in a pull request to this repository is fine.
 
 ## Third-party logos
 
 Logos for services such as Gmail, Apollo, Hunter and Prospeo appear in `public/logos/` and are shown on the Connections page. They belong to their owners. The rule is "works with" use only.
 
-- Show a third-party logo only to say IntroLee connects to that service.
+- Show a third-party logo only to say Introlee connects to that service.
 - Do not imply partnership, sponsorship or endorsement. Do not place one beside our logo as if they were a joint mark.
 - Use the logo as the owner supplies it. Do not recolour, crop, animate or alter it.
-- Keep it at a modest size, never larger than the IntroLee logo on the same screen.
+- Keep it at a modest size, never larger than the Introlee logo on the same screen.
 - Show the service's name next to its logo (the cards do) so the name carries the meaning. The logo image itself is decorative (`alt=""`).
 - Do not put a third-party logo on marketing pages as a "trusted by" mark.
 - Before adding a new one, check the owner's brand guidelines and add it to `public/logos/` with the name in lower case. The README and `TRADEMARKS.md` already state that these marks belong to their owners. Add the new name to that list.

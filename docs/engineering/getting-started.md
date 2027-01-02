@@ -1,6 +1,6 @@
 # Getting started
 
-This page takes you from nothing to a running IntroLee stack on one machine: the web app, the API and its worker, sourcing and its worker, and intelligence and its worker. It covers the tools you need, how to clone the repos, how to set up Postgres and Redis, the env files, migrations, the local stack script, the ports, and how to check that it works. Agents is optional and is described at the end.
+This page takes you from nothing to a running Introlee stack on one machine: the web app, the API and its worker, sourcing and its worker, and intelligence and its worker. It covers the tools you need, how to clone the repos, how to set up Postgres and Redis, the env files, migrations, the local stack script, the ports, and how to check that it works. Agents is optional and is described at the end.
 
 ## What you will run
 

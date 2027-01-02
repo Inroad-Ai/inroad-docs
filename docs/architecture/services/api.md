@@ -127,7 +127,7 @@ Every goal run is a row in `pipeline_runs` with a status. A shared job wrapper c
 |---|---|---|
 | introlee-sourcing | Research, discovery, people and signal runs | `SourcingClient` signs each call, retries rate-limit and server errors with backoff, never follows redirects, and never logs tokens |
 | introlee-intelligence | Opt-in profile snapshots, ratings, opportunity matches | Sync is a no-op when unconfigured |
-| introlee-agents | Hand-off of runs, Ask IntroLee relay | Off by default. Disabled means fixed pipelines run and Ask answers 503 |
+| introlee-agents | Hand-off of runs, Ask Introlee relay | Off by default. Disabled means fixed pipelines run and Ask answers 503 |
 | Gmail | Create drafts, send, and read message headers for reply and bounce detection | The user's own account over OAuth. Scopes are compose and metadata, never message bodies |
 | Apollo, Hunter, Prospeo | Contact lookup and email checks | The user's own credentials. Lookups are capped per user per month |
 | LLM providers | Resume parsing, outreach drafts, legacy research paths | See [LLM providers](../llm-providers.md) |

@@ -6,7 +6,7 @@ research it can do, and the shared pool that research feeds. Outreach is in
 
 ## What runs a goal
 
-Every goal is worked by agents, not only Ask IntroLee. A goal's plan is made of
+Every goal is worked by agents, not only Ask Introlee. A goal's plan is made of
 missions over a fixed catalogue (`introlee-agents/app/catalog/`) and run in waves,
 several missions at once.
 

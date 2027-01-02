@@ -1,6 +1,6 @@
 # Code standards
 
-These are the rules IntroLee code follows. Some are enforced by tools (ruff, mypy, ESLint, Prettier, TypeScript strict mode, git hooks, CI). Others are enforced in review. This page says which is which, so you know what a green CI run proves and what a reviewer will still check. If a rule here conflicts with a task, raise it in the pull request rather than quietly breaking it.
+These are the rules Introlee code follows. Some are enforced by tools (ruff, mypy, ESLint, Prettier, TypeScript strict mode, git hooks, CI). Others are enforced in review. This page says which is which, so you know what a green CI run proves and what a reviewer will still check. If a rule here conflicts with a task, raise it in the pull request rather than quietly breaking it.
 
 ## What is enforced by tools
 

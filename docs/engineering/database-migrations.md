@@ -1,6 +1,6 @@
 # Database migrations
 
-Every schema change in IntroLee is an Alembic migration file, committed to the repository that owns the table. Four services have a database: `introlee-api`, `introlee-sourcing`, `introlee-intelligence` and `introlee-agents`. Each has its own Alembic history, and the last three each own one Postgres schema inside a shared cluster. This page lists the conventions, shows how to create and test a migration, and states the rules that keep services from interfering with each other. For the tables themselves, see the [data model](../architecture/data-model.md).
+Every schema change in Introlee is an Alembic migration file, committed to the repository that owns the table. Four services have a database: `introlee-api`, `introlee-sourcing`, `introlee-intelligence` and `introlee-agents`. Each has its own Alembic history, and the last three each own one Postgres schema inside a shared cluster. This page lists the conventions, shows how to create and test a migration, and states the rules that keep services from interfering with each other. For the tables themselves, see the [data model](../architecture/data-model.md).
 
 ## The rules
 

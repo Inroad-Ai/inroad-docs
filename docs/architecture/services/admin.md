@@ -1,6 +1,6 @@
 # introlee-admin
 
-`introlee-admin` is the planned admin panel for IntroLee maintainers. At present it is a scaffold: the repository contains the project files (license, contributing guide, code of conduct, security policy, trademark notice and a README) and no application code. There is nothing to build or run yet.
+`introlee-admin` is the planned admin panel for Introlee maintainers. At present it is a scaffold: the repository contains the project files (license, contributing guide, code of conduct, security policy, trademark notice and a README) and no application code. There is nothing to build or run yet.
 
 ## Stated purpose
 

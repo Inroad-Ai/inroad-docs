@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-IntroLee collects public, dated signals about companies (a hiring post, a
+Introlee collects public, dated signals about companies (a hiring post, a
 funding event, a launch). Turning those into per-user notifications requires
 scoring every new signal against every opted-in user. That work is different
 from research (public only, ADR 0001) and from account management, and it
