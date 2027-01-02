@@ -6,7 +6,7 @@ This page explains what personal data Introlee stores, which service holds it, w
 
 1. **Each service gets only what it needs.** The public-data service never receives user data. The matching service receives a small, derived snapshot, and only for users who opted in.
 2. **Secrets are encrypted at rest.** User-supplied provider keys and OAuth tokens are encrypted with a key that is independent of the login-signing secret. See [security overview](../security/overview.md).
-3. **Uploads are processed in memory.** A resume file is parsed and discarded; the parsed fields are kept, not the file.
+3. **Uploads are processed in memory.** A resume file is parsed and discarded; the parsed fields are kept, not the file. A file attached in Ask Introlee is read and discarded the same way, but the text read from it is kept with the chat, so later questions can use it.
 4. **Everything a user owns is filtered by user.** Every query against a user-data table filters by the signed-in user. The application is the only enforcement point, as there is no database row-level security, so this is treated as the highest-severity class of bug.
 
 ## What `introlee-api` stores about a user
@@ -39,7 +39,7 @@ Disconnecting a provider deletes the stored credential.
 | `introlee-sourcing` (company discovery) | A structured, minimised request: target roles, a few generic skill terms, a city-level location and a remote flag | Resume text, work history, summary, name, anything identifying |
 | `introlee-sourcing` (company research) | A company domain or name | Any user identifier, profile, saved company list or enrichment result |
 | `introlee-intelligence` | For opted-in users only: target roles, skills, location, work preference, saved company domains, a computed years-of-experience number and excluded countries | The work history itself, the resume, the name, the email address. When a user opts out or is deleted, the copy is deleted from intelligence |
-| Language-model providers | The text a feature needs to do its job (for example the resume text when parsing a resume, or company facts when drafting) | Passwords, tokens, other users' data |
+| Language-model providers | The text a feature needs to do its job (for example the resume text when parsing a resume, company facts when drafting, or the parts of an attached file a question is about). A picture attached in Ask Introlee is sent once, to be read | Passwords, tokens, other users' data |
 | Gmail | The message the user approved, to the recipient the user chose | Nothing is sent without a connected Gmail and an approved or rule-approved draft |
 | Enrichment providers | A person's name and company domain, when the user asks to find a contact, using the user's own key | Anything else |
 | Tavily | The user's own name and their company or city, only when they press the button to search for their name. Off by default | The email address, the resume, the rest of the profile |
@@ -81,6 +81,8 @@ To ask for removal, see the [crawler page](crawler.md#removal-requests-and-probl
 | Shared public research | Reused for a short period, then refreshed |
 | Reply watching | Threads older than 45 days are no longer checked |
 | Uploaded resume file | Not stored |
+| File attached in Ask Introlee | The file is not stored. What was read from it waits up to 2 hours in Redis, then stays with the chat it was sent in |
+| Ask Introlee chats and the text of their files | Until the person deletes the chat or the account, or after 30 days without use |
 | Service logs | Request logs are written by the deployment; retention is the operator's choice |
 
 ### Deleting an account
@@ -97,7 +99,7 @@ Product events already sent to PostHog are not deleted with the account. A perso
 
 ## Logs and analytics
 
-The API logs requests with a request ID and the authenticated user ID. Rate-limit and send-guard events are logged by limit name, not by address. Errors from providers are logged without echoing stored credentials. The web app includes no advertising code. When configured, it sends ten named product events to PostHog, with the account ID or a random ID and no names, emails or text (see [ADR 0020](../decisions/0020-product-analytics-from-the-browser.md)). It also counts page views with Vercel Web Analytics, without the query or fragment of the address. The project's privacy page states that user information is not sold and is not used for advertising, and nothing in the code contradicts that: there is no integration that exports user data to a data buyer or ad network.
+The API logs requests with a request ID and the authenticated user ID. Rate-limit and send-guard events are logged by limit name, not by address. A refused request is logged with its error code and path, never with what was sent. Errors from providers are logged without echoing stored credentials. The web app includes no advertising code. When configured, it sends ten named product events to PostHog, with the account ID or a random ID and no names, emails or text (see [ADR 0020](../decisions/0020-product-analytics-from-the-browser.md)). It also counts page views with Vercel Web Analytics, without the query or fragment of the address. The project's privacy page states that user information is not sold and is not used for advertising, and nothing in the code contradicts that: there is no integration that exports user data to a data buyer or ad network.
 
 ## Contact
 

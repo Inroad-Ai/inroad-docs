@@ -98,6 +98,7 @@ These do not change between themes.
 | Token | Value | Use |
 | --- | --- | --- |
 | `--color-monogram-1` to `-6` | `#2B766E`, `#3D5A80`, `#5B4BA1`, `#A8453A`, `#8A5A2B`, `#416A50` | Fills for company monograms. `chalk` text on each clears AA. The fill is chosen from the seed (a domain or a name) in `ui/monogram.ts`, so the same company always gets the same colour. |
+| `--color-chart-1` to `-8` | The accent, `#F47230`, `#00B894`, `#F2A600`, `#EE7FAC`, `#008A17`, `#6A4CE2`, `#EC4647` | Chart series, always in this order and never reused for a ninth. Neighbours stay apart for colour-blind readers. Some are under 3:1 on white, so a chart also shows its names and figures as text. |
 | `--color-hero-shade` | Light `#1C1A17`, dark `#0E0C0B` | Far end of a company's tinted band, so chalk text on it clears AA. |
 | `--color-node`, `--color-node-fit`, `--color-node-core` | Theme-specific | Colours of the `NodeField` canvas used behind the landing story, auth and onboarding. |
 

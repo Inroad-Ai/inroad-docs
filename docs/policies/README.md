@@ -25,7 +25,7 @@ Introlee is several services. The split matters for privacy, because each servic
 | `introlee-api` | Accounts, profiles, outreach, orchestration | Accounts, profiles, parsed resumes, drafts, send history, encrypted provider keys |
 | `introlee-sourcing` | Reads public company websites and open data | Public company facts; people named on company sites, with retention and suppression |
 | `introlee-intelligence` | Scores public signals against opted-in profile snapshots | A minimal snapshot per opted-in user |
-| `introlee-agents` | Agent runtime behind goals and Ask Introlee | No long-term user store of its own; calls back into `introlee-api` |
+| `introlee-agents` | Agent runtime behind goals and Ask Introlee | Plans and their results, remembered facts, and Ask Introlee chats with the text read from attached files. Calls back into `introlee-api` for everything else |
 | `introlee-admin` | Operator interface | Whatever an operator is permitted to view |
 
 ## Contact
