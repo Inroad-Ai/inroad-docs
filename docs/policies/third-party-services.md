@@ -11,6 +11,7 @@ Introlee calls a number of external services. This page lists each one, what Int
 | Language-model providers | `introlee-api`, `introlee-sourcing`, `introlee-agents` | Resume parsing, extraction, drafting, agent reasoning | One is needed for AI features |
 | Olostep | `introlee-api`, `introlee-sourcing` | Fetching and searching pages that only render in a browser | Optional |
 | Gravatar, GitHub | `introlee-api` | Optional signup pre-fill | Optional |
+| Tavily | `introlee-api` | Search by name on the profile page | Optional, off by default |
 | Applicant-tracking systems | `introlee-sourcing` | Public job listings | Part of the public-data service |
 | Open data (Hacker News, GDELT, Bluesky, Wikidata, news RSS) | `introlee-api`, `introlee-sourcing` | Hiring and news signals | Optional per source |
 | Google public DNS | `introlee-api` | Checking a sender domain's mail setup | Optional |
@@ -63,6 +64,16 @@ The older research path in `introlee-api` also uses Olostep, including for sourc
 ## Signup pre-fill: Gravatar and GitHub
 
 When enabled, a verified address is looked up on Gravatar by hash, and on GitHub for a public email match. A GitHub profile link the user pastes is read through GitHub's API. Results are held as an unconfirmed draft and deleted after a short window. LinkedIn is not fetched.
+
+## Search by name: Tavily
+
+A person can press a button on their profile to search the web for pages about themselves. `introlee-api` then calls Tavily's search API directly. This search does not go through `introlee-sourcing`, which receives no user data ([ADR 0007](../decisions/0007-minimal-data-across-service-boundary.md)).
+
+Sent: the person's name and their company, or their city when there is no company. Not sent: the email address, the resume or anything else on the profile. The screen names the exact values and Tavily before the button is pressed.
+
+Tavily's terms, read on 31 December 2026, allow use inside a product. They also let Tavily keep a search, use it to improve its services and pass it to search index providers, and they forbid building person-level datasets and using results to judge someone's eligibility for work, housing or credit. Introlee uses the results only to ask the person "Is this you?". Pages are not opened, and people-search sites and pages about crime, health or family matters are left out.
+
+It is off unless the operator sets `INROAD_PROFILE_NAME_SEARCH_ENABLED=true` and `INROAD_TAVILY_API_KEY`. Each search spends 2 Tavily credits. One person can search 3 times a day, and `INROAD_PROFILE_NAME_SEARCH_DAILY_CAP` (default 15) limits everyone together.
 
 ## Applicant-tracking systems
 

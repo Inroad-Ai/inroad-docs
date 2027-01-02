@@ -52,6 +52,8 @@ In the API, `JWT_SECRET` (signs user access tokens) and `FERNET_KEY` (encrypts s
 | `INROAD_MATCH_READY_EMAIL_ENABLED` | on | One email when the first scan is ready |
 | `INROAD_ONBOARDING_LOOKUP_ENABLED` | on | Look up public facts for a verified signup address |
 | `INROAD_ONBOARDING_PERSON_LOOKUP_ENABLED` | on | Also use Gravatar and GitHub for that lookup |
+| `INROAD_PROFILE_NAME_SEARCH_ENABLED` | off | Search the web for the person's own name from their profile. Also needs `INROAD_TAVILY_API_KEY` |
+| `INROAD_PROFILE_NAME_SEARCH_DAILY_CAP` | 15 | Name searches a day for all users together, 2 Tavily credits each |
 | `INROAD_INTAKE_ENABLED` | off | The adaptive first screen. Off: onboarding shows its two fixed questions. See [onboarding-intake.md](onboarding-intake.md) |
 | `INROAD_SEND_TRUST_GATE_ENABLED` | on | Refuse guessed and bounced addresses at send time |
 | `INROAD_RATE_LIMIT_ENABLED` | on | Request limits on auth and paid routes |
