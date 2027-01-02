@@ -26,6 +26,7 @@ This section is for engineers who want to run, change or extend Introlee. It cov
 | [Adding an agent tool](adding-an-agent-tool.md) | How a connector method, a sub-agent and a Concierge tool are built and tested |
 | [Database migrations](database-migrations.md) | Alembic conventions per service, naming, rollbacks, rules for shared clusters |
 | [Troubleshooting](troubleshooting.md) | Verified failures with causes and fixes |
+| [Platform performance audit](platform-performance-audit.md) | January 2027: what was slow, what changed, before and after numbers, what is open |
 
 ## The repositories at a glance
 
