@@ -128,6 +128,7 @@ Sending mode is a user setting: `manual` (default) or `automatic`.
 
 **Automatic.** A draft is sent without a click only when every rule passes. Otherwise it waits for manual approval. The rules, in general terms:
 
+- the goal is not a `general` one: there every message waits, because the words it is written from are a model's reading of the goal;
 - it is a first message, or a follow-up when the person has turned on automatic follow-ups;
 - the evidence is at the strongest level;
 - the address is verified or published, not guessed;

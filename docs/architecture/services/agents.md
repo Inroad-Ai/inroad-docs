@@ -59,6 +59,8 @@ A validator is the single gate a model-written plan passes before anything runs.
 
 If the planner has no model key, the model errors, or the plan is invalid, the default plan for the journey runs unchanged. A model outage never stops a goal.
 
+A `general` goal has no journey pipeline to adjust. There the model describes what the goal needs and code builds the plan from the same catalogue (`app/planner/journey.py`). `app/journeys/limits.py` lists what Introlee does not do. See [agentic-journeys.md](../agentic-journeys.md#journeys-decided-at-runtime).
+
 Default plans ("playbooks") live in `app/journeys/playbooks.py`. A new journey is a new function there.
 
 ### Sub-agents
@@ -85,10 +87,36 @@ The executor is a small async runner that works through missions in dependency w
 
 The Concierge is a LangGraph chat agent with a checkpointer. Its tools:
 
-- read-only data tools: search companies, search jobs, get a company;
-- proposal tools: propose a goal, a goal update, search preferences, profile details, and a goal order.
+- **Look things up:** search companies, search jobs, get a company, search the web, read a page, research a company, read a goal's results.
+- **Read the workspace** (`get_workspace`): what the person already has in a goal, with ids: saved companies and their stage and notes, people, a founder's found customers, Today, messages waiting in Review, scheduled emails, do not contact.
+- **Propose a change:** a goal, a goal update, goal order, search preferences, profile details, a remembered fact, a search or project to start, a message to send, and the workspace changes below.
 
 A proposal does not change anything. It creates a pending approval record in Redis with an expiry. The browser shows an approval card, and the person's decision comes back through a resume call that carries the action out once. Approvals are bound to the user who owns them. The decision is also written to the conversation so later turns know it.
+
+**Our data first, then the web.** When a search of our own data finds nothing, or finds something only after dropping the country or the hiring filter, the tool's result tells the model to search the web in the same turn. The prompt does not allow an answer of "none" before that.
+
+**Workspace changes** (`app/agents/concierge/workspace.py`):
+
+| Tool | Changes | Goals |
+|---|---|---|
+| `propose_company_changes` | Stage, rating, a note, and done, snooze or put back on Today | Job search |
+| `propose_people_changes` | Stage and outcome. Not now, for meet people only | All |
+| `propose_leave_out_customers` | Leave found customers out, or put them back | Founder |
+| `propose_do_not_contact` | Add or remove an address or a domain | All |
+| `propose_cancel_emails` | Stop scheduled emails | All |
+| `propose_send_draft` | Send one message that already waits in Review | All |
+| `propose_save_companies` | Save companies to a goal | All but meet people |
+
+The rules that hold them are code, not the prompt:
+
+- An id is accepted only when it is in the workspace that `introlee-api` returned for this user and goal. The card names them from those stored records. What the person asked to add (a note, a role, an address to block) is shown on the card as it will be saved.
+- A company is saved only under an address that was in this turn's web results or pages, in the person's own message, or in our data. An address the model only remembers is refused.
+- When a name fits more than one record, the lookup says so and tells the model to ask which one. When a name matches nothing, it returns the whole goal with a note saying so.
+- An approved change goes to `POST /internal/v1/users/{u}/goals/{g}/actions` in `introlee-api`, which runs the same service as the app's own button and refuses what that journey does not have.
+
+The page the person has open is sent as an id with each message. `introlee-api` looks it up among that user's own records and passes its name on, so "move this" means that company or person.
+
+Ask cannot delete an account or a goal, change a password, connect an app or a key, or change the sending mode. It says where to do that instead.
 
 Answers stream as server-sent events: answer text, tool start and finish, result blocks, approval cards. The route tails a Redis stream, and the work itself runs in the worker, never inside the request.
 
@@ -98,7 +126,7 @@ Each connector is a package with a typed client and, where needed, tool wrappers
 
 | Connector | Calls | Scope style |
 |---|---|---|
-| `inroad_api` | The API's `/internal/v1` routes: user context, LLM choice, goals, drafts, research, outreach drafts, matches, run completion | `tools:read`, `tools:write`, `llm:keys` plus the user's capability |
+| `inroad_api` | The API's `/internal/v1` routes: user context, LLM choice, goals, a goal's workspace and actions, drafts, research, outreach drafts, matches, run completion | `tools:read`, `tools:write`, `llm:keys` plus the user's capability |
 | `sourcing` | Read-only catalogue endpoints for companies, jobs and funding rounds | Reuses sourcing's read scopes |
 | `intelligence` | Client stub; no feature calls it today | |
 
@@ -131,8 +159,12 @@ All tables are in the `agents` schema and managed by Alembic. Every table holdin
 
 ## Evaluation
 
-`evals/` contains two things:
+`evals/` contains:
 
+- `failures/`: fixed cases taken from failures people saw, run with the real model over frozen pages and a frozen workspace, so they spend no search credit. `uv run python -m evals.failures.run` runs the research, Ask and customer cases, and `--actions` runs the ones where Ask is told to do something. Each case runs three times by default, and the report gives the reason for every miss.
+  The report ends with a total per journey.
+- `journeys/`: invented people whose goals fit none of the four journeys. Each goal is planned for real, and some are run on frozen pages. `uv run python -m evals.journeys.run` checks that each gets the right people, companies and research, or the right refusal.
+- `intake/`: invented people through the onboarding conversation, with goals that fit none of the four journeys among them.
 - `run_planner.py` and `people.json`: a harness that runs the planner against a fixed set of sample people.
 - `live/scenarios.py`: end-to-end scenarios that create users, a profile and a goal, then drive Ask Introlee turns and a goal run through the whole stack against a real model. Reports are written to `evals/reports/`.
 
