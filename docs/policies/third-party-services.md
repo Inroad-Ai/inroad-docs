@@ -14,6 +14,7 @@ Introlee calls a number of external services. This page lists each one, what Int
 | Applicant-tracking systems | `introlee-sourcing` | Public job listings | Part of the public-data service |
 | Open data (Hacker News, GDELT, Bluesky, Wikidata, news RSS) | `introlee-api`, `introlee-sourcing` | Hiring and news signals | Optional per source |
 | Google public DNS | `introlee-api` | Checking a sender domain's mail setup | Optional |
+| PostHog | `introlee-web` | Counting product events | Optional |
 
 Nothing here is a statement that a provider endorses Introlee. Each provider's own terms govern its API. Users who connect their own account or key accept that provider's terms directly.
 
@@ -82,6 +83,10 @@ These sources are queried with a company name or domain, never with user data. S
 ## Google public DNS
 
 The sender-domain check looks up SPF, DMARC and DKIM records for the user's own sending domain through Google's DNS-over-HTTPS service. Only the domain name is sent.
+
+## PostHog
+
+When a project key is set, the browser sends ten named product events, such as a sign-in or a finished setup, to PostHog in the United States. Sent: the event name, a fixed label such as the journey, the environment, and the account ID or a random ID. PostHog also receives the browser's internet address and browser type. Not sent: names, emails, resume content, typed text and page addresses. See [ADR 0020](../decisions/0020-product-analytics-from-the-browser.md).
 
 ## Logos and trademarks
 
