@@ -1,17 +1,18 @@
 # Contributing
 
-Inroad is open source under the MIT license and part of DWOSI, the Dev
+Introlee is open under the MIT license (docs and web) or source-available under FSL-1.1-Apache-2.0 (api, sourcing, intelligence, agents) and part of DWOSI, the Dev
 Weekends Open Source Initiative. Anyone can contribute. The repos:
-[`inroad-api`](https://github.com/Inroad-Ai/inroad-api),
-[`inroad-web`](https://github.com/Inroad-Ai/inroad-web),
-[`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing),
-[`inroad-intelligence`](https://github.com/Inroad-Ai/inroad-intelligence),
-[`inroad-admin`](https://github.com/Inroad-Ai/inroad-admin), and this one,
-[`inroad-docs`](https://github.com/Inroad-Ai/inroad-docs). How they fit together is in
-[`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md).
+[`introlee-api`](https://github.com/Introlee/introlee-api),
+[`introlee-web`](https://github.com/Introlee/introlee-web),
+[`introlee-sourcing`](https://github.com/Introlee/introlee-sourcing),
+[`introlee-intelligence`](https://github.com/Introlee/introlee-intelligence),
+[`introlee-agents`](https://github.com/Introlee/introlee-agents),
+[`introlee-admin`](https://github.com/Introlee/introlee-admin), and this one,
+[`introlee-docs`](https://github.com/Introlee/introlee-docs). How they fit together is in
+[`docs/architecture/overview.md`](docs/architecture/overview.md).
 This doc is the human-readable version of how a change gets made across
 them;
-[`CLAUDE.md`](CLAUDE.md) and [`docs/code-standards.md`](docs/code-standards.md)
+[`CLAUDE.md`](CLAUDE.md) and [`docs/engineering/code-standards.md`](docs/engineering/code-standards.md)
 are the enforceable rules and go into more depth on architecture and
 code-level standards. Read those before your first PR, not just this file.
 
@@ -19,24 +20,24 @@ code-level standards. Read those before your first PR, not just this file.
 
 See the [Quickstart in the README](README.md#quickstart). Clone the repos
 as siblings. You need Python 3.11+, Node 18.17+, and a running Postgres
-and Redis (`inroad-sourcing`'s `docker-compose.yml`, which the full local
-stack in `local/` uses, or `inroad-api`'s, gives you both). Each backend's
-test suite creates its own database (`inroad_test` for `inroad-api`,
-`inroad_sourcing_test` for `inroad-sourcing`) alongside whatever
-`DATABASE_URL` points at, migrated with that repo's Alembic revisions — you
+and Redis (`introlee-sourcing`'s `docker-compose.yml`, which the full local
+stack in `local/` uses, or `introlee-api`'s, gives you both). Each backend's
+test suite creates its own database (`inroad_test` for `introlee-api`,
+`inroad_sourcing_test` for `introlee-sourcing`) alongside whatever
+`DATABASE_URL` points at, migrated with that repo's Alembic revisions, you
 don't need to create it by hand (see
-`docs/architecture/sourcing-migration.md` section 12 for the commands).
+`docs/engineering/testing.md` for the commands).
 
-Then, once per clone of `inroad-api` and `inroad-web` (each has its own
+Then, once per clone of `introlee-api` and `introlee-web` (each has its own
 copy of the hook config and its own copy of the malware scanner, since
 each repo is linted and scanned independently):
 
 ```bash
-pip install pre-commit   # any Python is fine, doesn't need to be inroad-api's venv
+pip install pre-commit   # any Python is fine, doesn't need to be introlee-api's venv
 pre-commit install --hook-type pre-commit --hook-type pre-push
 ```
 
-In `inroad-api` this runs `ruff`; in `inroad-web` it runs `eslint`; both
+In `introlee-api` this runs `ruff`; in `introlee-web` it runs `eslint`; both
 also run their own `scripts/detect-malware.py` before every commit and
 every push, scanning every tracked, non-excluded file for the
 obfuscated-loader pattern that caused a real incident (see each repo's own
@@ -46,32 +47,32 @@ protects a clone that's actually run the `pre-commit install` command
 above with both `--hook-type` flags, which is why the CI job is the one
 that's actually required to pass before merge, not the local hook.
 
-`inroad-docs` has no application code — it holds the architecture docs,
+`introlee-docs` has no application code, it holds the architecture docs,
 rules, this file, the local full-stack scripts in `local/`, and its own
 malware scan (CI job plus `scripts/install-malware-hooks.sh`).
 
 ## Branching
 
 One branch per piece of work, off the repo's default branch (`staging` in
-`inroad-api` and `inroad-web`, `main` in the others), in whichever repo the
+`introlee-api` and `introlee-web`, `main` in the others), in whichever repo the
 work belongs to. Open the PR back into that same branch:
 
 - `feat/<short-description>` for new functionality
 - `fix/<short-description>` for bug fixes
 
 Don't start a second piece of work on a branch that already has an open
-PR for something else. A change that spans `inroad-api` and `inroad-web`
+PR for something else. A change that spans `introlee-api` and `introlee-web`
 (a new endpoint plus the UI that calls it) is two PRs, one per repo; land
 the API side first so the generated client has something to point at. The
-same goes for `inroad-sourcing` and `inroad-api`: land the sourcing side
+same goes for `introlee-sourcing` and `introlee-api`: land the sourcing side
 first, and change the shared dossier contract fixture (`tests/contract/` in
 both repos) together.
 
 Where a change goes: anything that reads the outside world (crawling,
 Olostep, extraction, ATS, public people, signals) belongs in
-`inroad-sourcing`; anything per user (profile, ranking, saved companies,
-enrichment, outreach) belongs in `inroad-api`; the web only calls
-`inroad-api`.
+`introlee-sourcing`; anything per user (profile, ranking, saved companies,
+enrichment, outreach) belongs in `introlee-api`; the web only calls
+`introlee-api`.
 
 ## Commits
 
@@ -87,29 +88,29 @@ commit here, regardless of who or what wrote it:
 
 ## Before opening a PR
 
-1. **Backend (in `inroad-api`):** `ruff check . && ruff format --check . && pytest`
-   — must all pass. If you changed a router or schema, confirm
+1. **Backend (in `introlee-api`):** `ruff check . && ruff format --check . && pytest`
+  , must all pass. If you changed a router or schema, confirm
    `/openapi.json` still reflects it (the frontend's typed client is
    generated from it).
-2. **Sourcing (in `inroad-sourcing`):** `ruff check . && ruff format --check . && mypy app && pytest`
-   — must all pass (its CI runs the same).
-3. **Frontend (in `inroad-web`):** `pnpm typecheck && pnpm lint && pnpm build`
-   — must all pass with zero broken imports. If the backend's
+2. **Sourcing (in `introlee-sourcing`):** `ruff check . && ruff format --check . && mypy app && pytest`
+  , must all pass (its CI runs the same).
+3. **Frontend (in `introlee-web`):** `pnpm typecheck && pnpm lint && pnpm build`
+  , must all pass with zero broken imports. If the backend's
    `/openapi.json` changed, regenerate the typed client
    (`pnpm generate-api-client` or equivalent) and commit the result before
    opening the PR.
 4. **Schema changes:** every change to a table is a new file in the
-   owning repo's `alembic/versions/` (`inroad-api`, or `inroad-sourcing`
+   owning repo's `alembic/versions/` (`introlee-api`, or `introlee-sourcing`
    for the `sourcing` schema), committed. Never a manual change against
    the database, and never a foreign key into another service's tables.
 5. **Secrets:** confirm `.env` isn't staged (`git status`) and nothing in
    the diff is a real key or token.
 6. **No debug output:** no leftover `print()` / `console.log()`.
 7. **Docs:** if the change is an architectural decision (new table, new
-   API shape, a library that wasn't already listed in
-   `docs/project-overview.md`), update `project-overview.md` in this repo
-   in the same session. An undocumented decision didn't happen as far as
-   the next person working on any of the repos is concerned.
+   API shape, a library that wasn't already in use), update the matching architecture doc in this repo and add a
+   decision record under `docs/decisions/` in the same change. An
+   undocumented decision didn't happen as far as the next person working on
+   any of the repos is concerned.
 
 Each repo's own CI runs its own suite (backend lint and tests, or frontend
 build/lint/typecheck) on every PR and has to be green before merge.
@@ -119,7 +120,7 @@ build/lint/typecheck) on every PR and has to be green before merge.
 If a requirement is genuinely unclear, or your change would lock in
 something structural (a new top-level folder, a new dependency, a new
 external service, reversing a decision already recorded in
-`project-overview.md`), raise it before you build it rather than deciding
+`docs/decisions/`), raise it before you build it rather than deciding
 alone. Small implementation details don't need a check-in, pick the
 reasonable default and note the assumption in the PR description.
 
